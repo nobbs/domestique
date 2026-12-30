@@ -9,8 +9,8 @@
 
 import type { Page } from "@playwright/test";
 import {
-  changedPixels,
   expect,
+  expectGround,
   followAccount,
   groundShot,
   mapRegion,
@@ -54,19 +54,19 @@ test("the page and its map follow the system's colour scheme until the reader pi
     // The basemap cannot follow the media query in CSS: the dark one is another
     // document, and the ground it paints is most of the map.
     await expect.poll(askedForDark).toBe(true);
-    await expect
-      .poll(async () => changedPixels(page, light, await groundShot(page)))
-      .toBeGreaterThan(MOST_OF_THE_GROUND);
+    await expectGround(page, light, { by: "more", than: MOST_OF_THE_GROUND });
   });
 
   await test.step("a pick outranks the system", async () => {
     await page.emulateMedia({ colorScheme: "light" });
     await expect.poll(() => backgroundOfBody(page)).toBe(LIGHT_SURFACE);
+    await expectGround(page, light, { by: "fewer", than: MOST_OF_THE_GROUND });
 
     // The toggle steps from system to light to dark.
     await page.getByRole("button", { name: /^Theme: / }).click();
     await page.getByRole("button", { name: /^Theme: / }).click();
     await expect.poll(() => backgroundOfBody(page)).toBe(DARK_SURFACE);
+    await expectGround(page, light, { by: "more", than: MOST_OF_THE_GROUND });
   });
 
   await test.step("and holds on another page and after a reload", async () => {

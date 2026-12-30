@@ -10,9 +10,9 @@
 import type { Locator, Page } from "@playwright/test";
 import {
   callsTo,
-  changedPixels,
   chooseStartTime,
   expect,
+  expectGround,
   groundShot,
   mapRegion,
   openGround,
@@ -24,6 +24,8 @@ import {
 
 /** A straight three-band route: the simplest ground to point at. */
 const LINE_ROUTE = { provider: "veloplanner", sourceRouteId: 4101, stageOrder: 3 };
+/** A hill route, whose climbs the service has worked out. */
+const CLIMB_ROUTE = { provider: "veloplanner", sourceRouteId: 4101, stageOrder: 1 };
 /** The loop, whose classification covers all six surface classes. */
 const LOOP_ROUTE = { provider: "veloplanner", sourceRouteId: 4102, stageOrder: 1 };
 
@@ -69,9 +71,12 @@ test("a route draws its geometry, and picking a surface class repaints it", asyn
   await expect(gravel).toHaveAttribute("aria-pressed", "true");
   // Picking a class also frames its first stretch in the shared zoom window.
   await expect(page.getByLabel("Elevation summary")).toContainText("km shown");
-  await expect
-    .poll(async () => changedPixels(page, before, await groundShot(page)))
-    .toBeGreaterThan(200);
+  await expectGround(page, before, { by: "more", than: 200 });
+
+  // A second press steps along the class rather than letting go of it.
+  await gravel.click();
+  await expect(gravel).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByLabel("Elevation summary")).toContainText("km shown");
 
   // Alt-click is what gives the whole route back.
   await gravel.click({ modifiers: ["Alt"] });
@@ -172,11 +177,25 @@ test("hovering the route labels the position while the profile is folded away", 
  * and stretching that over the card, which reads as a strip until you notice the
  * rain sitting a kilometre from the climb it falls on.
  */
-test("the forecast strip plots at the profile's own width", async ({ offlinePage: page }) => {
+test("the dock lists the climbs until they are folded, and plots the forecast at the profile's width", async ({
+  offlinePage: page,
+  apiCalls,
+}) => {
+  const { provider, sourceRouteId, stageOrder } = CLIMB_ROUTE;
   await chooseStartTime(page);
-  await openRoute(page, LINE_ROUTE.provider, LINE_ROUTE.sourceRouteId, LINE_ROUTE.stageOrder);
-  const chart = await page.getByRole("img", { name: /^Elevation profile of / }).boundingBox();
+  await openRoute(page, provider, sourceRouteId, stageOrder);
 
+  const dock = page.getByRole("region", { name: "Route detail" });
+  const fold = dock.getByRole("button", { name: /^Hide \d+ climbs?$/ });
+  await expect(fold).toBeVisible();
+  await expect(dock.getByRole("listitem").first()).toContainText(/\d/);
+  const answered = `/v1/providers/${provider}/sourceRoutes/${sourceRouteId}/routes/${stageOrder}/climbs`;
+  expect(callsTo(apiCalls, "GET", answered).map((call) => call.status)).toContain(200);
+
+  // Folded, the climbs give the profile the whole dock, which the strip always has.
+  await fold.click();
+  await expect(dock.getByRole("listitem")).toHaveCount(0);
+  const chart = await page.getByRole("img", { name: /^Elevation profile of / }).boundingBox();
   await page.getByRole("tab", { name: "Forecast" }).click();
   const strip = page.getByRole("group", { name: /^Forecast along the way/ });
   await expect(strip).toBeVisible();

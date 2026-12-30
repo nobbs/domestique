@@ -51,8 +51,9 @@ export default defineConfig({
   // A flaky browser test that passes on the second attempt is a browser test that
   // reports nothing. Failures here are meant to be reproducible.
   retries: 0,
-  // Doubled on a runner, whose cores paint the maps in software at half the pace.
-  timeout: process.env.CI ? 120_000 : 60_000,
+  // Three times what the slowest test takes alone: a runner, or a machine shared
+  // with another run, paints the maps in software at a fraction of the pace.
+  timeout: 120_000,
   // Name up to ten files over 15 s: Playwright's own threshold is five minutes,
   // which never named the files behind a 2-3x swing in the suite's wall clock.
   reportSlowTests: { max: 10, threshold: 15_000 },

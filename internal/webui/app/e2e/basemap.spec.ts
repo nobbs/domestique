@@ -12,7 +12,7 @@
  */
 
 import { SECOND_BASEMAP_MARKER, SECOND_BASEMAP_NAME } from "./basemap";
-import { changedPixels, expect, groundShot, openRoute, test } from "./fixtures";
+import { expect, expectGround, groundShot, openRoute, test } from "./fixtures";
 
 const LOOP_ROUTE = { provider: "veloplanner", sourceRouteId: 4102, stageOrder: 1 };
 
@@ -37,9 +37,7 @@ test("the basemap chooser repaints the map and is remembered on the next visit",
   // Closed again, because each preview in the list is a map of its own.
   await page.keyboard.press("Escape");
   await expect(page.getByRole("radio", { name: SECOND_BASEMAP_NAME })).toBeHidden();
-  await expect
-    .poll(async () => changedPixels(page, first, await groundShot(page)))
-    .toBeGreaterThan(MOST_OF_THE_GROUND);
+  await expectGround(page, first, { by: "more", than: MOST_OF_THE_GROUND });
 
   basemapRequests.length = 0;
   await page.reload();

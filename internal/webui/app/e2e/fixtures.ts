@@ -442,15 +442,19 @@ export function mapRegion(page: Page): Locator {
  * return to a frame it has already drawn, so this still fails for the thing the
  * check exists to catch.
  */
-export async function settleMap(page: Page, attempts = 20): Promise<Buffer> {
+export async function settleMap(page: Page): Promise<Buffer> {
   const region = mapRegion(page);
   await expect(region).toBeVisible();
   await expect(page.locator(".maplibregl-canvas")).toBeVisible();
 
-  const recent = [await region.screenshot()];
+  return settled(page, () => region.screenshot());
+}
+
+async function settled(page: Page, shoot: () => Promise<Buffer>, attempts = 20): Promise<Buffer> {
+  const recent = [await shoot()];
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     await page.waitForTimeout(250);
-    const current = await region.screenshot();
+    const current = await shoot();
     if (recent.some((frame) => current.equals(frame))) {
       return current;
     }
@@ -458,7 +462,7 @@ export async function settleMap(page: Page, attempts = 20): Promise<Buffer> {
     recent.length = Math.min(recent.length, 2);
   }
 
-  throw new Error(`the map never stopped repainting after ${(attempts * 250) / 1000}s`);
+  throw new Error(`the map never stopped repainting over ${attempts + 1} frames`);
 }
 
 /** The open route's panel, which has no accessible name shared by every route. */
@@ -492,12 +496,33 @@ export async function openGround(page: Page): Promise<Area> {
  * screenshot is the composited page, so a control changing would read as paint.
  */
 export async function groundShot(page: Page): Promise<Buffer> {
-  await settleMap(page);
   const { x, y, width, height } = await openGround(page);
+  const clip = {
+    x: x + width * 0.2,
+    y: y + height * 0.2,
+    width: width * 0.6,
+    height: height * 0.6,
+  };
 
-  return page.screenshot({
-    clip: { x: x + width * 0.2, y: y + height * 0.2, width: width * 0.6, height: height * 0.6 },
+  return settled(page, () => page.screenshot({ clip }));
+}
+
+/**
+ * Waits until the ground differs from an earlier shot by more than so many
+ * pixels, or by fewer. Longer than an ordinary expectation, because each look
+ * waits for the map to settle, which a loaded machine draws out.
+ */
+export async function expectGround(
+  page: Page,
+  before: Buffer,
+  changed: { by: "more" | "fewer"; than: number },
+): Promise<void> {
+  const poll = expect.poll(async () => changedPixels(page, before, await groundShot(page)), {
+    timeout: 45_000,
   });
+  await (changed.by === "more"
+    ? poll.toBeGreaterThan(changed.than)
+    : poll.toBeLessThan(changed.than));
 }
 
 /**

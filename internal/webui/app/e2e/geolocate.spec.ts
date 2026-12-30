@@ -8,7 +8,7 @@
  */
 
 import type { Page } from "@playwright/test";
-import { changedPixels, expect, groundShot, openRoute, settleMap, test } from "./fixtures";
+import { expect, expectGround, groundShot, openRoute, settleMap, test } from "./fixtures";
 
 // The demo library sits near 48.40N 8.10E; Paris is nowhere close, so a jump
 // to it reads unmistakably in a screenshot diff.
@@ -60,9 +60,7 @@ test.describe("granted", () => {
 
     await expect(page.getByRole("img", { name: "Your location" })).toBeVisible();
     // The route left the view with the camera, whose line alone is this many pixels.
-    await expect
-      .poll(async () => changedPixels(page, before, await groundShot(page)))
-      .toBeGreaterThan(500);
+    await expectGround(page, before, { by: "more", than: 500 });
     // One position, never a continuous watch.
     expect(await geolocationCalls(page)).toEqual(["getCurrentPosition"]);
   });

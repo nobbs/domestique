@@ -151,6 +151,9 @@ encryption_key_file = "${DEMO_SECRETS}/state_encryption_key"
 EOF
 chmod 600 "${CONFIG}"
 
+# The service refuses a DOMESTIQUE_ variable it does not know, and these are ours.
+export -n DOMESTIQUE_DEMO_PORT DOMESTIQUE_DEMO_AUTH_PORT DOMESTIQUE_DEMO_SLOTS DOMESTIQUE_DEMO_SESSION_FILE
+
 export DOMESTIQUE_CONFIG_FILE="${CONFIG}"
 export CGO_ENABLED=0
 
