@@ -78,11 +78,18 @@
       "includes": ["src/components/Button.tsx", "src/components/ui/**"],
       "linter": {
         "rules": {
-          "correctness": {
-            "noComponentHookFactories": "off"
-          },
           "style": {
             "noRestrictedImports": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/components/ui/**"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noComponentHookFactories": "off"
           }
         }
       }
