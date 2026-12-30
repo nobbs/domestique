@@ -466,7 +466,9 @@ The validation workflow must:
   succeeded;
 - deploy what it published to the Tailnet host, over Tailscale SSH, passing the
   digest and nothing else, on every publish, unless a later commit of the branch
-  is already deployed;
+  is already deployed. The job downloads the Tailscale client each time and
+  restores no copy from the Actions cache, because the action checks a download
+  against its checksum and a cached binary against nothing;
 - aggregate every job into a single required check that is green only when each
   dependency succeeded or was skipped by a path filter. That check speaks only
   for the jobs this workflow runs. A verdict produced outside it — the coverage
