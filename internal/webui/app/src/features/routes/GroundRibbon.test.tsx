@@ -61,7 +61,7 @@ describe("GroundRibbon", () => {
     expect(screen.queryByRole("button", { name: /Asphalt/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Gravel/ })).toBeInTheDocument();
     const asphaltSegment = [...container.querySelectorAll<HTMLElement>(".h-3 > div")][0];
-    expect(asphaltSegment?.style.background).toBe("transparent");
+    expect(asphaltSegment?.style.backgroundColor).toBe("transparent");
   });
 
   it("keeps an unmarked segment's width, so the marked segments stay in place", () => {
