@@ -69,7 +69,7 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
 # The native claude build the ride analysis runs, at a pinned version, checked
 # against the checksum that version's manifest publishes. It links against musl
 # and the C++ runtime, which the static image lacks, so those are taken too.
-FROM dhi.io/alpine-base:3.24-dev@sha256:ad660e4218bb22f3d03dbf0c8cb483f7429bbc6ed7dead7d602b8f6cd35bbeb5 AS claude
+FROM dhi.io/alpine-base:3.24-dev@sha256:7ca419b2638d89cc4951e344911059fd667adf185f34bb2a88b9ec4f54e63268 AS claude
 
 # renovate: datasource=npm depName=@anthropic-ai/claude-code
 ARG CLAUDE_VERSION=2.1.270
