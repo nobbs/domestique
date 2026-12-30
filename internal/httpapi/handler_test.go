@@ -632,7 +632,7 @@ func TestHandlerServesValidationAlongsideAPredictedStage(t *testing.T) {
 	require.Len(t, view.Routes, 1, "stages")
 	require.NotNil(t, view.Routes[0].Validation, "validation")
 	assert.Equal(t, openapi.RouteValidation{
-		BiasPercent: -1.2, MaePercent: 6.8, P90percent: 14.1, EvaluatedRides: 42,
+		BiasPercent: -1.2, MaePercent: 6.8, P90Percent: 14.1, EvaluatedRides: 42,
 	}, *view.Routes[0].Validation, "validation")
 }
 
