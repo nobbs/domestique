@@ -563,17 +563,19 @@ func TestExchangeInitialisationFloor(t *testing.T) {
 
 	_, err = client.Exchange(context.Background(), testCode, testVerifier, "nonce-1")
 	require.Error(t, err)
-	assert.EqualValues(t, 1, transport.count.Load())
+	// The SDK may request the key list twice for each initialisation.
+	first := transport.count.Load()
+	assert.Contains(t, []int64{1, 2}, first)
 
 	_, err = client.Exchange(context.Background(), testCode, testVerifier, "nonce-1")
 	require.Error(t, err)
-	assert.EqualValues(t, 1, transport.count.Load(), "second attempt within the floor must not touch the network")
+	assert.Equal(t, first, transport.count.Load(), "second attempt within the floor must not touch the network")
 
 	clock.advance(initialisationFloor + time.Second)
 
 	_, err = client.Exchange(context.Background(), testCode, testVerifier, "nonce-1")
 	require.Error(t, err)
-	assert.EqualValues(t, 2, transport.count.Load(), "advancing past the floor must permit another attempt")
+	assert.Greater(t, transport.count.Load(), first, "advancing past the floor must permit another attempt")
 }
 
 // TestExchangeRefusesOversizedTokenResponse pads an otherwise valid token

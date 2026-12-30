@@ -2,6 +2,7 @@ package readiness
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -134,6 +135,41 @@ func TestTheDeployScriptChecksEveryPublishedMapping(t *testing.T) {
 	script := readRepositoryFile(t, "deploy/domestique-deploy.sh")
 
 	assert.Contains(t, script, `done <<< "${published}"`)
+}
+
+func TestTheDeployScriptFindsTheSchemaRefusalInALongLog(t *testing.T) {
+	t.Parallel()
+
+	script := readRepositoryFile(t, "deploy/domestique-deploy.sh")
+	check := regexp.MustCompile(`(?m)^schema_ahead_of_binary\(\) \{\n(?: {2}.*\n)+\}`).FindString(script)
+	require.NotEmpty(t, check)
+
+	for name, testCase := range map[string]struct {
+		line  string
+		found bool
+	}{
+		"refused":   {line: "state schema version is newer than this service", found: true},
+		"unrelated": {line: "listening"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			// The log goes on long after the match, so a reader that stops there
+			// breaks the writer's pipe.
+			//nolint:gosec // The script is this repository's own.
+			command := exec.CommandContext(t.Context(), "bash", "-c", "set -euo pipefail\nCOMPOSE_SERVICE=domestique\n"+
+				"compose() { echo '"+testCase.line+"'; seq 200000; }\n"+check+"\nschema_ahead_of_binary")
+
+			err := command.Run()
+
+			if testCase.found {
+				require.NoError(t, err)
+				return
+			}
+			var exit *exec.ExitError
+			require.ErrorAs(t, err, &exit)
+			assert.Equal(t, 1, exit.ExitCode())
+		})
+	}
 }
 
 // Every gate above is a property of the script the host runs, not of the script
