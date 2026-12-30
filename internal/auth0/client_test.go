@@ -316,6 +316,22 @@ func TestAuthorizationURL(t *testing.T) {
 	assert.Equal(t, "nonce-1", query.Get("nonce"))
 	assert.Equal(t, wantChallenge, query.Get("code_challenge"))
 	assert.Equal(t, "S256", query.Get("code_challenge_method"))
+	assert.False(t, query.Has("connection"), "an unconfigured connection was still sent")
+}
+
+func TestAuthorizationURLNamesTheConfiguredConnection(t *testing.T) {
+	client, err := New(&Options{
+		Domain: "tenant.example.com", ClientID: testClientID, ClientSecret: []byte(testClientSecret),
+		RedirectURL: testRedirectURL, Connection: " example-social ",
+	})
+	require.NoError(t, err)
+
+	raw, err := client.AuthorizationURL(context.Background(), "state-1", "nonce-1", "verifier")
+	require.NoError(t, err)
+
+	parsed, err := url.Parse(raw)
+	require.NoError(t, err)
+	assert.Equal(t, "example-social", parsed.Query().Get("connection"))
 }
 
 func TestAuthorizationURLRequiresParameters(t *testing.T) {

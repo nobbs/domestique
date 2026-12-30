@@ -42,6 +42,16 @@ public client-side code of its own.
   unless you actually want it. Left on, it is a second way to attempt
   sign-in with no policy this service imposes over it; GitHub alone keeps the
   surface to what one deployment actually uses.
+- Auth0 shows its own login page even where one connection is enabled. Set
+  `connection = "github"` under `[auth.auth0]` in `config.toml` to skip it: the
+  button on `/auth/login` then goes straight to GitHub, which returns without a
+  prompt for a browser already signed in there and authorised once. Deploy a
+  release that knows the key before adding it, and remove it before rolling
+  back past that release, because an unknown key is refused at startup.
+- Signing out ends this service's session, not the ones Auth0 and GitHub hold.
+  The browser stays on `/auth/login`, but pressing **Sign in** there may return
+  the same account without a prompt. To use a different account, sign out of
+  GitHub, and wait out or clear the tenant's own session cookie.
 - The identity this service checks is the ID token's `sub` claim, not an
   email address or a username. For the GitHub connection it reads
   `github|<github-user-id>`, a stable numeric ID rather than the account's

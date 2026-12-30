@@ -55,7 +55,7 @@ func (h *Handler) sameOrigin(request *http.Request) bool {
 	return origin == "null" && request.Header.Get("Sec-Fetch-Site") == "same-origin"
 }
 
-// StartLogin mints a sign-in and redirects the browser to the provider. The
+// StartLogin mints a sign-in and sends the browser on to the provider. The
 // Origin check is the one the contract's browserOrigin scheme makes; these
 // routes sit outside the document, so it is made here.
 func (h *Handler) StartLogin(writer http.ResponseWriter, request *http.Request) {
@@ -80,9 +80,11 @@ func (h *Handler) StartLogin(writer http.ResponseWriter, request *http.Request) 
 		return
 	}
 	h.setLoginCookie(writer, login.State)
-	// Re-rendered from the parsed URL, so what the browser is handed is provably
-	// the value the check above accepted; taint analysis cannot see that check.
-	http.Redirect(writer, request, location.String(), http.StatusSeeOther)
+	// Not a 3xx: form-action governs every redirect a form submission follows, so
+	// one would need the tenant's and each identity provider's origin in the CSP.
+	writer.Header().Set("Refresh", "0;url="+location.String())
+	writer.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	writer.WriteHeader(http.StatusOK)
 }
 
 // CompleteLogin finishes a sign-in and issues the session cookie. Where the

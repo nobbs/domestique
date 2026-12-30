@@ -102,6 +102,11 @@ list (see [who may sign in](auth0.md#who-may-sign-in-the-post-login-action))
 and deploy it — no restart of this service is needed, since it holds no copy
 of that list.
 
+**The connection is wrong.** `auth.auth0.connection`, where it is set, must be
+the exact name of a connection enabled for the application. Otherwise Auth0
+refuses every sign-in before the provider is reached. Remove the key and restart
+to get Auth0's own login page back.
+
 **The callback URL does not match.** A sign-in that returns from the identity
 provider to an error page, or to the wrong host entirely, usually means the
 Auth0 application's Allowed Callback URLs does not hold

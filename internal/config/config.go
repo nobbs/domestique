@@ -133,6 +133,10 @@ type Auth0 struct {
 	// ClientID names the application registered for this service.
 	ClientID string
 
+	// Connection names the tenant connection a sign-in goes straight to,
+	// skipping Auth0's own login page. Empty shows that page.
+	Connection string
+
 	// clientSecret authenticates this confidential client. Held as a Secret so
 	// no formatting verb reaching this struct can print it.
 	clientSecret runtimeconfig.Secret
@@ -197,6 +201,7 @@ type rawAuth struct {
 type rawAuth0 struct {
 	Domain           string `koanf:"domain"`
 	ClientID         string `koanf:"client_id"`
+	Connection       string `koanf:"connection"`
 	ClientSecret     string `koanf:"client_secret"`
 	ClientSecretFile string `koanf:"client_secret_file"`
 }
@@ -483,6 +488,7 @@ func build(raw *rawSettings) (*Settings, error) {
 			Auth0: Auth0{
 				Domain:       strings.TrimSpace(raw.Auth.Auth0.Domain),
 				ClientID:     strings.TrimSpace(raw.Auth.Auth0.ClientID),
+				Connection:   strings.TrimSpace(raw.Auth.Auth0.Connection),
 				clientSecret: clientSecret,
 			},
 		},

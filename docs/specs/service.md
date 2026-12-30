@@ -381,7 +381,13 @@ The state-changing HTTP surface is sign-in, sign-out, the Wahoo OAuth flow, and
 the Wahoo webhook receiver, plus the task triggers, settings writes and plan
 operations the sections below name:
 
-- `POST /auth/start` begins a sign-in against the configured Auth0 tenant.
+- `POST /auth/start` begins a sign-in against the configured Auth0 tenant. It
+  answers `200` with an empty body and a `Refresh` header rather than a
+  redirect: a browser holds every redirect a form submission follows to the
+  page's `form-action`, and a sign-in passes through the tenant and its
+  identity provider. The sign-in page's policy therefore names `'self'` alone.
+  Nothing begins a sign-in on its own: a signed-out, expired or refused browser
+  stays on `/auth/login` until its reader presses the button.
 - `GET /auth/callback` validates the returned authorisation code and issues a
   session, on the terms described above.
 - `POST /auth/logout` revokes the caller's session and always answers `204`.
@@ -1160,9 +1166,9 @@ The service has a provider-neutral configuration contract:
 
 - One read-only static configuration file holds what the host has to know
   before the process can serve anything: the two listener addresses, the origin
-  a browser reaches the service at, the Auth0 tenant domain and client id, and
-  the state database's path and key file. Who may sign in is not among them —
-  that is the tenant's own Action, not this file.
+  a browser reaches the service at, the Auth0 tenant domain, client id and
+  optional connection, and the state database's path and key file. Who may sign
+  in is not among them — that is the tenant's own Action, not this file.
 - Everything that decides what work the service does is not in that file. The
   provider endpoints, source libraries, ride model coefficients, schedule and credentials
   are held in the state database, edited over the settings endpoints, and in

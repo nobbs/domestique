@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"github.com/nobbs/domestique/internal/activity"
-	"github.com/nobbs/domestique/internal/auth0"
 	"github.com/nobbs/domestique/internal/basemap"
 	"github.com/nobbs/domestique/internal/build"
 	"github.com/nobbs/domestique/internal/claude"
@@ -261,12 +260,7 @@ func run(ctx context.Context) error {
 	defer cancel()
 	// The sign-in provider is the only gate, so this is not conditional: a
 	// service that cannot authenticate anyone has no way in.
-	provider, err := auth0.New(&auth0.Options{
-		Domain:       settings.Auth.Auth0.Domain,
-		ClientID:     settings.Auth.Auth0.ClientID,
-		ClientSecret: settings.Auth.Auth0.ClientSecret(),
-		RedirectURL:  settings.HTTP.BrowserOriginURL + signInCallbackPath,
-	})
+	provider, err := newSignInClient(settings)
 	if err != nil {
 		return fmt.Errorf("configuring the sign-in provider: %w", err)
 	}
@@ -311,7 +305,6 @@ func run(ctx context.Context) error {
 			BuildImageDigest: buildInfo.ImageDigest,
 			Sessions:         sessions,
 			BrowserOriginURL: settings.HTTP.BrowserOriginURL,
-			Auth0Domain:      settings.Auth.Auth0.Domain,
 			// What the page reports is the map build classifications are
 			// actually being read from, not the one the state database last
 			// wrote down — those differ exactly when a recorded build's file did

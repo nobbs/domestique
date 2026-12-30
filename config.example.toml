@@ -46,6 +46,9 @@ browser_origin_url = "https://domestique.example.com"
 domain = "yourtenant.eu.auth0.com"
 client_id = "the application's client ID"
 client_secret_file = "/run/secrets/auth0_client_secret"
+# Optional: the one tenant connection a sign-in goes straight to, skipping
+# Auth0's own login page. Leave it out where riders choose between several.
+# connection = "github"
 
 # The database every runtime setting and every credential is stored in, and the
 # key the credentials are encrypted with. Losing the key means re-entering the

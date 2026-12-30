@@ -1,8 +1,8 @@
 /**
  * The one page a reader reaches before the gate admits them.
  *
- * The control is a document form rather than a fetch: what answers it is a
- * redirect out to the identity provider, which a page cannot follow itself.
+ * The control is a document form rather than a fetch: what answers it sends the
+ * whole page on to the identity provider, which a fetch cannot follow.
  */
 
 import { useSearchParams } from "react-router";
