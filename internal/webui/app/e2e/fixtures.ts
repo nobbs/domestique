@@ -1,18 +1,24 @@
 /**
  * The browser suite's harness.
  *
- * Everything a whole-page test needs that a unit test does not: an offline
- * basemap, a page whose rendering does not drift between runs, and a way to wait
- * for a WebGL map to stop moving before asserting anything about it.
+ * Everything a whole-page test needs that a unit test does not: a signed-in
+ * page, an offline basemap, rendering that does not drift between runs, and a
+ * way to wait for a WebGL map to stop moving before asserting anything about it.
  *
- * The suite runs against `mise run demo` — the anonymous synthetic library in
- * `internal/demo`, served by `dev/demoapi` behind the production identity gate.
- * No test here knows a real route, and none can reach a provider: the demo has
- * nowhere to reach, and the one origin outside it the application would otherwise
- * ask for — the basemap style — is answered from `basemap.ts`. Anything else
- * leaving the page fails the test that let it out.
+ * The page is the production bundle, served by `internal/webui`'s embed handler
+ * in front of the real handlers and a SQLite database seeded with the synthetic
+ * library in `internal/demo`. Nothing between the browser and the service
+ * rewrites anything, so a Go view and its generated client drifting apart
+ * surfaces here as a page failing to show what it fetched. The gate is the
+ * production gate, reading the session `dev/demoapi` mints for itself at start-up.
+ *
+ * No test here knows a real route, and none can reach a provider: the one
+ * origin the application would otherwise ask for, the basemap style, is answered
+ * from `basemap.ts`. Anything else leaving the page fails the test that let it out.
  */
 
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { expect, type Locator, type Page, test as playwrightTest } from "@playwright/test";
 import {
   darkBasemapStyle,
@@ -21,6 +27,24 @@ import {
   secondBasemapStyle,
   secondBasemapStyleUrl,
 } from "./basemap";
+
+/** Where `dev/demo.sh` leaves the session it minted, for a row in its own database. */
+const SESSION_FILE =
+  process.env.DOMESTIQUE_DEMO_SESSION_FILE ??
+  fileURLToPath(new URL("../../../../.local/demo/session", import.meta.url));
+
+/** The origin `dev/demo.sh` configures the service to serve its UI at. */
+const BROWSER_ORIGIN = process.env.DOMESTIQUE_DEV_ORIGIN ?? "https://127.0.0.1:9";
+
+/** The cookie the sign-in flow issues and the gate reads. */
+const SESSION_COOKIE = "__Host-domestique_session";
+
+async function sessionToken(): Promise<string> {
+  const token = (await readFile(SESSION_FILE, "utf8")).trim();
+  expect(token, `the demo minted a session into ${SESSION_FILE}`).not.toBe("");
+
+  return token;
+}
 
 /**
  * Which style documents the service tells the browser to load.
@@ -111,18 +135,10 @@ export interface OfflineOptions {
   /**
    * Headers added to every same-origin request.
    *
-   * The Vite dev server injects the session cookie and the configured origin
-   * on its way through, so a page talking to it needs none. A page talking
-   * straight to the Go service does: the gate is the production one, and a
-   * browser holds no credential. Injecting them here is the same arrangement as
-   * the dev proxy's, in the place a browser test can put it.
-   *
-   * `Origin` is the exception. It is browser-managed: Chromium keeps the page's
-   * own origin on a request whatever a route handler asks for, so a request that
-   * carries one has to be forwarded by the harness rather than merely annotated.
-   * That is the hop the dev proxy is, and it is only a hop — the request is
-   * still the one the shipped client composed, and the answer is still the one
-   * the shipped client parses.
+   * `Origin` is browser-managed: Chromium keeps the page's own on a request
+   * whatever a route handler asks for, so a request carrying one is forwarded by
+   * the harness and its answer handed back. The request is still the one the
+   * shipped client composed, and the answer the one it parses.
    */
   headers?: Record<string, string>;
   /**
@@ -243,32 +259,98 @@ export async function pinRendering(page: Page): Promise<void> {
   }, DETERMINISTIC_RENDERING);
 }
 
-/**
- * A page that cannot reach anything but the service in front of it, and whose
- * rendering does not drift between runs.
- */
+/** One API request the page made, as the test can see it from outside. */
+export interface ApiCall {
+  method: string;
+  path: string;
+  status: number;
+}
+
 export const test = playwrightTest.extend<{
+  /**
+   * A signed-in page that cannot reach anything but the service in front of it,
+   * and whose rendering does not drift between runs.
+   */
   offlinePage: Page;
-  basemapRequests: string[];
-}>({
+  /** Whether the page is offered one more basemap than the demo configures. */
+  secondBasemap: boolean;
+  /** The headers a request needs to pass the gate when a test makes it itself. */
+  identity: Record<string, string>;
   /** The style documents the page asked for, in order. */
-  // Playwright reads a fixture's dependencies out of this destructuring, and this one has none.
+  basemapRequests: string[];
+  /** Every `/v1` request the page made, in order, with the status it got. */
+  apiCalls: ApiCall[];
+}>({
+  secondBasemap: [false, { option: true }],
+
+  // Playwright reads a fixture's dependencies out of this destructuring, and these have none.
   // biome-ignore lint/correctness/noEmptyPattern: see above
   basemapRequests: async ({}, use) => {
     await use([]);
   },
 
-  offlinePage: async ({ page, baseURL, basemapRequests }, use) => {
-    const leaks = await installOfflineBasemap(page, baseURL ?? "", {
+  // biome-ignore lint/correctness/noEmptyPattern: see above
+  apiCalls: async ({}, use) => {
+    await use([]);
+  },
+
+  // biome-ignore lint/correctness/noEmptyPattern: see above
+  identity: async ({}, use) => {
+    await use({
+      cookie: `${SESSION_COOKIE}=${await sessionToken()}`,
+      // The service is configured to serve at an origin other than the loopback
+      // address the suite reaches it on; only state-changing requests are checked.
+      origin: BROWSER_ORIGIN,
+    });
+  },
+
+  offlinePage: async (
+    { page, baseURL, basemapRequests, apiCalls, identity, secondBasemap },
+    use,
+  ) => {
+    const served = baseURL ?? "";
+    // A Cookie header set on the route is dropped by the browser, so the session
+    // goes into the jar. By domain rather than url: a url of http would force
+    // secure off, and the __Host- prefix needs it on; 127.0.0.1 is a secure context.
+    await page.context().addCookies([
+      {
+        name: SESSION_COOKIE,
+        value: await sessionToken(),
+        domain: new URL(served).hostname,
+        path: "/",
+        secure: true,
+        httpOnly: true,
+        sameSite: "Lax",
+      },
+    ]);
+    const leaks = await installOfflineBasemap(page, served, {
       requested: basemapRequests,
+      headers: identity,
+      secondBasemap,
     });
     await pinRendering(page);
+
+    page.on("response", (response) => {
+      const { pathname } = new URL(response.url());
+      if (pathname.startsWith("/v1/")) {
+        apiCalls.push({
+          method: response.request().method(),
+          path: pathname,
+          status: response.status(),
+        });
+      }
+    });
 
     await use(page);
 
     expect(leaks, "no request left the page for a third-party server").toEqual([]);
   },
 });
+
+/** The calls made to one endpoint, so a test can say what it expected of it. */
+export function callsTo(calls: ApiCall[], method: string, path: string): ApiCall[] {
+  return calls.filter((call) => call.method === method && call.path === path);
+}
 
 export { expect };
 
@@ -315,25 +397,6 @@ export async function openRoute(
   await expect(close.or(browse)).toBeVisible();
   await openWorkspace(page);
   await expect(close).toBeVisible();
-}
-
-/**
- * Follows one of the bar's destinations, wherever the row has put it.
- *
- * Which names the bar shows is measured against the width it has, so a narrow
- * viewport reaches a page through the menu at the end of the row rather than
- * through a name in it. A test about the page it leads to should not have to
- * know which of the two it got.
- */
-export async function followDestination(page: Page, name: string | RegExp): Promise<void> {
-  const link = page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name });
-  if ((await link.count()) > 0) {
-    await link.click();
-
-    return;
-  }
-  await page.getByRole("button", { name: "More" }).click();
-  await page.getByRole("menuitem", { name }).click();
 }
 
 /** Account, reached the way a reader does: through the session menu at the bar's end. */
@@ -396,6 +459,98 @@ export async function settleMap(page: Page, attempts = 20): Promise<Buffer> {
   }
 
   throw new Error(`the map never stopped repainting after ${(attempts * 250) / 1000}s`);
+}
+
+/** The open route's panel, which has no accessible name shared by every route. */
+export function routePanel(page: Page): Locator {
+  return page.getByRole("button", { name: "Close the route" }).locator("xpath=ancestor::section");
+}
+
+/** A part of the page, in CSS pixels. */
+interface Area {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** The part of an open route's map that neither the panel nor the dock stands on. */
+export async function openGround(page: Page): Promise<Area> {
+  const map = await mapRegion(page).boundingBox();
+  const panel = await routePanel(page).boundingBox();
+  const dock = await page.getByRole("region", { name: "Route detail" }).boundingBox();
+  if (!map || !panel || !dock) {
+    throw new Error("the route's map, panel or dock has no bounding box");
+  }
+  const left = panel.x + panel.width;
+
+  return { x: left, y: map.y, width: map.x + map.width - left, height: dock.y - map.y };
+}
+
+/**
+ * The open ground's middle, which holds the map's own paint and no control: a
+ * screenshot is the composited page, so a control changing would read as paint.
+ */
+export async function groundShot(page: Page): Promise<Buffer> {
+  await settleMap(page);
+  const { x, y, width, height } = await openGround(page);
+
+  return page.screenshot({
+    clip: { x: x + width * 0.2, y: y + height * 0.2, width: width * 0.6, height: height * 0.6 },
+  });
+}
+
+/**
+ * How many pixels two screenshots differ at, decoded in the page itself.
+ *
+ * A count rather than an equality, and with a threshold: a settled map drawn
+ * through a software rasteriser does not read back the same bytes twice, so
+ * comparing buffers reports a still picture as a moving one.
+ */
+export async function changedPixels(page: Page, before: Buffer, after: Buffer): Promise<number> {
+  return page.evaluate(
+    async ([first, second]) => {
+      const decode = async (base64: string) => {
+        // Not a fetch of a data: URL, which the service's content security policy refuses.
+        const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+        const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        const context = canvas.getContext("2d");
+        if (!context) {
+          throw new Error("no 2d context to compare frames in");
+        }
+        context.drawImage(bitmap, 0, 0);
+
+        return context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+      };
+      const one = await decode(first ?? "");
+      const two = await decode(second ?? "");
+      let changed = 0;
+      for (let index = 0; index < one.length; index += 4) {
+        const difference =
+          Math.abs((one[index] ?? 0) - (two[index] ?? 0)) +
+          Math.abs((one[index + 1] ?? 0) - (two[index + 1] ?? 0)) +
+          Math.abs((one[index + 2] ?? 0) - (two[index + 2] ?? 0));
+        // Well above the rasteriser's own frame-to-frame noise, which never
+        // reaches one percent of a channel.
+        if (difference > 12) {
+          changed += 1;
+        }
+      }
+
+      return changed;
+    },
+    [before.toString("base64"), after.toString("base64")],
+  );
+}
+
+/** A departure two hours out, stored where `useStartTime` reads it. */
+export async function chooseStartTime(page: Page): Promise<void> {
+  const soon = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
+  await page.addInitScript(
+    (at) => window.localStorage.setItem("domestique.start-time", at as string),
+    soon,
+  );
 }
 
 /** The elevation chart's scrubber, which is also its keyboard control. */

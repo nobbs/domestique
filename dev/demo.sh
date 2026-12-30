@@ -33,13 +33,12 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-# --with-bundle builds the browser UI first, so the demo API embeds a current
-# production bundle and serves it at its own port beside the dev server. That is
-# the arrangement a deployment runs — the built bundle behind the identity gate,
-# the cache headers and the content security policy — and it is what the browser
-# suite's bundle project drives. Without the flag the demo is the dev server
-# alone, and the API serves whatever bundle the last build left embedded, if any.
-WITH_BUNDLE=false
+# --bundle-only builds the browser UI first and starts no dev server: the demo
+# API embeds that bundle and serves it at its own port. That is the arrangement a
+# deployment runs — the built bundle behind the identity gate, the cache headers
+# and the content security policy — and it is what the browser suite drives.
+# Without the flag the API serves whatever bundle the last build left, if any.
+BUNDLE_ONLY=false
 
 # --tailnet publishes the demo on this machine's MagicDNS name, so a phone or a
 # second desktop can open it.
@@ -60,18 +59,23 @@ WITH_BUNDLE=false
 TAILNET=false
 for argument in "$@"; do
   case "${argument}" in
-  --with-bundle)
-    WITH_BUNDLE=true
+  --bundle-only)
+    BUNDLE_ONLY=true
     ;;
   --tailnet)
     TAILNET=true
     ;;
   *)
-    echo "usage: $(basename "$0") [--with-bundle] [--tailnet]" >&2
+    echo "usage: $(basename "$0") [--bundle-only] [--tailnet]" >&2
     exit 2
     ;;
   esac
 done
+
+if [[ "${TAILNET}" == true && "${BUNDLE_ONLY}" == true ]]; then
+  echo "error: --tailnet publishes the dev server, which --bundle-only leaves out" >&2
+  exit 2
+fi
 
 if [[ "${TAILNET}" == true ]] && ! command -v tailscale > /dev/null 2>&1; then
   echo "error: --tailnet needs the tailscale CLI on PATH" >&2
@@ -155,7 +159,7 @@ export CGO_ENABLED=0
 # stopping the demo would leave an API behind still serving it.
 # Before the binary, because the bundle is embedded at compile time: building it
 # afterwards would leave the running API serving the previous one.
-if [[ "${WITH_BUNDLE}" == true ]]; then
+if [[ "${BUNDLE_ONLY}" == true ]]; then
   "${PNPM}" --dir "${ROOT}/internal/webui/app" run build
 fi
 
@@ -198,6 +202,12 @@ done
 if [[ ! -s "${SESSION_FILE}" ]]; then
   echo "error: the demo API did not become ready" >&2
   exit 1
+fi
+
+if [[ "${BUNDLE_ONLY}" == true ]]; then
+  echo "Demo on ${API_URL}, serving the bundle it embeds"
+  wait "${API_PID}"
+  exit
 fi
 
 # Serve's own foreground mode, not `--bg`. The shell does put the process in the

@@ -264,7 +264,7 @@ func newHandler(
 // binary, and an explanation when one has not. It is served here as well as
 // through the Vite dev server because this is what a deployment runs: the
 // production bundle behind this handler's gate, headers and policy. The bundle is
-// embedded at compile time; `dev/demo.sh --with-bundle` guarantees a fresh one.
+// embedded at compile time; `dev/demo.sh --bundle-only` guarantees a fresh one.
 func bundleAssets() httpapi.Assets {
 	assets, err := webui.New()
 	if err != nil {

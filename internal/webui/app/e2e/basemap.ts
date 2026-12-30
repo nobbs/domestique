@@ -51,9 +51,6 @@ export const BASEMAP_ATTRIBUTION_HTML =
 /** The same credit as the page is obliged to show it: words, no markup. */
 export const BASEMAP_ATTRIBUTION_TEXT = "© Demo Cartography";
 
-/** The second provider's credit, which is how a test knows the map changed hands. */
-export const SECOND_BASEMAP_ATTRIBUTION_TEXT = "© Demo Imagery";
-
 /** A MapLibre style document, as far as this suite needs to describe one. */
 export interface BasemapStyle {
   version: 8;

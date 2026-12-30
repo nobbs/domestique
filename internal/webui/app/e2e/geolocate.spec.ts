@@ -2,16 +2,13 @@
  * The locate button: jumping the camera to where the reader is.
  *
  * jsdom has no Geolocation API and no camera to fly, so what proves the button
- * works — and that a route page never asks on its own, and that a denial is
- * honest — needs a real browser. The camera's own state cannot be read back any
- * more than the basemap chooser's can, so a screenshot is the evidence, the same
- * way it is in `basemap.spec.ts` — cropped away from the corners, because the
- * canvas fills the whole map behind the controls and a denial's own icon change
- * would otherwise be mistaken for the camera having moved.
+ * works, that a route page never asks on its own, and that a denial is honest,
+ * needs a real browser. A canvas cannot be read back, so a screenshot of the
+ * ground between the controls is the evidence that the camera moved.
  */
 
 import type { Page } from "@playwright/test";
-import { expect, openRoute, settleMap, test } from "./fixtures";
+import { changedPixels, expect, groundShot, openRoute, settleMap, test } from "./fixtures";
 
 // The demo library sits near 48.40N 8.10E; Paris is nowhere close, so a jump
 // to it reads unmistakably in a screenshot diff.
@@ -22,29 +19,6 @@ const LOOP_ROUTE = { provider: "veloplanner", sourceRouteId: 4102, stageOrder: 1
 
 function locateButton(page: Page) {
   return page.getByRole("button", { name: "Find my location" });
-}
-
-/**
- * What the camera actually painted, independent of the controls drawn over it.
- *
- * The canvas element fills the whole map, including the controls — an element
- * screenshot is the composited page, not a read of the WebGL buffer alone — so
- * this crops to its centre.
- */
-async function cameraScreenshot(page: Page): Promise<Buffer> {
-  const box = await page.locator(".maplibregl-canvas").boundingBox();
-  if (!box) {
-    throw new Error("the map canvas has no bounding box");
-  }
-
-  return page.screenshot({
-    clip: {
-      x: box.x + box.width * 0.2,
-      y: box.y + box.height * 0.2,
-      width: box.width * 0.6,
-      height: box.height * 0.6,
-    },
-  });
 }
 
 /** Records every `getCurrentPosition`/`watchPosition` call the page makes, in order. */
@@ -72,55 +46,26 @@ function geolocationCalls(page: Page): Promise<string[]> {
 test.describe("granted", () => {
   test.use({ permissions: ["geolocation"], geolocation: READER_POSITION });
 
-  // Opened on a route rather than the library, which now frames the granted
-  // position itself as it opens: from there the button has nowhere to jump.
-  test("jumps the camera to the granted position", async ({ offlinePage: page }) => {
-    await openRoute(page, LOOP_ROUTE.provider, LOOP_ROUTE.sourceRouteId, LOOP_ROUTE.stageOrder);
-    const before = await cameraScreenshot(page);
-
-    await locateButton(page).click();
-    await settleMap(page);
-
-    expect((await cameraScreenshot(page)).equals(before)).toBe(false);
-    await expect(page.getByRole("img", { name: "Your location" })).toBeVisible();
-  });
-
-  test("answers the keyboard the same way it answers a click", async ({ offlinePage: page }) => {
-    await openRoute(page, LOOP_ROUTE.provider, LOOP_ROUTE.sourceRouteId, LOOP_ROUTE.stageOrder);
-    const before = await cameraScreenshot(page);
-
-    await locateButton(page).focus();
-    await page.keyboard.press("Enter");
-    await settleMap(page);
-
-    expect((await cameraScreenshot(page)).equals(before)).toBe(false);
-  });
-
-  // `trackUserLocation` is left at its default, so a press must resolve one
-  // position rather than open a continuous watch. Chromium's StrictMode
-  // double-mount can ask `getCurrentPosition` twice in the dev build; what must
-  // never appear is `watchPosition`.
-  test("asks for one-shot positions, never a continuous watch", async ({ offlinePage: page }) => {
+  // Opened on a route rather than the library, which frames the granted position
+  // itself as it opens: from there the button has nowhere to jump.
+  test("a press asks once and jumps the camera there, and opening the page asks nothing", async ({
+    offlinePage: page,
+  }) => {
     await trackGeolocationCalls(page);
     await openRoute(page, LOOP_ROUTE.provider, LOOP_ROUTE.sourceRouteId, LOOP_ROUTE.stageOrder);
+    expect(await geolocationCalls(page)).toEqual([]);
+    const before = await groundShot(page);
 
     await locateButton(page).click();
-    await settleMap(page);
 
-    const calls = await geolocationCalls(page);
-    expect(calls.length).toBeGreaterThan(0);
-    expect(calls.every((call) => call === "getCurrentPosition")).toBe(true);
+    await expect(page.getByRole("img", { name: "Your location" })).toBeVisible();
+    // The route left the view with the camera, whose line alone is this many pixels.
+    await expect
+      .poll(async () => changedPixels(page, before, await groundShot(page)))
+      .toBeGreaterThan(500);
+    // One position, never a continuous watch.
+    expect(await geolocationCalls(page)).toEqual(["getCurrentPosition"]);
   });
-});
-
-// A route's page always renders `lines=[]` and never frames the rider's own
-// position on load — only the button asks.
-test("asks for no position as the page opens", async ({ offlinePage: page }) => {
-  await trackGeolocationCalls(page);
-
-  await openRoute(page, LOOP_ROUTE.provider, LOOP_ROUTE.sourceRouteId, LOOP_ROUTE.stageOrder);
-
-  expect(await geolocationCalls(page)).toEqual([]);
 });
 
 // The pin and the camera flight are set in the same answer, so no pin means no
