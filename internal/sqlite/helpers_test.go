@@ -40,12 +40,21 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-func openTestStore(t *testing.T, key [32]byte) *Store {
+// migratedStateFile writes a fully migrated, empty state file for a test whose
+// subject is what happens to one after that.
+func migratedStateFile(t *testing.T) string {
 	t.Helper()
 
 	databasePath := filepath.Join(t.TempDir(), "state.db")
 	require.NoError(t, os.WriteFile(databasePath, templateState, 0o600), "WriteFile(state)")
-	store, err := Open(context.Background(), databasePath, key)
+
+	return databasePath
+}
+
+func openTestStore(t *testing.T, key [32]byte) *Store {
+	t.Helper()
+
+	store, err := Open(context.Background(), migratedStateFile(t), key)
 	require.NoError(t, err, "Open()")
 	t.Cleanup(func() {
 		if err := store.Close(); !errors.Is(err, sql.ErrConnDone) {

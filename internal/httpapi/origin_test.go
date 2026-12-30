@@ -72,6 +72,8 @@ func decidedAlerts(t *testing.T, handler *Handler) []AlertDecision {
 // a valid assertion and is still refused, and — the part that matters — neither
 // the trigger nor the store is touched on the way out.
 func TestMutableRoutesRejectForeignProvenance(t *testing.T) {
+	t.Parallel()
+
 	origins := map[string]string{
 		"absent":     "",
 		"cross site": "https://evil.example.test",
@@ -113,6 +115,8 @@ func TestMutableRoutesRejectForeignProvenance(t *testing.T) {
 // The same requests, from the UI's own origin, must behave exactly as they did
 // before the guard existed.
 func TestMutableRoutesAcceptTheBrowserOrigin(t *testing.T) {
+	t.Parallel()
+
 	for _, route := range mutableRoutes {
 		trigger := &fakeSync{accepted: true}
 		handler := newHandlerWithSync(t, &fakeOAuth{}, surfaceState(), trigger)
@@ -135,6 +139,8 @@ func TestMutableRoutesAcceptTheBrowserOrigin(t *testing.T) {
 // other: identity is settled before provenance, so a bad origin and a bad
 // assertion are answered as the missing identity, not as a failed origin check.
 func TestIdentityIsSettledBeforeProvenance(t *testing.T) {
+	t.Parallel()
+
 	handler := newTestHandler(t)
 
 	request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/v1/tasks/sync/run", http.NoBody)
@@ -150,6 +156,8 @@ func TestIdentityIsSettledBeforeProvenance(t *testing.T) {
 // protected by its one-time, identity-bound, expiring state, and wrapping it in
 // a provenance check would break the flow it is there to complete.
 func TestOAuthRoutesStayOutsideTheProvenanceCheck(t *testing.T) {
+	t.Parallel()
+
 	for _, target := range []string{"/oauth/wahoo/start/rider-a", "/oauth/wahoo/callback?state=s&code=c"} {
 		handler := newTestHandler(t)
 		request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, target, http.NoBody)
@@ -166,6 +174,8 @@ func TestOAuthRoutesStayOutsideTheProvenanceCheck(t *testing.T) {
 // A read-only route carries no side effect to protect, and a browser sends no
 // Origin on a GET, so requiring one there would refuse the whole UI.
 func TestReadOnlyRoutesDoNotRequireAnOrigin(t *testing.T) {
+	t.Parallel()
+
 	for _, target := range []string{
 		"/v1/status",
 		"/v1/routes",
@@ -187,6 +197,8 @@ func TestReadOnlyRoutesDoNotRequireAnOrigin(t *testing.T) {
 // The origin is compared as a browser writes it, so the configured URL is
 // reduced to a scheme and host first.
 func TestBrowserOriginNormalisation(t *testing.T) {
+	t.Parallel()
+
 	valid := map[string]string{
 		"callback URL":  "https://domestique.example.test/oauth/wahoo/callback",
 		"bare origin":   "https://domestique.example.test",
@@ -230,13 +242,15 @@ func TestBrowserOriginNormalisation(t *testing.T) {
 // Without a configured origin there is nothing to compare a state-changing
 // request against, so the handler must refuse to exist.
 func TestNewRequiresABrowserOrigin(t *testing.T) {
+	t.Parallel()
+
 	_, err := New(
 		&Options{
-			schemaCache: testSchemaCache,
-			Alerts:      &fakeAlerts{},
-			Tasks:       &fakeTasks{},
-			Settings:    settingsWith(testBasemaps()),
-			Sessions:    newFakeSessions(),
+			contract: testContract,
+			Alerts:   &fakeAlerts{},
+			Tasks:    &fakeTasks{},
+			Settings: settingsWith(testBasemaps()),
+			Sessions: newFakeSessions(),
 		},
 		&fakeOAuth{}, &fakeState{}, &fakeSync{}, &fakeAssets{}, &fakeWeather{}, &fakeWeatherGrid{},
 	)

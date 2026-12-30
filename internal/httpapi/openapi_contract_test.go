@@ -41,6 +41,8 @@ type openAPIOperation struct {
 // the generated ServerInterface compile-time check without repeating the
 // contract as a second route table.
 func TestEveryContractOperationIsRegistered(t *testing.T) {
+	t.Parallel()
+
 	document := loadOpenAPIContract(t)
 	handler := newTestHandler(t)
 	pathValues := strings.NewReplacer(
@@ -94,6 +96,8 @@ func loadOpenAPIContract(t *testing.T) openAPIContract {
 // more focused handler tests exercise each safety branch; this table proves
 // their shared registered surface still matches the source of truth.
 func TestOpenAPIContractResponses(t *testing.T) {
+	t.Parallel()
+
 	document := loadOpenAPIContract(t)
 	state := &fakeState{
 		summaries: []route.Summary{{
@@ -172,6 +176,8 @@ func statusCode(status int) string { return strconv.Itoa(status) }
 // percent-encoded inside a path parameter: a target identifier is free text, so
 // "a%2Fb" addresses a slot rather than being malformed.
 func TestEveryStateChangingOperationRequiresTheBrowserOrigin(t *testing.T) {
+	t.Parallel()
+
 	document := loadOpenAPIContract(t)
 	handler := newTestHandler(t)
 	plain := strings.NewReplacer(
@@ -217,9 +223,11 @@ func TestEveryStateChangingOperationRequiresTheBrowserOrigin(t *testing.T) {
 // every body, geometry included, on a path whose point is that geometry is never
 // decoded.
 func TestServedResponsesSatisfyTheContract(t *testing.T) {
-	spec, err := servedSpec()
+	t.Parallel()
+
+	contract, err := newServedContract()
 	require.NoError(t, err, "the source contract")
-	contractValidator := validator.NewValidatorFromV3Model(spec)
+	contractValidator := validator.NewValidatorFromV3Model(contract.spec)
 	t.Cleanup(contractValidator.Release)
 
 	// The history fixture is reused so the run page carries real rows: a page
@@ -279,6 +287,8 @@ func TestServedResponsesSatisfyTheContract(t *testing.T) {
 // which `api/generate.go` repairs. Unrepaired, a generated type reads a
 // documented null as a reading of zero.
 func TestGeneratedTypesKeepNullableItems(t *testing.T) {
+	t.Parallel()
+
 	value := func(reading float64) *float64 { return &reading }
 
 	var properties openapi.ActivityTrackProperties

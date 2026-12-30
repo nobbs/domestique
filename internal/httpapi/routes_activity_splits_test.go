@@ -52,6 +52,8 @@ func getSplits(t *testing.T, handler *Handler, target string) (int, activitySpli
 }
 
 func TestGetActivitySplitsCutsTheRideIntoKilometres(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, splitsState("rider-a"), nonAdminSessions("rider-a"))
 
 	code, view := getSplits(t, handler, "/v1/activities/1/splits")
@@ -68,6 +70,8 @@ func TestGetActivitySplitsCutsTheRideIntoKilometres(t *testing.T) {
 // A stretch whose samples carried no meter has no average power, which is not
 // the same as an average of nought.
 func TestGetActivitySplitsLeavesOutASeriesTheStretchDidNotCarry(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, splitsState("rider-a"), nonAdminSessions("rider-a"))
 
 	code, view := getSplits(t, handler, "/v1/activities/1/splits")
@@ -81,6 +85,8 @@ func TestGetActivitySplitsLeavesOutASeriesTheStretchDidNotCarry(t *testing.T) {
 // Scoped exactly as the track is: a target this caller cannot read is a ride
 // that is not there, never their splits and never a hint that it exists.
 func TestGetActivitySplitsRefusesAnotherRidersActivity(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, splitsState("rider-a"), nonAdminSessions("rider-a"))
 
 	code, _ := getSplits(t, handler, "/v1/activities/1/splits?target=rider-b")
@@ -88,6 +94,8 @@ func TestGetActivitySplitsRefusesAnotherRidersActivity(t *testing.T) {
 }
 
 func TestGetActivitySplitsServesAnyTargetToAnAdmin(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, splitsState(testSubject), newFakeSessions())
 
 	code, view := getSplits(t, handler, "/v1/activities/1/splits?target=rider-b")
@@ -98,6 +106,8 @@ func TestGetActivitySplitsServesAnyTargetToAnAdmin(t *testing.T) {
 // A ride whose samples are not stored has nothing to cut, and a table with no
 // rows says that on its own.
 func TestGetActivitySplitsServesAnEmptyListForARideWithNoSamples(t *testing.T) {
+	t.Parallel()
+
 	state := splitsState("rider-a")
 	state.sampleRows = nil
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
@@ -108,6 +118,8 @@ func TestGetActivitySplitsServesAnEmptyListForARideWithNoSamples(t *testing.T) {
 }
 
 func TestGetActivitySplitsIsNotFoundForARideThisTargetHasNot(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, splitsState("rider-a"), nonAdminSessions("rider-a"))
 
 	code, _ := getSplits(t, handler, "/v1/activities/99/splits")
@@ -115,6 +127,8 @@ func TestGetActivitySplitsIsNotFoundForARideThisTargetHasNot(t *testing.T) {
 }
 
 func TestGetActivitySplitsReportsAnUnreadableTargetStore(t *testing.T) {
+	t.Parallel()
+
 	state := splitsState("rider-a")
 	state.targetErr = assert.AnError
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
@@ -124,6 +138,8 @@ func TestGetActivitySplitsReportsAnUnreadableTargetStore(t *testing.T) {
 }
 
 func TestGetActivitySplitsReportsAnUnreadableRecordsState(t *testing.T) {
+	t.Parallel()
+
 	state := splitsState("rider-a")
 	state.recordsStateErr = assert.AnError
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
@@ -133,6 +149,8 @@ func TestGetActivitySplitsReportsAnUnreadableRecordsState(t *testing.T) {
 }
 
 func TestGetActivitySplitsReportsAnUnreadableSampleStore(t *testing.T) {
+	t.Parallel()
+
 	state := splitsState("rider-a")
 	state.sampleRowsErr = assert.AnError
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))

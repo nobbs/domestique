@@ -56,6 +56,8 @@ func getSeries(t *testing.T, handler *Handler, target string) (int, activitySeri
 // The series is indexed with the track's coordinates, so a chart can lay it
 // over the profile without knowing anything about how it was recorded.
 func TestGetActivitySeriesIsIndexedWithTheTrack(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, seriesState("rider-a"), nonAdminSessions("rider-a"))
 
 	code, view := getSeries(t, handler, "/v1/activities/1/series/heartRate")
@@ -69,6 +71,8 @@ func TestGetActivitySeriesIsIndexedWithTheTrack(t *testing.T) {
 // A sample the sensor missed is a null in place, not a dropped entry: dropping
 // it would slide every later value onto the wrong coordinate.
 func TestGetActivitySeriesKeepsAGapAsANull(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, seriesState("rider-a"), nonAdminSessions("rider-a"))
 
 	code, view := getSeries(t, handler, "/v1/activities/1/series/cadence")
@@ -82,6 +86,8 @@ func TestGetActivitySeriesKeepsAGapAsANull(t *testing.T) {
 // A bicycle with no meter is not found, rather than a column of nulls the page
 // would have to look through to learn there was nothing.
 func TestGetActivitySeriesIsNotFoundWhenTheRideRecordedNone(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, seriesState("rider-a"), nonAdminSessions("rider-a"))
 
 	code, _ := getSeries(t, handler, "/v1/activities/1/series/power")
@@ -91,6 +97,8 @@ func TestGetActivitySeriesIsNotFoundWhenTheRideRecordedNone(t *testing.T) {
 // Speed is derived rather than recorded: no sample carries it, and the ride
 // still answers with one.
 func TestGetActivitySeriesDerivesSpeedFromTheDistanceCovered(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, seriesState("rider-a"), nonAdminSessions("rider-a"))
 
 	code, view := getSeries(t, handler, "/v1/activities/1/series/speed")
@@ -104,6 +112,8 @@ func TestGetActivitySeriesDerivesSpeedFromTheDistanceCovered(t *testing.T) {
 // Scoped exactly as the track is: another rider's activity id reads as a ride
 // that is not there, and an admin may name any target.
 func TestGetActivitySeriesRefusesAnotherRidersActivity(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, seriesState("rider-a"), nonAdminSessions("rider-a"))
 
 	code, _ := getSeries(t, handler, "/v1/activities/1/series/heartRate?target=rider-b")
@@ -111,6 +121,8 @@ func TestGetActivitySeriesRefusesAnotherRidersActivity(t *testing.T) {
 }
 
 func TestGetActivitySeriesServesAnyTargetToAnAdmin(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, seriesState(testSubject), newFakeSessions())
 
 	code, view := getSeries(t, handler, "/v1/activities/1/series/heartRate?target=rider-b")
@@ -144,6 +156,8 @@ func predictionState(subject string) *fakeState {
 
 // The ride took eight moving seconds over what was predicted at fifty minutes.
 func TestGetActivitySeriesServesTheRideAheadOfItsPrediction(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, predictionState("rider-a"), nonAdminSessions("rider-a"))
 
 	code, view := getSeries(t, handler, "/v1/activities/1/series/aheadOfPrediction")
@@ -156,6 +170,8 @@ func TestGetActivitySeriesServesTheRideAheadOfItsPrediction(t *testing.T) {
 }
 
 func TestGetActivitySeriesHasNoPredictionComparisonWithoutOne(t *testing.T) {
+	t.Parallel()
+
 	t.Run("no clock", func(t *testing.T) {
 		state := predictionState("rider-a")
 		state.routeClocks = nil
@@ -183,6 +199,8 @@ func TestGetActivitySeriesHasNoPredictionComparisonWithoutOne(t *testing.T) {
 }
 
 func TestGetActivitySeriesReportsAnUnreadableRouteClockOrStage(t *testing.T) {
+	t.Parallel()
+
 	for name, spoil := range map[string]func(*fakeState){
 		"clock":    func(state *fakeState) { state.routeClockErr = assert.AnError },
 		"geometry": func(state *fakeState) { state.stageGeometryErr = assert.AnError },
@@ -199,6 +217,8 @@ func TestGetActivitySeriesReportsAnUnreadableRouteClockOrStage(t *testing.T) {
 }
 
 func TestGetActivitySeriesReportsAnUnreadableStage(t *testing.T) {
+	t.Parallel()
+
 	for name, spoil := range map[string]func(*fakeState){
 		"prediction": func(state *fakeState) { state.cumulativeSeconds = json.RawMessage(`{"not":"an array"}`) },
 		"line":       func(state *fakeState) { state.coordinates = json.RawMessage(`{"not":"an array"}`) },
@@ -217,6 +237,8 @@ func TestGetActivitySeriesReportsAnUnreadableStage(t *testing.T) {
 
 // Another rider's ride is not found here either, whatever clock it carries.
 func TestGetActivitySeriesRefusesAnotherRidersPredictionComparison(t *testing.T) {
+	t.Parallel()
+
 	state := predictionState("rider-a")
 	state.routeClocks["rider-b/1"] = state.routeClocks["rider-a/1"]
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
@@ -228,6 +250,8 @@ func TestGetActivitySeriesRefusesAnotherRidersPredictionComparison(t *testing.T)
 // A ride this target has no summary for is not found, on the same terms the
 // track endpoint uses.
 func TestGetActivitySeriesIsNotFoundForARideThisTargetDoesNotHave(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, seriesState("rider-a"), nonAdminSessions("rider-a"))
 
 	code, _ := getSeries(t, handler, "/v1/activities/99/series/heartRate")
@@ -236,6 +260,8 @@ func TestGetActivitySeriesIsNotFoundForARideThisTargetDoesNotHave(t *testing.T) 
 
 // A series name the contract does not carry never reaches the handler.
 func TestGetActivitySeriesRefusesAnUnknownSeries(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, seriesState("rider-a"), nonAdminSessions("rider-a"))
 
 	code, _ := getSeries(t, handler, "/v1/activities/1/series/latitude")
@@ -243,6 +269,8 @@ func TestGetActivitySeriesRefusesAnUnknownSeries(t *testing.T) {
 }
 
 func TestGetActivitySeriesReportsAnUnreadableTargetList(t *testing.T) {
+	t.Parallel()
+
 	state := seriesState("rider-a")
 	state.targetErr = assert.AnError
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
@@ -252,6 +280,8 @@ func TestGetActivitySeriesReportsAnUnreadableTargetList(t *testing.T) {
 }
 
 func TestGetActivitySeriesReportsAnUnreadableStore(t *testing.T) {
+	t.Parallel()
+
 	state := seriesState("rider-a")
 	state.sampleRowsErr = assert.AnError
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
@@ -261,6 +291,8 @@ func TestGetActivitySeriesReportsAnUnreadableStore(t *testing.T) {
 }
 
 func TestGetActivitySeriesReportsAnUnreadableRecordsState(t *testing.T) {
+	t.Parallel()
+
 	state := seriesState("rider-a")
 	state.recordsStateErr = assert.AnError
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))

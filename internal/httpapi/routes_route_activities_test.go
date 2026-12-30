@@ -70,6 +70,8 @@ func getRouteActivities(t *testing.T, handler *Handler, path string) (int, opena
 }
 
 func TestGetRouteActivitiesServesOnlyTheCallersOwnRides(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, riddenState("rider-a"), nonAdminSessions("rider-a"))
 
 	code, list := getRouteActivities(t, handler, routeActivitiesPath)
@@ -86,6 +88,8 @@ func TestGetRouteActivitiesServesOnlyTheCallersOwnRides(t *testing.T) {
 // A route nobody rode is an empty history, not a missing page: the route exists
 // and the answer about it is "none".
 func TestGetRouteActivitiesIsEmptyForARouteNobodyRode(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, riddenState("rider-a"), nonAdminSessions("rider-a"))
 
 	code, list := getRouteActivities(
@@ -99,6 +103,8 @@ func TestGetRouteActivitiesIsEmptyForARouteNobodyRode(t *testing.T) {
 // every other address under a route. Answering it with an empty history would
 // tell a caller a mistyped route had simply never been ridden.
 func TestGetRouteActivitiesIsNotFoundForARouteTheLibraryLacks(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, riddenState("rider-a"), nonAdminSessions("rider-a"))
 
 	code, _ := getRouteActivities(
@@ -110,6 +116,8 @@ func TestGetRouteActivitiesIsNotFoundForARouteTheLibraryLacks(t *testing.T) {
 // The inventory read is itself a stored read, and a route's history must not be
 // served at all when it fails.
 func TestGetRouteActivitiesReportsAnUnreadableInventory(t *testing.T) {
+	t.Parallel()
+
 	state := riddenState("rider-a")
 	state.summariesErr = errors.New("unavailable")
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
@@ -122,6 +130,8 @@ func TestGetRouteActivitiesReportsAnUnreadableInventory(t *testing.T) {
 // Naming a target the caller may not read is not found rather than forbidden,
 // so the surface never confirms which targets exist.
 func TestGetRouteActivitiesHidesAnotherRidersTarget(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, riddenState("rider-a"), nonAdminSessions("rider-a"))
 
 	code, _ := getRouteActivities(t, handler, routeActivitiesPath+"?target=rider-b")
@@ -132,6 +142,8 @@ func TestGetRouteActivitiesHidesAnotherRidersTarget(t *testing.T) {
 // An admin reads the target they name, which is how one rider's history of a
 // route is read at all from outside their own session.
 func TestGetRouteActivitiesLetsAnAdminNameATarget(t *testing.T) {
+	t.Parallel()
+
 	sessions := newFakeSessions()
 	sessions.identity = session.Identity{Subject: "rider-a", Display: "rider-a", Admin: true}
 	handler := activityHandler(t, riddenState("rider-a"), sessions)
@@ -144,6 +156,8 @@ func TestGetRouteActivitiesLetsAnAdminNameATarget(t *testing.T) {
 }
 
 func TestGetRouteActivitiesReportsAnUnreadableStore(t *testing.T) {
+	t.Parallel()
+
 	state := riddenState("rider-a")
 	state.routeRidesErr = errors.New("unavailable")
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
@@ -156,6 +170,8 @@ func TestGetRouteActivitiesReportsAnUnreadableStore(t *testing.T) {
 // The match travels with the ride, so a ride page says which route it was
 // without a second read.
 func TestGetActivitiesCarriesTheRouteEachRideWasRiddenOn(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, riddenState("rider-a"), nonAdminSessions("rider-a"))
 
 	code, list := getActivities(t, handler, "/v1/activities")
@@ -173,6 +189,8 @@ func TestGetActivitiesCarriesTheRouteEachRideWasRiddenOn(t *testing.T) {
 
 // A ride on no library route carries no match rather than an empty one.
 func TestGetActivitiesOmitsTheMatchForARideOnNoRoute(t *testing.T) {
+	t.Parallel()
+
 	state := activityState("rider-a", time.Hour)
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
 
@@ -184,6 +202,8 @@ func TestGetActivitiesOmitsTheMatchForARideOnNoRoute(t *testing.T) {
 }
 
 func TestGetActivitiesReportsAnUnreadableRouteMatchStore(t *testing.T) {
+	t.Parallel()
+
 	state := activityState("rider-a", time.Hour)
 	state.routeMatchErr = errors.New("unavailable")
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
@@ -196,6 +216,8 @@ func TestGetActivitiesReportsAnUnreadableRouteMatchStore(t *testing.T) {
 // The served contract refuses a route address that is not numeric before the
 // handler is reached, so no store is asked about a route that cannot exist.
 func TestGetRouteActivitiesRefusesAMalformedRouteAddress(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, riddenState("rider-a"), nonAdminSessions("rider-a"))
 
 	code, _ := getRouteActivities(
@@ -207,6 +229,8 @@ func TestGetRouteActivitiesRefusesAMalformedRouteAddress(t *testing.T) {
 // Which targets the caller may read is itself a stored read, and a route's
 // history must not be served at all when that read fails.
 func TestGetRouteActivitiesReportsAnUnreadableTargetList(t *testing.T) {
+	t.Parallel()
+
 	state := riddenState("rider-a")
 	state.targetErr = errors.New("unavailable")
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
@@ -219,6 +243,8 @@ func TestGetRouteActivitiesReportsAnUnreadableTargetList(t *testing.T) {
 // A caller with no target of their own has ridden nothing, which is an empty
 // history rather than a missing route.
 func TestGetRouteActivitiesIsEmptyForACallerWithNoTarget(t *testing.T) {
+	t.Parallel()
+
 	state := riddenState("rider-a")
 	handler := activityHandler(t, state, nonAdminSessions("rider-nobody"))
 
@@ -232,6 +258,8 @@ func TestGetRouteActivitiesIsEmptyForACallerWithNoTarget(t *testing.T) {
 // fixtures hand out run the other way, so ordering by them would pass while
 // serving the history backwards.
 func TestGetRouteActivitiesServesTheNewestRideFirst(t *testing.T) {
+	t.Parallel()
+
 	state := riddenState("rider-a")
 	// Ride 1 is an hour old and ride 2 two hours old; both were ridden here.
 	state.routeMatches["rider-a"][2] = activities.RouteMatch{

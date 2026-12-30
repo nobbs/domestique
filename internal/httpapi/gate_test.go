@@ -113,7 +113,7 @@ func newSessionHandler(t *testing.T, sessions Sessions) *Handler {
 
 	handler, err := New(
 		&Options{
-			schemaCache:      testSchemaCache,
+			contract:         testContract,
 			Alerts:           &fakeAlerts{},
 			Tasks:            &fakeTasks{},
 			Settings:         settingsWith(testBasemaps()),
@@ -157,10 +157,14 @@ func setCookie(t *testing.T, response *httptest.ResponseRecorder, name string) *
 }
 
 func TestIdentityOfReturnsZeroValueWithoutAnIdentity(t *testing.T) {
+	t.Parallel()
+
 	assert.Zero(t, identityOf(context.Background()), "a context the gate never touched must yield no identity")
 }
 
 func TestGateAdmitsAValidSessionCookie(t *testing.T) {
+	t.Parallel()
+
 	handler := newSessionHandler(t, newFakeSessions())
 
 	response := httptest.NewRecorder()
@@ -173,6 +177,8 @@ func TestGateAdmitsAValidSessionCookie(t *testing.T) {
 // shape, and a cookie the gate refused is cleared rather than left to be
 // resent on every later request.
 func TestGateRefusesAnUnusableSession(t *testing.T) {
+	t.Parallel()
+
 	tests := map[string]func(request *http.Request){
 		"no cookie": func(*http.Request) {},
 		"garbage cookie": func(r *http.Request) {
@@ -196,6 +202,8 @@ func TestGateRefusesAnUnusableSession(t *testing.T) {
 }
 
 func TestGateClearsACookieItCouldNotVerify(t *testing.T) {
+	t.Parallel()
+
 	sessions := newFakeSessions()
 	sessions.verifyErr = errors.New("session expired at 12:00 for row 7")
 	handler := newSessionHandler(t, sessions)
@@ -214,6 +222,8 @@ func TestGateClearsACookieItCouldNotVerify(t *testing.T) {
 // A browser asking for a page is sent to sign in rather than handed JSON it
 // would render as text.
 func TestGateSendsAPageRequestToSignIn(t *testing.T) {
+	t.Parallel()
+
 	handler := newSessionHandler(t, newFakeSessions())
 	request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/catalogue", http.NoBody)
 	request.Header.Set("Accept", "text/html,application/xhtml+xml")
@@ -228,6 +238,8 @@ func TestGateSendsAPageRequestToSignIn(t *testing.T) {
 // The gate never re-issues the session cookie: the lifetime is fixed, so
 // there is nothing for a request to move.
 func TestGateNeverReissuesTheCookie(t *testing.T) {
+	t.Parallel()
+
 	handler := newSessionHandler(t, newFakeSessions())
 
 	response := httptest.NewRecorder()
@@ -240,6 +252,8 @@ func TestGateNeverReissuesTheCookie(t *testing.T) {
 // Every answer depends on the cookie, so none of them may be reused for
 // another caller by a cache in between.
 func TestEveryResponseVariesOnTheCookie(t *testing.T) {
+	t.Parallel()
+
 	handler := newSessionHandler(t, newFakeSessions())
 
 	for _, target := range []string{"/healthz", "/auth/login", "/v1/status"} {
@@ -251,6 +265,8 @@ func TestEveryResponseVariesOnTheCookie(t *testing.T) {
 
 // Without a session service there is no gate at all.
 func TestNewRequiresASessionService(t *testing.T) {
+	t.Parallel()
+
 	_, err := New(&Options{
 		Alerts:           &fakeAlerts{},
 		Tasks:            &fakeTasks{},
@@ -262,6 +278,8 @@ func TestNewRequiresASessionService(t *testing.T) {
 
 // A handler with nowhere to ask a forecast could not serve GET /v1/weather.
 func TestNewRequiresAWeatherProvider(t *testing.T) {
+	t.Parallel()
+
 	_, err := New(&Options{
 		Alerts:           &fakeAlerts{},
 		Tasks:            &fakeTasks{},
@@ -275,6 +293,8 @@ func TestNewRequiresAWeatherProvider(t *testing.T) {
 // A handler with nowhere to relay a weather grid could not serve
 // GET /v1/weather-grid/*.
 func TestNewRequiresAWeatherGridRelay(t *testing.T) {
+	t.Parallel()
+
 	_, err := New(&Options{
 		Alerts:           &fakeAlerts{},
 		Tasks:            &fakeTasks{},
@@ -288,6 +308,8 @@ func TestNewRequiresAWeatherGridRelay(t *testing.T) {
 // Health stays reachable without any identity, because Docker probes it over
 // loopback.
 func TestHealthRemainsUngated(t *testing.T) {
+	t.Parallel()
+
 	handler := newSessionHandler(t, newFakeSessions())
 
 	request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/healthz", http.NoBody)
@@ -322,10 +344,12 @@ func (o *loginRecordingOAuth) Disconnect(context.Context, string) error {
 // one allowed subject, a shared constant would let one operator complete
 // another's authorization.
 func TestWahooOAuthBindsTheContextIdentity(t *testing.T) {
+	t.Parallel()
+
 	oauthService := &loginRecordingOAuth{}
 	handler, err := New(
 		&Options{
-			schemaCache:      testSchemaCache,
+			contract:         testContract,
 			Alerts:           &fakeAlerts{},
 			Tasks:            &fakeTasks{},
 			Settings:         settingsWith(testBasemaps()),

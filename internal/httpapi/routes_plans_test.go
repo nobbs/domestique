@@ -140,7 +140,7 @@ func plansHandlerWithSurface(
 	t.Helper()
 	handler, err := New(
 		&Options{
-			schemaCache:       testSchemaCache,
+			contract:          testContract,
 			Alerts:            &fakeAlerts{},
 			Tasks:             &fakeTasks{},
 			Settings:          settingsWith(testBasemaps()),
@@ -184,6 +184,8 @@ func planRequest(method, path, body, ifMatchValue string) *http.Request {
 }
 
 func TestPlanRoutesRefuseANonAdminSession(t *testing.T) {
+	t.Parallel()
+
 	for _, operation := range planOperations() {
 		t.Run(operation.name, func(t *testing.T) {
 			handler := plansHandler(t, nonAdminSessions("rider-a"), &fakePlans{})
@@ -199,6 +201,8 @@ func TestPlanRoutesRefuseANonAdminSession(t *testing.T) {
 // Without a routing engine configured, the whole group is unregistered: every
 // address answers the same not-found shape as one the document never named.
 func TestPlanRoutesAreUnregisteredWithoutAPlansPort(t *testing.T) {
+	t.Parallel()
+
 	for _, operation := range planOperations() {
 		t.Run(operation.name, func(t *testing.T) {
 			handler := plansHandler(t, newFakeSessions(), nil)
@@ -213,6 +217,8 @@ func TestPlanRoutesAreUnregisteredWithoutAPlansPort(t *testing.T) {
 }
 
 func TestPlanDocumentsFollowPlanningAndAdminAccess(t *testing.T) {
+	t.Parallel()
+
 	for _, path := range []string{"/plan", "/plan/7"} {
 		t.Run(path, func(t *testing.T) {
 			configured := plansHandler(t, newFakeSessions(), &fakePlans{})
@@ -248,6 +254,8 @@ func TestPlanDocumentsFollowPlanningAndAdminAccess(t *testing.T) {
 }
 
 func TestWebUIConfigReportsWhetherPlanningIsConfigured(t *testing.T) {
+	t.Parallel()
+
 	for name, plans := range map[string]Plans{"configured": &fakePlans{}, "unconfigured": nil} {
 		t.Run(name, func(t *testing.T) {
 			handler := plansHandler(t, newFakeSessions(), plans)
@@ -266,6 +274,8 @@ func TestWebUIConfigReportsWhetherPlanningIsConfigured(t *testing.T) {
 }
 
 func TestPreviewPlanRouteReturnsGeometryDistanceAndAscent(t *testing.T) {
+	t.Parallel()
+
 	elevationMetres := 410.5
 	handler := plansHandler(t, newFakeSessions(), &fakePlans{measured: plan.Measured{
 		Geometry: []route.Point{
@@ -292,6 +302,8 @@ func TestPreviewPlanRouteReturnsGeometryDistanceAndAscent(t *testing.T) {
 }
 
 func TestPreviewPlanRouteCarriesThePredictedTimePerWaypoint(t *testing.T) {
+	t.Parallel()
+
 	handler := plansHandler(t, newFakeSessions(), &fakePlans{measured: plan.Measured{
 		Geometry:       []route.Point{{Longitude: 8, Latitude: 49}, {Longitude: 8.1, Latitude: 49.1}},
 		DistanceMetres: 1200, AscentMetres: 42, MovingSeconds: 300,
@@ -317,6 +329,8 @@ func TestPreviewPlanRouteCarriesThePredictedTimePerWaypoint(t *testing.T) {
 }
 
 func TestPreviewPlanRouteCarriesWhereTheRiderWalks(t *testing.T) {
+	t.Parallel()
+
 	handler := plansHandler(t, newFakeSessions(), &fakePlans{measured: plan.Measured{
 		Geometry:       []route.Point{{Longitude: 8, Latitude: 49}, {Longitude: 8.1, Latitude: 49.1}},
 		DistanceMetres: 1200, AscentMetres: 42,
@@ -333,6 +347,8 @@ func TestPreviewPlanRouteCarriesWhereTheRiderWalks(t *testing.T) {
 }
 
 func TestPreviewPlanRouteOmitsATimeItCannotPredict(t *testing.T) {
+	t.Parallel()
+
 	handler := plansHandler(t, newFakeSessions(), &fakePlans{measured: plan.Measured{
 		Geometry:       []route.Point{{Longitude: 8, Latitude: 49}, {Longitude: 8.1, Latitude: 49.1}},
 		DistanceMetres: 1200, AscentMetres: 42,
@@ -351,6 +367,8 @@ func TestPreviewPlanRouteOmitsATimeItCannotPredict(t *testing.T) {
 }
 
 func TestPlanResponsesCarryCurrentSurfaceClassification(t *testing.T) {
+	t.Parallel()
+
 	geometry := []route.Point{
 		{Longitude: 8, Latitude: 49},
 		{Longitude: 8.1, Latitude: 49.1},
@@ -416,6 +434,8 @@ func TestPlanResponsesCarryCurrentSurfaceClassification(t *testing.T) {
 }
 
 func TestPlanSurfaceClassificationFailureIsOmitted(t *testing.T) {
+	t.Parallel()
+
 	classifier := &fakeSurfaceClassifier{err: errors.New("surface lookup failed at 8,49")}
 	handler := plansHandlerWithSurface(t, newFakeSessions(), &fakePlans{measured: plan.Measured{
 		Geometry: []route.Point{{Longitude: 8, Latitude: 49}, {Longitude: 8.1, Latitude: 49.1}},
@@ -429,6 +449,8 @@ func TestPlanSurfaceClassificationFailureIsOmitted(t *testing.T) {
 }
 
 func TestPlanSurfaceClassificationUnavailableIsOmitted(t *testing.T) {
+	t.Parallel()
+
 	classifier := &fakeSurfaceClassifier{}
 	handler := plansHandlerWithSurface(t, newFakeSessions(), &fakePlans{measured: plan.Measured{
 		Geometry: []route.Point{{Longitude: 8, Latitude: 49}, {Longitude: 8.1, Latitude: 49.1}},
@@ -441,6 +463,8 @@ func TestPlanSurfaceClassificationUnavailableIsOmitted(t *testing.T) {
 }
 
 func TestCreatePlanStoresADraft(t *testing.T) {
+	t.Parallel()
+
 	handler := plansHandler(t, newFakeSessions(), &fakePlans{measured: plan.Measured{DistanceMetres: 500, AscentMetres: 10}})
 
 	response := httptest.NewRecorder()
@@ -454,6 +478,8 @@ func TestCreatePlanStoresADraft(t *testing.T) {
 }
 
 func TestCreatePlanRejectsAValidationError(t *testing.T) {
+	t.Parallel()
+
 	handler := plansHandler(t, newFakeSessions(), &fakePlans{
 		createErr: fmt.Errorf("%w: name is required", plan.ErrInvalid),
 	})
@@ -465,6 +491,8 @@ func TestCreatePlanRejectsAValidationError(t *testing.T) {
 }
 
 func TestCreatePlanSaysTheRoutingEngineIsBusyWhenItAsksForARetry(t *testing.T) {
+	t.Parallel()
+
 	handler := plansHandler(t, newFakeSessions(), &fakePlans{
 		createErr: fmt.Errorf("plan: routing waypoints: %w: %w", plan.ErrRouting, plan.ErrRoutingLimited),
 	})
@@ -476,6 +504,8 @@ func TestCreatePlanSaysTheRoutingEngineIsBusyWhenItAsksForARetry(t *testing.T) {
 }
 
 func TestCreatePlanReportsARoutingFailureWithoutLeakingItsDetail(t *testing.T) {
+	t.Parallel()
+
 	upstream := errors.New("no route found near 8.123456,49.654321")
 	handler := plansHandler(t, newFakeSessions(), &fakePlans{
 		createErr: fmt.Errorf("plan: routing waypoints: %w: %w", plan.ErrRouting, upstream),
@@ -490,6 +520,8 @@ func TestCreatePlanReportsARoutingFailureWithoutLeakingItsDetail(t *testing.T) {
 }
 
 func TestReplacePlanEnforcesIfMatch(t *testing.T) {
+	t.Parallel()
+
 	fake := &fakePlans{stored: plan.Plan{ID: 7, Version: 3}, hasStored: true}
 	handler := plansHandler(t, newFakeSessions(), fake)
 
@@ -508,6 +540,8 @@ func TestReplacePlanEnforcesIfMatch(t *testing.T) {
 }
 
 func TestDeletePlanEnforcesIfMatch(t *testing.T) {
+	t.Parallel()
+
 	fake := &fakePlans{stored: plan.Plan{ID: 7, Version: 3}, hasStored: true}
 	handler := plansHandler(t, newFakeSessions(), fake)
 
@@ -521,6 +555,8 @@ func TestDeletePlanEnforcesIfMatch(t *testing.T) {
 }
 
 func TestListPlansCarriesNoGeometry(t *testing.T) {
+	t.Parallel()
+
 	handler := plansHandler(t, newFakeSessions(), &fakePlans{list: []plan.Plan{
 		{ID: 7, Name: "Alpine loop", Profile: plan.Trekking, Version: 1, Waypoints: []plan.Waypoint{{}, {}}},
 	}})
@@ -557,6 +593,8 @@ func planWriteBody(count int) string {
 // The waypoint cap is 200, and maximumPlanBytes is sized to hold a body that
 // carries that many; one waypoint more is refused by the contract.
 func TestCreatePlanAcceptsTheWaypointCapAndRefusesOneMore(t *testing.T) {
+	t.Parallel()
+
 	handler := plansHandler(t, newFakeSessions(), &fakePlans{})
 
 	atCap := httptest.NewRecorder()
@@ -571,6 +609,8 @@ func TestCreatePlanAcceptsTheWaypointCapAndRefusesOneMore(t *testing.T) {
 // A plan body carries at most 200 waypoints; one built to overrun the 24 KiB
 // bound this surface holds every plan request to is refused rather than read.
 func TestCreatePlanRejectsAnOversizedBody(t *testing.T) {
+	t.Parallel()
+
 	oversized := `{"name":"` + strings.Repeat("a", int(maximumPlanBytes)) + `","profile":"trekking","waypoints":[]}`
 	handler := plansHandler(t, newFakeSessions(), &fakePlans{})
 
@@ -589,6 +629,8 @@ func directPlanRequest(method, path, body string) *http.Request {
 }
 
 func TestReplacePlanRejectsAnUnparseableOrMissingIfMatch(t *testing.T) {
+	t.Parallel()
+
 	for name, ifMatchValue := range map[string]string{"unparseable": "abc", "missing": "", "zero": "0"} {
 		t.Run(name, func(t *testing.T) {
 			handler := plansHandler(t, newFakeSessions(), &fakePlans{})
@@ -606,6 +648,8 @@ func TestReplacePlanRejectsAnUnparseableOrMissingIfMatch(t *testing.T) {
 }
 
 func TestDeletePlanRejectsAnUnparseableOrMissingIfMatch(t *testing.T) {
+	t.Parallel()
+
 	for name, ifMatchValue := range map[string]string{"unparseable": "abc", "missing": "", "zero": "0"} {
 		t.Run(name, func(t *testing.T) {
 			handler := plansHandler(t, newFakeSessions(), &fakePlans{})
@@ -626,6 +670,8 @@ func TestDeletePlanRejectsAnUnparseableOrMissingIfMatch(t *testing.T) {
 // calling the handler directly with a valid If-Match, so ReplacePlan's own
 // decode failure is what answers.
 func TestReplacePlanRejectsAMalformedBody(t *testing.T) {
+	t.Parallel()
+
 	handler := plansHandler(t, newFakeSessions(), &fakePlans{stored: plan.Plan{ID: 7, Version: 3}, hasStored: true})
 	request := directPlanRequest(http.MethodPut, plansPath+"/7", "{not json")
 	request.SetPathValue("planId", "7")
@@ -639,6 +685,8 @@ func TestReplacePlanRejectsAMalformedBody(t *testing.T) {
 // DeletePlan answers not found for a planId this handler cannot parse, the
 // same as an address naming a plan that was never stored.
 func TestDeletePlanRejectsAnUnparseablePlanId(t *testing.T) {
+	t.Parallel()
+
 	handler := plansHandler(t, newFakeSessions(), &fakePlans{})
 	request := directPlanRequest(http.MethodDelete, plansPath+"/x", "")
 	request.SetPathValue("planId", "x")
@@ -652,6 +700,8 @@ func TestDeletePlanRejectsAnUnparseablePlanId(t *testing.T) {
 // planFailed maps plan.ErrNotFound to 404 wherever a Plans method returns it,
 // not only for a planId this handler could not itself parse.
 func TestReplaceAndDeletePlanReportNotFoundForAnUnknownID(t *testing.T) {
+	t.Parallel()
+
 	t.Run("replace", func(t *testing.T) {
 		handler := plansHandler(t, newFakeSessions(), &fakePlans{})
 
@@ -673,6 +723,8 @@ func TestReplaceAndDeletePlanReportNotFoundForAnUnknownID(t *testing.T) {
 // validation leaf — a store failure, say — is answered as unavailable rather
 // than guessed at.
 func TestCreatePlanReportsAnUnclassifiedErrorAsUnavailable(t *testing.T) {
+	t.Parallel()
+
 	handler := plansHandler(t, newFakeSessions(), &fakePlans{
 		createErr: fmt.Errorf("plan: storing plan: %w", errors.New("disk full")),
 	})
@@ -686,6 +738,8 @@ func TestCreatePlanReportsAnUnclassifiedErrorAsUnavailable(t *testing.T) {
 // calling the handler directly, so PreviewPlanRoute's own decode failure is
 // what answers.
 func TestPreviewPlanRouteRejectsAMalformedBody(t *testing.T) {
+	t.Parallel()
+
 	handler := plansHandler(t, newFakeSessions(), &fakePlans{})
 	request := directPlanRequest(http.MethodPost, planRoutePath, "{not json")
 
@@ -695,6 +749,8 @@ func TestPreviewPlanRouteRejectsAMalformedBody(t *testing.T) {
 }
 
 func TestPreviewPlanRouteReportsARoutingFailure(t *testing.T) {
+	t.Parallel()
+
 	handler := plansHandler(t, newFakeSessions(), &fakePlans{
 		routeErr: fmt.Errorf("plan: routing waypoints: %w: %w", plan.ErrRouting, errors.New("upstream")),
 	})
@@ -706,6 +762,8 @@ func TestPreviewPlanRouteReportsARoutingFailure(t *testing.T) {
 }
 
 func TestCreatePlanRejectsAMalformedBody(t *testing.T) {
+	t.Parallel()
+
 	handler := plansHandler(t, newFakeSessions(), &fakePlans{})
 	request := directPlanRequest(http.MethodPost, plansPath, "{not json")
 
@@ -715,6 +773,8 @@ func TestCreatePlanRejectsAMalformedBody(t *testing.T) {
 }
 
 func TestListPlansReportsAnUnavailableStore(t *testing.T) {
+	t.Parallel()
+
 	handler := plansHandler(t, newFakeSessions(), &fakePlans{listErr: errors.New("boom")})
 
 	response := httptest.NewRecorder()
@@ -723,6 +783,8 @@ func TestListPlansReportsAnUnavailableStore(t *testing.T) {
 }
 
 func TestGetPlanReturnsAPlanWhole(t *testing.T) {
+	t.Parallel()
+
 	handler := plansHandler(t, newFakeSessions(), &fakePlans{
 		stored: plan.Plan{ID: 7, Name: "Alpine loop", Profile: plan.Trekking, Version: 1}, hasStored: true,
 	})
@@ -737,6 +799,8 @@ func TestGetPlanReturnsAPlanWhole(t *testing.T) {
 }
 
 func TestGetPlanReportsNotFoundForAnUnknownID(t *testing.T) {
+	t.Parallel()
+
 	handler := plansHandler(t, newFakeSessions(), &fakePlans{})
 
 	response := httptest.NewRecorder()
@@ -745,6 +809,8 @@ func TestGetPlanReportsNotFoundForAnUnknownID(t *testing.T) {
 }
 
 func TestGetPlanReportsAnUnavailableStore(t *testing.T) {
+	t.Parallel()
+
 	handler := plansHandler(t, newFakeSessions(), &fakePlans{getErr: errors.New("boom")})
 
 	response := httptest.NewRecorder()
@@ -753,6 +819,8 @@ func TestGetPlanReportsAnUnavailableStore(t *testing.T) {
 }
 
 func TestGetPlanRejectsAnUnparseablePlanId(t *testing.T) {
+	t.Parallel()
+
 	handler := plansHandler(t, newFakeSessions(), &fakePlans{})
 	request := directPlanRequest(http.MethodGet, plansPath+"/x", "")
 	request.SetPathValue("planId", "x")
@@ -765,6 +833,8 @@ func TestGetPlanRejectsAnUnparseablePlanId(t *testing.T) {
 // ReplacePlan answers not found for a planId this handler cannot parse, on
 // the same terms as DeletePlan and GetPlan.
 func TestReplacePlanRejectsAnUnparseablePlanId(t *testing.T) {
+	t.Parallel()
+
 	handler := plansHandler(t, newFakeSessions(), &fakePlans{})
 	request := directPlanRequest(http.MethodPut, plansPath+"/x", validPlanWriteBody)
 	request.SetPathValue("planId", "x")
@@ -794,7 +864,7 @@ func deliveryHandler(
 	t.Helper()
 	handler, err := New(
 		&Options{
-			schemaCache:      testSchemaCache,
+			contract:         testContract,
 			Alerts:           &fakeAlerts{},
 			Tasks:            tasks,
 			Settings:         settingsWith(testBasemaps()),
@@ -813,6 +883,8 @@ func deliveryHandler(
 // A stored replace or delete asks for that one plan to be pushed; a refused
 // one asks for nothing.
 func TestPlanWritesAskForTheirPlansPush(t *testing.T) {
+	t.Parallel()
+
 	tests := map[string]struct{ method, body string }{
 		"replace": {http.MethodPut, validPlanWriteBody},
 		"delete":  {http.MethodDelete, ""},
@@ -839,6 +911,8 @@ func TestPlanWritesAskForTheirPlansPush(t *testing.T) {
 // A push the task layer refuses still leaves the write answered: the sweep
 // picks the plan up.
 func TestAPlanWriteSucceedsWhenItsPushIsRefused(t *testing.T) {
+	t.Parallel()
+
 	tasks := &fakeTasks{refuse: true}
 	fake := &fakePlans{stored: plan.Plan{ID: 7, Version: 3}, hasStored: true}
 	handler := deliveryHandler(t, newFakeSessions(), fake, nil, &fakeState{}, tasks)
@@ -850,6 +924,8 @@ func TestAPlanWriteSucceedsWhenItsPushIsRefused(t *testing.T) {
 }
 
 func TestGetPlanDeliveryNamesEachRiderAndTheirState(t *testing.T) {
+	t.Parallel()
+
 	updatedAt := time.Date(2026, 9, 18, 10, 0, 0, 0, time.UTC)
 	deliveredAt := time.Date(2026, 9, 18, 10, 1, 0, 0, time.FixedZone("CEST", 2*60*60))
 	fake := &fakePlans{stored: plan.Plan{ID: 7, Version: 3, Published: true, UpdatedAt: updatedAt}, hasStored: true}
@@ -885,6 +961,8 @@ func TestGetPlanDeliveryNamesEachRiderAndTheirState(t *testing.T) {
 
 // A draft is owed nowhere, so every rider is asked about against no revision.
 func TestGetPlanDeliveryAsksAboutADraftAgainstNoRevision(t *testing.T) {
+	t.Parallel()
+
 	fake := &fakePlans{stored: plan.Plan{ID: 7, Version: 1, UpdatedAt: time.Now()}, hasStored: true}
 	deliveries := &fakePlanDeliveries{}
 	handler := deliveryHandler(t, newFakeSessions(), fake, deliveries, &fakeState{}, &fakeTasks{})
@@ -898,6 +976,8 @@ func TestGetPlanDeliveryAsksAboutADraftAgainstNoRevision(t *testing.T) {
 }
 
 func TestGetPlanDeliveryRefusals(t *testing.T) {
+	t.Parallel()
+
 	stored := plan.Plan{ID: 7, Version: 1}
 	tests := map[string]struct {
 		sessions   Sessions
@@ -930,6 +1010,8 @@ func TestGetPlanDeliveryRefusals(t *testing.T) {
 }
 
 func TestGetPlanDeliveryRejectsAnUnparseablePlanId(t *testing.T) {
+	t.Parallel()
+
 	handler := deliveryHandler(t, newFakeSessions(), &fakePlans{}, &fakePlanDeliveries{}, &fakeState{}, &fakeTasks{})
 	request := directPlanRequest(http.MethodGet, plansPath+"/x/delivery", "")
 	request.SetPathValue("planId", "x")
@@ -943,6 +1025,8 @@ func TestGetPlanDeliveryRejectsAnUnparseablePlanId(t *testing.T) {
 // The cue switch travels to the service on both writes, absent reads as off,
 // and a plan says whether it carries cues and how many turns it has.
 func TestPlanWritesCarryTheCueSwitch(t *testing.T) {
+	t.Parallel()
+
 	fake := &fakePlans{}
 	handler := plansHandler(t, newFakeSessions(), fake)
 	cuedBody := strings.Replace(validPlanWriteBody, `"published":false`, `"published":false,"cues":true`, 1)
@@ -965,6 +1049,8 @@ func TestPlanWritesCarryTheCueSwitch(t *testing.T) {
 // Straight legs and avoided areas reach the service on a write and come back
 // on the plan it stored.
 func TestPlanWritesCarryStraightLegsAndAvoidedAreas(t *testing.T) {
+	t.Parallel()
+
 	fake := &fakePlans{}
 	handler := plansHandler(t, newFakeSessions(), fake)
 	body := `{"name":"Around town","profile":"trekking","published":false,` +
@@ -986,6 +1072,8 @@ func TestPlanWritesCarryStraightLegsAndAvoidedAreas(t *testing.T) {
 }
 
 func TestPlanRoutePreviewRefusesAnAreaOutsideTheContract(t *testing.T) {
+	t.Parallel()
+
 	handler := plansHandler(t, newFakeSessions(), &fakePlans{})
 	body := `{"profile":"trekking","waypoints":[{"longitude":8,"latitude":49},{"longitude":8.1,"latitude":49.1}],` +
 		`"avoid":[{"longitude":8.05,"latitude":49.05,"radiusMetres":1}]}`

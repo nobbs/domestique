@@ -389,6 +389,16 @@ invocations answer different questions: shuffling catches tests coupled through
 ordering, and the detector catches memory shared between goroutines without
 synchronisation.
 
+The detector instruments everything except SQLite itself, which is C transpiled
+to Go: `modernc.org/sqlite/lib` and the C library under it. Instrumenting them
+took most of the run and could only report on SQLite's own internals. The
+database driver in front of them stays instrumented, so a buffer this service
+hands to SQLite and goes on writing to is still reported.
+
+A test that needs a state database starts from a copy of one migrated file,
+through `internal/sqlite/sqlitetest` outside the `sqlite` package. Replaying
+every migration belongs to the tests whose subject is migrating.
+
 The CGO-free contract for everything that ships is unaffected. The detector
 needs cgo and is the one command in this repository that runs with
 `CGO_ENABLED=1`; it instruments a test binary that is never published. The

@@ -33,6 +33,8 @@ func assertRefused(t *testing.T, response *httptest.ResponseRecorder, reason str
 }
 
 func TestLoginPageIsServedWithoutASession(t *testing.T) {
+	t.Parallel()
+
 	sessions := newFakeSessions()
 	handler := newSessionHandler(t, sessions)
 
@@ -52,6 +54,8 @@ func TestLoginPageIsServedWithoutASession(t *testing.T) {
 // The sign-in page runs the same bundle, so it keeps the policy that bundle
 // needs — with the one form it has, and none of the map's tile origins.
 func TestSignInPageCarriesTheFormPolicy(t *testing.T) {
+	t.Parallel()
+
 	handler := newSessionHandler(t, newFakeSessions())
 
 	page := httptest.NewRecorder()
@@ -77,9 +81,11 @@ func TestSignInPageCarriesTheFormPolicy(t *testing.T) {
 // construction — the same choice this file already makes when a basemap's
 // style URL cannot be reduced to a tile origin.
 func TestAuthPolicyDegradesWithoutAuth0Domain(t *testing.T) {
+	t.Parallel()
+
 	handler, err := New(
 		&Options{
-			schemaCache:      testSchemaCache,
+			contract:         testContract,
 			Alerts:           &fakeAlerts{},
 			Tasks:            &fakeTasks{},
 			Settings:         settingsWith(testBasemaps()),
@@ -96,6 +102,8 @@ func TestAuthPolicyDegradesWithoutAuth0Domain(t *testing.T) {
 // The weather-grid overlay never renders before an identity exists, so its
 // WASM grant has no reason to reach a sign-in page or a public asset.
 func TestWasmUnsafeEvalIsOnlyGrantedOnceIdentified(t *testing.T) {
+	t.Parallel()
+
 	handler := newSessionHandler(t, newFakeSessions())
 
 	assert.NotContains(t, handler.contentSecurityPolicy("/auth/login", false), "wasm-unsafe-eval")
@@ -104,6 +112,8 @@ func TestWasmUnsafeEvalIsOnlyGrantedOnceIdentified(t *testing.T) {
 
 // The sign-in flow is the way in, so nothing about it may need a session.
 func TestSignInRoutesAreNotGated(t *testing.T) {
+	t.Parallel()
+
 	handler := newSessionHandler(t, newFakeSessions())
 
 	for _, target := range []string{"/auth/login", "/auth/start", "/auth/logout"} {
@@ -118,6 +128,8 @@ func TestSignInRoutesAreNotGated(t *testing.T) {
 }
 
 func TestStartLoginRequiresTheBrowserOrigin(t *testing.T) {
+	t.Parallel()
+
 	sessions := newFakeSessions()
 	handler := newSessionHandler(t, sessions)
 
@@ -147,6 +159,8 @@ func TestStartLoginRequiresTheBrowserOrigin(t *testing.T) {
 // send both headers in agreement, so trusting it here does not admit anything
 // Origin alone would have refused for them.
 func TestStartLoginAcceptsSameOriginBySecFetchSite(t *testing.T) {
+	t.Parallel()
+
 	sessions := newFakeSessions()
 	handler := newSessionHandler(t, sessions)
 
@@ -169,6 +183,8 @@ func TestStartLoginAcceptsSameOriginBySecFetchSite(t *testing.T) {
 // exists to admit; naming an attacker's own origin must still refuse, exactly
 // as it did before Sec-Fetch-Site was ever consulted.
 func TestStartLoginRefusesAnotherOriginEvenAsSameOriginBySecFetchSite(t *testing.T) {
+	t.Parallel()
+
 	sessions := newFakeSessions()
 	handler := newSessionHandler(t, sessions)
 
@@ -184,6 +200,8 @@ func TestStartLoginRefusesAnotherOriginEvenAsSameOriginBySecFetchSite(t *testing
 }
 
 func TestStartLoginRefusesWhenBeginFails(t *testing.T) {
+	t.Parallel()
+
 	sessions := newFakeSessions()
 	sessions.beginErr = errors.New("provider unreachable")
 	handler := newSessionHandler(t, sessions)
@@ -196,6 +214,8 @@ func TestStartLoginRefusesWhenBeginFails(t *testing.T) {
 }
 
 func TestStartLoginRefusesAnUnusableAuthorizationURL(t *testing.T) {
+	t.Parallel()
+
 	for name, authorizationURL := range map[string]string{
 		"not https": "http://tenant.example.test/authorize?state=login-state",
 		"no host":   "https:///authorize?state=login-state",
@@ -215,6 +235,8 @@ func TestStartLoginRefusesAnUnusableAuthorizationURL(t *testing.T) {
 }
 
 func TestStartLoginRedirectsToTheProviderAndRemembersTheState(t *testing.T) {
+	t.Parallel()
+
 	sessions := newFakeSessions()
 	handler := newSessionHandler(t, sessions)
 
@@ -239,6 +261,8 @@ func TestStartLoginRedirectsToTheProviderAndRemembersTheState(t *testing.T) {
 // checked before code or state are ever required, and error_description
 // (tenant-controlled text) must never reach the rendered page.
 func TestCompleteLoginHandlesAuth0ErrorCallbacks(t *testing.T) {
+	t.Parallel()
+
 	tests := map[string]struct {
 		target     string
 		wantReason string
@@ -277,6 +301,8 @@ func TestCompleteLoginHandlesAuth0ErrorCallbacks(t *testing.T) {
 }
 
 func TestCompleteLoginRefusesAnIncompleteCallback(t *testing.T) {
+	t.Parallel()
+
 	tests := map[string]struct {
 		target string
 		cookie string
@@ -313,6 +339,8 @@ func TestCompleteLoginRefusesAnIncompleteCallback(t *testing.T) {
 // A cookie that disagrees with the returned state is refused by the session
 // service, which compares them; every such refusal reads the same here.
 func TestCompleteLoginRefusesAMismatchedState(t *testing.T) {
+	t.Parallel()
+
 	sessions := newFakeSessions()
 	sessions.completeErr = errors.New("login state did not match")
 	handler := newSessionHandler(t, sessions)
@@ -333,6 +361,8 @@ func TestCompleteLoginRefusesAMismatchedState(t *testing.T) {
 // A subject that authenticated but is not allowed is told apart from a failed
 // attempt, and never by name: the reason travels in an address.
 func TestCompleteLoginSeparatesARefusedSubject(t *testing.T) {
+	t.Parallel()
+
 	sessions := newFakeSessions()
 	sessions.completeErr = &session.NotAllowedError{Subject: "github|999"}
 	handler := newSessionHandler(t, sessions)
@@ -350,6 +380,8 @@ func TestCompleteLoginSeparatesARefusedSubject(t *testing.T) {
 }
 
 func TestCompleteLoginIssuesTheSessionCookie(t *testing.T) {
+	t.Parallel()
+
 	sessions := newFakeSessions()
 	handler := newSessionHandler(t, sessions)
 
@@ -382,6 +414,8 @@ func TestCompleteLoginIssuesTheSessionCookie(t *testing.T) {
 }
 
 func TestLogoutRequiresTheBrowserOrigin(t *testing.T) {
+	t.Parallel()
+
 	sessions := newFakeSessions()
 	handler := newSessionHandler(t, sessions)
 
@@ -396,6 +430,8 @@ func TestLogoutRequiresTheBrowserOrigin(t *testing.T) {
 }
 
 func TestLogoutRevokesAndClearsTheCookie(t *testing.T) {
+	t.Parallel()
+
 	sessions := newFakeSessions()
 	handler := newSessionHandler(t, sessions)
 
@@ -412,6 +448,8 @@ func TestLogoutRevokesAndClearsTheCookie(t *testing.T) {
 // An expired or already-revoked session must still be able to clear its own
 // cookie, so logout is not gated and a store that cannot answer changes nothing.
 func TestLogoutSucceedsWithoutAUsableSession(t *testing.T) {
+	t.Parallel()
+
 	for name, prepare := range map[string]func(*fakeSessions, *http.Request){
 		"no cookie":     func(*fakeSessions, *http.Request) {},
 		"revoke failed": func(s *fakeSessions, r *http.Request) { s.revokeErr = errors.New("store is down"); withSession(r) },

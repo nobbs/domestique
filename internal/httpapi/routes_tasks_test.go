@@ -30,7 +30,7 @@ func handlerOverTasks(t *testing.T, state State, tasks Tasks) *Handler {
 	t.Helper()
 	handler, err := New(
 		&Options{
-			schemaCache:      testSchemaCache,
+			contract:         testContract,
 			Settings:         settingsWith(testBasemaps()),
 			Alerts:           &fakeAlerts{},
 			Tasks:            tasks,
@@ -58,6 +58,8 @@ func taskListOf(t *testing.T, handler *Handler, request *http.Request) openapi.T
 }
 
 func TestListTasksReportsWhatThisBuildRegisters(t *testing.T) {
+	t.Parallel()
+
 	due := time.Date(2026, time.August, 31, 9, 0, 0, 0, time.UTC)
 	handler, _ := tasksHandler(t,
 		RegisteredTask{Name: "sync:source", Scheduled: true, Running: 1, NextRunAt: due, Interval: time.Hour},
@@ -88,6 +90,8 @@ func TestListTasksReportsWhatThisBuildRegisters(t *testing.T) {
 // A sub-second interval must not truncate to a zero that reads as absent's
 // opposite: a task running every instant rather than one with no schedule.
 func TestListTasksOmitsAnIntervalThatRoundsToZero(t *testing.T) {
+	t.Parallel()
+
 	handler, _ := tasksHandler(t, RegisteredTask{Name: "sync:source", Interval: 400 * time.Millisecond})
 
 	response := httptest.NewRecorder()
@@ -102,6 +106,8 @@ func TestListTasksOmitsAnIntervalThatRoundsToZero(t *testing.T) {
 
 // A service with nothing registered still answers with a list, an empty one.
 func TestListTasksSendsAnEmptyListAsAList(t *testing.T) {
+	t.Parallel()
+
 	handler, _ := tasksHandler(t)
 
 	response := httptest.NewRecorder()
@@ -115,6 +121,8 @@ func TestListTasksSendsAnEmptyListAsAList(t *testing.T) {
 }
 
 func TestRunTaskStartsTheNamedTask(t *testing.T) {
+	t.Parallel()
+
 	tests := map[string]struct {
 		target   string
 		task     string
@@ -140,6 +148,8 @@ func TestRunTaskStartsTheNamedTask(t *testing.T) {
 }
 
 func TestRunTaskRefusesANameThisBuildDoesNotRegister(t *testing.T) {
+	t.Parallel()
+
 	handler, tasks := tasksHandler(t, RegisteredTask{Name: "sync:source"})
 
 	response := httptest.NewRecorder()
@@ -152,6 +162,8 @@ func TestRunTaskRefusesANameThisBuildDoesNotRegister(t *testing.T) {
 // A refusal is not a fault: the work is already happening, or something it
 // needs is held. Either way the caller is told rather than left waiting.
 func TestRunTaskReportsARefusal(t *testing.T) {
+	t.Parallel()
+
 	handler, tasks := tasksHandler(t, RegisteredTask{Name: "sync:source"})
 	tasks.refuse = true
 
@@ -168,6 +180,8 @@ func TestRunTaskReportsARefusal(t *testing.T) {
 // The list is read-only, so a browser sends no Origin on it and requiring one
 // would refuse the whole page.
 func TestListTasksNeedsNoOrigin(t *testing.T) {
+	t.Parallel()
+
 	handler, _ := tasksHandler(t, RegisteredTask{Name: "sync:source"})
 
 	request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, tasksPath, http.NoBody)
@@ -181,6 +195,8 @@ func TestListTasksNeedsNoOrigin(t *testing.T) {
 // A task name carries a colon, which a browser client percent-encodes. The
 // route has to see the name the operator asked for rather than the escape.
 func TestRunTaskAcceptsAPercentEncodedName(t *testing.T) {
+	t.Parallel()
+
 	handler, tasks := tasksHandler(t, RegisteredTask{Name: "sync:target"})
 
 	response := httptest.NewRecorder()
@@ -238,6 +254,8 @@ func taskRunPage(t *testing.T, handler http.Handler, query string) openapi.TaskR
 // The history is read a page at a time, following the cursor the page before it
 // ended with.
 func TestGetTaskRunsServesTheHistoryOnePageAtATime(t *testing.T) {
+	t.Parallel()
+
 	handler := taskHistoryHandler(t)
 
 	first := taskRunPage(t, handler, "?limit=2")
@@ -260,6 +278,8 @@ func TestGetTaskRunsServesTheHistoryOnePageAtATime(t *testing.T) {
 // A filter narrows the feed to one task, which is how a page about one activity
 // reads only its own attempts.
 func TestGetTaskRunsNarrowsToOneTask(t *testing.T) {
+	t.Parallel()
+
 	page := taskRunPage(t, taskHistoryHandler(t), "?task=sync%3Asource")
 
 	require.Len(t, page.Runs, 2, "the named task's attempts")
@@ -271,6 +291,8 @@ func TestGetTaskRunsNarrowsToOneTask(t *testing.T) {
 // A name this build does not register is refused, so a page built against
 // another build is told rather than shown a history that reads as empty.
 func TestGetTaskRunsRefusesATaskThisBuildDoesNotRegister(t *testing.T) {
+	t.Parallel()
+
 	response := httptest.NewRecorder()
 	taskHistoryHandler(t).ServeHTTP(response, authenticatedRequest(http.MethodGet, taskRunsPath+"?task=invented"))
 
@@ -281,6 +303,8 @@ func TestGetTaskRunsRefusesATaskThisBuildDoesNotRegister(t *testing.T) {
 // State this service cannot read is its own fault, and it says so rather than
 // serving an empty history that would read as "nothing has run".
 func TestGetTaskRunsReportsAHistoryItCannotRead(t *testing.T) {
+	t.Parallel()
+
 	state := taskHistoryFixture()
 	state.taskHistoryErr = errors.New("state is unavailable")
 	handler := handlerOverTasks(t, state, &fakeTasks{})
@@ -293,6 +317,8 @@ func TestGetTaskRunsReportsAHistoryItCannotRead(t *testing.T) {
 // A cursor this service did not issue is the caller's mistake, and answering it
 // with the newest page would silently restart the walk.
 func TestGetTaskRunsRefusesACursorItDidNotIssue(t *testing.T) {
+	t.Parallel()
+
 	response := httptest.NewRecorder()
 	taskHistoryHandler(t).ServeHTTP(response, authenticatedRequest(http.MethodGet, taskRunsPath+"?after=the-newest-one"))
 
@@ -303,6 +329,8 @@ func TestGetTaskRunsRefusesACursorItDidNotIssue(t *testing.T) {
 // An attempt is served as the aggregate it was recorded as. Anything it touched
 // — a route name, geometry, whatever an upstream said — stays out of the page.
 func TestGetTaskRunsServesNothingAboutWhatAnAttemptTouched(t *testing.T) {
+	t.Parallel()
+
 	response := httptest.NewRecorder()
 	taskHistoryHandler(t).ServeHTTP(response, authenticatedRequest(http.MethodGet, taskRunsPath+"?limit=2"))
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
@@ -324,6 +352,8 @@ func TestGetTaskRunsServesNothingAboutWhatAnAttemptTouched(t *testing.T) {
 
 // An empty history is a page with nothing in it, not a missing list.
 func TestGetTaskRunsServesAnEmptyHistoryAsAnEmptyPage(t *testing.T) {
+	t.Parallel()
+
 	page := taskRunPage(t, handlerOverTasks(t, &fakeState{}, &fakeTasks{}), "")
 
 	assert.NotNil(t, page.Runs, "an empty page was sent as null")
@@ -333,6 +363,8 @@ func TestGetTaskRunsServesAnEmptyHistoryAsAnEmptyPage(t *testing.T) {
 
 // The page size is bounded so one request cannot read the whole retained window.
 func TestGetTaskRunsRefusesAPageSizeItWillNotServe(t *testing.T) {
+	t.Parallel()
+
 	handler := taskHistoryHandler(t)
 
 	for _, limit := range []string{"0", "-1", "1000", "all"} {
@@ -346,6 +378,8 @@ func TestGetTaskRunsRefusesAPageSizeItWillNotServe(t *testing.T) {
 // been doing, whether the schedule may start it, and starting anything other
 // than a rider's own target sync.
 func TestTaskAdministrationRefusesANonAdminSession(t *testing.T) {
+	t.Parallel()
+
 	tests := map[string]struct {
 		method, target, body string
 	}{
@@ -376,6 +410,8 @@ func TestTaskAdministrationRefusesANonAdminSession(t *testing.T) {
 }
 
 func TestTaskAdministrationStillAnswersAnAdminSession(t *testing.T) {
+	t.Parallel()
+
 	tests := map[string]struct {
 		method, target, body string
 		wantStatus           int
@@ -405,6 +441,8 @@ func TestTaskAdministrationStillAnswersAnAdminSession(t *testing.T) {
 // The gate does not change what a rider's own target sync answers: a refused
 // start is still a conflict rather than a refusal of the caller.
 func TestRunTaskStillReportsAConflictToANonAdminOverTheirOwnTarget(t *testing.T) {
+	t.Parallel()
+
 	tasks := &fakeTasks{registered: []RegisteredTask{{Name: TaskSyncTarget}}, refuse: true}
 	handler := handlerFor(t, nonAdminSessions("rider-a"), &fakeOAuth{}, &fakeState{}, tasks)
 
