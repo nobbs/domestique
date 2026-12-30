@@ -1,4 +1,5 @@
 /// <reference types="vitest/config" />
+import { availableParallelism } from "node:os";
 import path from "node:path";
 import { fileURLToPath, URL } from "node:url";
 import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
@@ -129,6 +130,12 @@ export default defineConfig({
         test: {
           name: "unit",
           environment: "jsdom",
+          // Each file gets a context and module registry of its own on a reused
+          // worker: building jsdom afresh per file cost more than the tests did.
+          pool: "vmThreads",
+          // A single worker would run every file in one shared context, so the
+          // isolation above needs two, and `--maxWorkers=1` breaks the suite.
+          maxWorkers: Math.max(2, availableParallelism() - 1),
           // Vitest would otherwise collect e2e/*.spec.ts, which is Playwright's
           // suite and needs a browser. The unit suites stay a jsdom-only run
           // that a contributor with no browser installed can still pass.
