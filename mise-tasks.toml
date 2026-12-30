@@ -20,9 +20,9 @@ run = "golangci-lint run ./..."
 
 [shell-lint]
 description = "Lint the shell scripts"
-sources = ["deploy/*.sh", "dev/*.sh", ".github/scripts/*.sh"]
+sources = ["deploy/*.sh", "dev/*.sh", ".github/scripts/*.sh", "internal/readiness/testdata/superseded/gh"]
 outputs = { auto = true }
-run = "shellcheck deploy/*.sh dev/*.sh .github/scripts/*.sh"
+run = "shellcheck deploy/*.sh dev/*.sh .github/scripts/*.sh internal/readiness/testdata/superseded/gh"
 
 # actionlint runs the pinned shellcheck for its `run:` blocks too.
 [workflow-lint]
