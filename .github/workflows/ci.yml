@@ -360,19 +360,21 @@ jobs:
     needs: changes
     if: github.event_name == 'push' && needs.changes.outputs.image == 'true'
 
-    # Keyed by branch, not commit, so pushes in quick succession publish one at
-    # a time. `queue: max` because the default cancels a waiting publish.
+    # Keyed by branch, not commit, so pushes in quick succession publish one at a
+    # time. The default queue cancels whichever waits, which may be the newest.
     concurrency:
       group: publish-${{ github.workflow }}-${{ github.ref }}
       cancel-in-progress: false
       queue: max
 
     permissions:
+      actions: read
       contents: read
       packages: write
 
     outputs:
       digest: ${{ steps.build.outputs.digest }}
+      superseded: ${{ steps.order.outputs.superseded }}
 
     env:
       IMAGE: ghcr.io/${{ github.repository }}
@@ -384,10 +386,24 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Look for a later commit that publishes
+        id: order
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+
+          superseded="$(.github/scripts/superseded.sh Publish coming)"
+          echo "superseded=${superseded}" >> "$GITHUB_OUTPUT"
+          if [ -n "${superseded}" ]; then
+            echo "Not published: the later ${superseded} is, or is about to be." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Set up Docker Buildx
+        if: steps.order.outputs.superseded == ''
         # v4.2.0
         uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c
       - name: Log in to GitHub Container Registry
+        if: steps.order.outputs.superseded == ''
         # v4.6.0
         uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f
         with:
@@ -396,6 +412,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       # DHI requires authentication even on the free Community tier.
       - name: Authenticate to Docker Hardened Images
+        if: steps.order.outputs.superseded == ''
         # v4.6.0
         uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f
         with:
@@ -404,6 +421,7 @@ jobs:
           password: ${{ secrets.DHI_TOKEN }}
       # `latest` is for inspection only; a host must deploy by digest, never it.
       - name: Compute tags, labels and annotations
+        if: steps.order.outputs.superseded == ''
         id: meta
         # v6.2.0
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302
@@ -414,6 +432,7 @@ jobs:
             type=raw,value=latest,enable={{is_default_branch}}
             type=sha,format=short,prefix=sha-
       - name: Build and publish image
+        if: steps.order.outputs.superseded == ''
         id: build
         # v7.3.0
         uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a
@@ -434,6 +453,7 @@ jobs:
           # A failed export costs the next build its layers, not this one its image.
           cache-to: type=registry,ref=${{ env.IMAGE }}:buildcache,mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true
       - name: Report the published digest
+        if: steps.order.outputs.superseded == ''
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
           TAGS: ${{ steps.meta.outputs.tags }}
@@ -466,12 +486,13 @@ jobs:
     # did publish, green, leaving the host on an older digest.
     if: >-
       !cancelled() &&
-      needs.publish.result == 'success'
+      needs.publish.result == 'success' &&
+      needs.publish.outputs.superseded == ''
 
     environment: production
 
     # One at a time, never cancelled: that would leave the host between two
-    # digests. The queue is in arrival order; the first step guards commit order.
+    # digests. The queue is in arrival order; `order` keeps to commit order.
     concurrency:
       group: deploy-${{ github.workflow }}-${{ github.ref }}
       cancel-in-progress: false
@@ -481,52 +502,31 @@ jobs:
     # repository, not a stored credential.
     permissions:
       contents: read
-      deployments: read
+      actions: read
       id-token: write
 
     steps:
-      # Newer means later on the branch and deployed with success: a newer commit
-      # that published nothing, or failed, must not hold this one back.
-      - name: Look for a newer commit already deployed
-        id: order
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          SHA: ${{ github.sha }}
-          BRANCH: ${{ github.ref_name }}
-        run: |
-          set -eu
-
-          newer="$(gh api --paginate "repos/${REPO}/compare/${SHA}...${BRANCH}?per_page=100" \
-            --jq '.commits[].sha')"
-          deployments="$(gh api "repos/${REPO}/deployments?environment=production&per_page=100" \
-            --jq '.[] | "\(.id) \(.sha)"')"
-
-          superseded=""
-          while read -r id sha; do
-            case "${newer}" in
-              *"${sha}"*) ;;
-              *) continue ;;
-            esac
-            succeeded="$(gh api "repos/${REPO}/deployments/${id}/statuses?per_page=100" \
-              --jq 'any(.[]; .state == "success")')"
-            if [ "${succeeded}" = "true" ]; then
-              superseded="${sha}"
-              break
-            fi
-          done <<< "${deployments}"
-
-          echo "superseded=${superseded}" >> "$GITHUB_OUTPUT"
-          if [ -n "${superseded}" ]; then
-            echo "Not deployed: the newer ${superseded} already is." | tee -a "$GITHUB_STEP_SUMMARY"
-          fi
       - name: Check out the deploy script
         # v7.0.1
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          sparse-checkout: deploy/domestique-deploy.sh
+          sparse-checkout: |
+            deploy/domestique-deploy.sh
+            .github/scripts/superseded.sh
           sparse-checkout-cone-mode: false
           persist-credentials: false
+      - name: Look for a later commit already deployed
+        id: order
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+
+          superseded="$(.github/scripts/superseded.sh Deploy succeeded)"
+          echo "superseded=${superseded}" >> "$GITHUB_OUTPUT"
+          if [ -n "${superseded}" ]; then
+            echo "Not deployed: the later ${superseded} already is." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
       # Tailscale ACL restricts this ephemeral tag:github node to port 22 of
       # tag:domestique, as one named account.
       - name: Join the tailnet
