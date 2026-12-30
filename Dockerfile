@@ -90,7 +90,7 @@ RUN apk add --no-cache libgcc libstdc++ \
 
 # Minimal runtime for a static binary. Its nonroot user is UID 65532,
 # matching the ownership set above.
-FROM dhi.io/static:20260611-alpine@sha256:93568eb7c673afb3ad79b15cca341469d3e02cf859caae1049aa22fe7fbce90a
+FROM dhi.io/static:20260611-alpine@sha256:0c57c936e302d54e60c71d6b0c56b41aa5b46ed8057e33a9586917e58b4bd51e
 
 LABEL org.opencontainers.image.source="https://github.com/nobbs/domestique"
 
