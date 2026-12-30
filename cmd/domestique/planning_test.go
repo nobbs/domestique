@@ -163,7 +163,7 @@ func TestBrouterRouterConvertsWaypointsAndProfile(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, err := brouter.New(&brouter.Options{BaseURL: server.URL})
+	client, err := brouter.New(&brouter.Options{BaseURL: server.URL, Transport: server.Client().Transport})
 	require.NoError(t, err)
 	router := brouterRouter{client: client}
 
@@ -183,7 +183,7 @@ func TestBrouterRouterMarksAnEngineAskingForARetry(t *testing.T) {
 		w.WriteHeader(status)
 	}))
 	defer server.Close()
-	client, err := brouter.New(&brouter.Options{BaseURL: server.URL})
+	client, err := brouter.New(&brouter.Options{BaseURL: server.URL, Transport: server.Client().Transport})
 	require.NoError(t, err)
 	router := brouterRouter{client: client}
 	waypoints := []plan.Waypoint{{Longitude: 8.68, Latitude: 50.11}, {Longitude: 8.70, Latitude: 50.12}}
@@ -205,7 +205,7 @@ func TestBrouterRouterWrapsARoutingFailure(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, err := brouter.New(&brouter.Options{BaseURL: server.URL})
+	client, err := brouter.New(&brouter.Options{BaseURL: server.URL, Transport: server.Client().Transport})
 	require.NoError(t, err)
 	router := brouterRouter{client: client}
 
@@ -358,7 +358,7 @@ func TestBrouterRouterCarriesTheWaysAndTurnsOfTheLine(t *testing.T) {
 		assert.NoError(t, writeErr)
 	}))
 	defer server.Close()
-	client, err := brouter.New(&brouter.Options{BaseURL: server.URL})
+	client, err := brouter.New(&brouter.Options{BaseURL: server.URL, Transport: server.Client().Transport})
 	require.NoError(t, err)
 
 	routed, err := brouterRouter{client: client}.Route(
@@ -560,7 +560,7 @@ func TestPhotonPlacesAnswersASearchInThePortsTerms(t *testing.T) {
 		assert.NoError(t, err)
 	}))
 	t.Cleanup(server.Close)
-	client, err := photon.New(&photon.Options{BaseURL: server.URL, MinInterval: time.Nanosecond})
+	client, err := photon.New(&photon.Options{BaseURL: server.URL, MinInterval: time.Nanosecond, Transport: server.Client().Transport})
 	require.NoError(t, err)
 	places := photonPlaces{client}
 
