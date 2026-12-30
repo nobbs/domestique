@@ -4,14 +4,14 @@ node = "24.24.0"
 # Kept in step with the `packageManager` field in internal/webui/app/package.json.
 pnpm = "12.29.0"
 golangci-lint = "2.16.0"
-prek = "0.5.3"
+prek = "0.6.2"
 actionlint = "1.7.12"
 gitleaks = "8.30.1"
 # fastq 1.20.2 was published by hand, so mise reads it as a downgrade; drop once it publishes by workflow.
-markdownlint-cli2 = { version = "0.23.2", trust_policy_excludes = ["fastq@1.20.2"] }
-shellcheck = "0.11.0"
+markdownlint-cli2 = { version = "0.25.0", trust_policy_excludes = ["fastq@1.20.2"] }
+shellcheck = "0.12.0"
 yamlfmt = "0.21.0"
-yq = "4.53.6"
+yq = "4.55.1"
 "go:golang.org/x/vuln/cmd/govulncheck" = "v1.6.0"
 "go:gotest.tools/gotestsum" = "v1.13.0"
 "go:github.com/sqlc-dev/sqlc/cmd/sqlc" = "v1.32.0"
