@@ -566,6 +566,10 @@ What is not automerged is what the gate cannot answer for:
   no check compares them.
 - **The bundled `claude` executable**, at every update type. The ride
   analysis's contract rests on what it does, and no test here asks it anything.
+- **The Docker and Tailscale actions**, at every update type. They run with the
+  package token or the tailnet identity, and a pull request does not run them
+  all. The release-age hold is no safeguard for them, because Renovate dates a
+  tag without a GitHub release by its commit, and a commit can be backdated.
 - **A new commit under an action version already pinned.** It means the tag was
   moved, which is how a hijacked action spreads. Renovate dates it by the
   original release, so the release-age hold does not apply to it.

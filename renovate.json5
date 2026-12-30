@@ -257,6 +257,19 @@
 
     {
       description: [
+        "These run with the package token or the tailnet identity, and a pull ",
+        "request does not exercise them all. The release age is no safeguard ",
+        "here: a tag without a GitHub release is dated by its commit.",
+      ],
+      matchManagers: ["github-actions"],
+      matchPackageNames: ["docker/**", "tailscale/github-action"],
+      groupName: null,
+      automerge: false,
+      dependencyDashboardApproval: true,
+    },
+
+    {
+      description: [
         "A new commit under a version that is already pinned means its tag was ",
         "moved, which releases do not do and an attack does. Renovate dates it ",
         "by the original release, so the release age never holds it. Read by a ",
