@@ -223,7 +223,7 @@ without an entry there fails `mise run test`.
 ## Dependency updates
 
 Renovate proposes dependency updates as they are released, at most two an hour
-and five open at once; `renovate.json5` holds the configuration and says next to
+and ten open at once; `renovate.json5` holds the configuration and says next to
 each rule why it is what it is. Most
 non-major updates automerge through GitHub's auto-merge once the required checks
 pass, so the gate is what makes them safe — see

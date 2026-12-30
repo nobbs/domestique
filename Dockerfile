@@ -13,7 +13,7 @@
 # to, so that it states the same version `.mise.toml` pins rather than the
 # nearest floating alias of it. A digest refresh then only ever brings a rebuild
 # of that patch, and reaching the next one is a tag change — which is what puts
-# it in the toolchain group a person reads.
+# it in the toolchain group with the pins it has to match.
 
 # The -dev variant carries corepack and a shell. Corepack installs the pnpm
 # version pinned by `packageManager` in package.json, so the build resolves the
