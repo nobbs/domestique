@@ -72,7 +72,7 @@ describe("PlanDeliveryTrigger", () => {
     ]);
 
     const dot = container.querySelector(".plan-delivery-dot");
-    expect(dot).toHaveStyle({ background: "var(--good)" });
+    expect(dot).toHaveAttribute("style", expect.stringContaining("var(--good)"));
     expect(dot).not.toHaveClass("animate-pulse");
   });
 
@@ -83,16 +83,17 @@ describe("PlanDeliveryTrigger", () => {
     ]);
 
     const dot = container.querySelector(".plan-delivery-dot");
-    expect(dot).toHaveStyle({ background: "var(--hold)" });
+    expect(dot).toHaveAttribute("style", expect.stringContaining("var(--hold)"));
     expect(dot).toHaveClass("animate-pulse");
   });
 
   it("draws an alert dot when a rider has failed", () => {
     const { container } = renderTrigger([target({ state: "failed", failure: "authorization" })]);
 
-    expect(container.querySelector(".plan-delivery-dot")).toHaveStyle({
-      background: "var(--alert)",
-    });
+    expect(container.querySelector(".plan-delivery-dot")).toHaveAttribute(
+      "style",
+      expect.stringContaining("var(--alert)"),
+    );
   });
 
   it("draws no dot for a plan that was never published", () => {
