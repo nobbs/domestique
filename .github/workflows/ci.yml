@@ -39,7 +39,7 @@ jobs:
           persist-credentials: false
       - name: Detect changed paths
         id: filter
-        uses: dorny/paths-filter@7b450fff21473bca461d4b92ce414b9d0420d706 # v4.0.2
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
           filters: .github/paths-filter.yml
 
@@ -103,7 +103,7 @@ jobs:
           path: .cache
           key: ${{ steps.setup.outputs.go-cache-key }}
       - name: Upload Go coverage
-        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: .coverage/go.out
@@ -112,7 +112,7 @@ jobs:
           plugins: noop
           fail_ci_if_error: false
       - name: Upload UI coverage
-        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: .coverage/ui/lcov.info
@@ -122,7 +122,7 @@ jobs:
           fail_ci_if_error: false
       - name: Upload Go test results
         if: ${{ !cancelled() }}
-        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: .test-results/go.xml
@@ -133,7 +133,7 @@ jobs:
           fail_ci_if_error: false
       - name: Upload UI test results
         if: ${{ !cancelled() }}
-        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: .test-results/ui/vitest.xml
@@ -191,7 +191,7 @@ jobs:
         run: mise run --force ci-ui
       - name: Upload UI test results
         if: ${{ !cancelled() }}
-        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: .test-results/ui/browser.xml,.test-results/ui/storybook.xml
@@ -202,7 +202,7 @@ jobs:
           fail_ci_if_error: false
       - name: Upload the browser suite's failure artefacts
         if: failure()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-ui
           path: .playwright/
@@ -232,7 +232,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install pinned toolchain
-        uses: jdx/mise-action@3c2e0cf82a5b2e5249f0d3635a4d83d0ae861518 # v4.2.5
+        uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
         with:
           version: 2026.12.20
           install: true
