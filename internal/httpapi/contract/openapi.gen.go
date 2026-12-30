@@ -2,10 +2,7 @@
 
 package contract
 
-import (
-	"encoding/json"
-	"time"
-)
+import "time"
 
 type Error_Error struct {
 	Code    string `json:"code"`
@@ -62,11 +59,17 @@ const (
 
 type TargetStatus struct {
 	ID string `json:"id"`
-	// Owner The subject that owns this target. Present only for an admin caller: a non-admin's own target is already known to be theirs, and never sees another's here at all.
+	// The subject that owns this target. Present only for an admin caller: a
+	// non-admin's own target is already known to be theirs, and never sees
+	// another's here at all.
 	Owner *string `json:"owner,omitempty"`
-	// Own True when this target belongs to the calling subject. Present only for an admin caller, whose list also carries other riders' targets; a non-admin's list holds only their own.
+	// True when this target belongs to the calling subject. Present only for an
+	// admin caller, whose list also carries other riders' targets; a non-admin's
+	// list holds only their own.
 	Own *bool `json:"own,omitempty"`
-	// OwnerNickname The owning subject's display nickname, when its sign-in's ID token carried one. Present only alongside owner, and only as a label: never a key, and never present without owner too.
+	// The owning subject's display nickname, when its sign-in's ID token carried
+	// one. Present only alongside owner, and only as a label: never a key, and
+	// never present without owner too.
 	OwnerNickname *string                  `json:"ownerNickname,omitempty"`
 	Authorisation string                   `json:"authorisation"`
 	Convergence   TargetStatus_Convergence `json:"convergence"`
@@ -77,7 +80,7 @@ type TargetStatus struct {
 type RouteValidation struct {
 	BiasPercent    float64 `json:"biasPercent"`
 	MaePercent     float64 `json:"maePercent"`
-	P90percent     float64 `json:"p90Percent"`
+	P90Percent     float64 `json:"p90Percent"`
 	EvaluatedRides int     `json:"evaluatedRides"`
 }
 
@@ -99,10 +102,14 @@ type Route struct {
 	Validation         *RouteValidation `json:"validation,omitempty"`
 }
 
-// ActivityID An activity id exceeds the 2^53 range a JSON number survives exactly in a browser, so it is carried as a string everywhere it appears on the wire, request paths included.
+// ActivityID is an activity id exceeds the 2^53 range a JSON number survives
+// exactly in a browser, so it is carried as a string everywhere it appears on
+// the wire, request paths included.
 type ActivityID string
 
-// Activity_Provider Which upstream this service read the ride from, not where it was ridden: an indoor ride recorded by a Wahoo head unit still answers wahoo, not zwift.
+// Activity_Provider Which upstream this service read the ride from, not where
+// it was ridden: an indoor ride recorded by a Wahoo head unit still answers
+// wahoo, not zwift.
 type Activity_Provider string
 
 const (
@@ -117,21 +124,28 @@ type Activity struct {
 	MovingSeconds  float64    `json:"movingSeconds"`
 	ElapsedSeconds float64    `json:"elapsedSeconds"`
 	AscentMetres   float64    `json:"ascentMetres"`
-	// DescentMetres The ride's total descent, from the file's session message. Absent for a ride whose file declared none.
+	// The ride's total descent, from the file's session message. Absent for a ride
+	// whose file declared none.
 	DescentMetres *float64 `json:"descentMetres,omitempty"`
-	// CaloriesKcal The device's own calorie estimate for the ride. Absent for a ride whose file declared none.
+	// The device's own calorie estimate for the ride. Absent for a ride whose file
+	// declared none.
 	CaloriesKcal *float64 `json:"caloriesKcal,omitempty"`
 	TypeID       int      `json:"typeId"`
 	LocationID   int      `json:"locationId"`
-	// Indoor Whether the ride was ridden over no ground, as its workout type says: a trainer or virtual ride, whichever upstream recorded it.
+	// Whether the ride was ridden over no ground, as its workout type says: a
+	// trainer or virtual ride, whichever upstream recorded it.
 	Indoor bool `json:"indoor"`
-	// Provider Which upstream this service read the ride from, not where it was ridden: an indoor ride recorded by a Wahoo head unit still answers wahoo, not zwift.
+	// Which upstream this service read the ride from, not where it was ridden: an
+	// indoor ride recorded by a Wahoo head unit still answers wahoo, not zwift.
 	Provider Activity_Provider `json:"provider"`
-	// WorkoutName The ride's name as Zwift lists it, from its own single-activity response: a structured workout's name, or a free ride's route. Absent for every other provider.
+	// The ride's name as Zwift lists it, from its own single-activity response: a
+	// structured workout's name, or a free ride's route. Absent for every other
+	// provider.
 	WorkoutName *string `json:"workoutName,omitempty"`
-	// WorkoutHash Zwift's stable hash of what the ride was, alongside workoutName.
+	// Zwift's stable hash of what the ride was, alongside workoutName.
 	WorkoutHash *int64 `json:"workoutHash,omitempty"`
-	// WorkoutCompletion How much of the ride's workout was completed, 0 to 1, alongside workoutName; 1 for a free ride, which has nothing to fall short of.
+	// How much of the ride's workout was completed, 0 to 1, alongside workoutName;
+	// 1 for a free ride, which has nothing to fall short of.
 	WorkoutCompletion *float64                `json:"workoutCompletion,omitempty"`
 	Metrics           *ActivityMetrics        `json:"metrics,omitempty"`
 	Weather           *ActivityWeatherSummary `json:"weather,omitempty"`
@@ -157,7 +171,8 @@ type ActivityAnalysis_Document_NextSession struct {
 	SuggestedRestDays int    `json:"suggestedRestDays"`
 }
 
-// ActivityAnalysis_Document Absent for an analysis written before prompt revision 3; text stays the summary for every revision.
+// ActivityAnalysis_Document Absent for an analysis written before prompt
+// revision 3; text stays the summary for every revision.
 type ActivityAnalysis_Document struct {
 	RideType    ActivityAnalysis_Document_RideType    `json:"rideType"`
 	Headline    string                                `json:"headline"`
@@ -169,32 +184,40 @@ type ActivityAnalysis_Document struct {
 	DataGaps    []string                              `json:"dataGaps"`
 }
 
-// ActivityAnalysis What a language model made of this ride. Absent for a ride not yet analysed, for one whose derivation yielded nothing, and everywhere on a deployment that never configured a token. Text for the rider to read; never an input to any figure served here.
+// ActivityAnalysis What a language model made of this ride. Absent for a ride
+// not yet analysed, for one whose derivation yielded nothing, and everywhere
+// on a deployment that never configured a token. Text for the rider to read;
+// never an input to any figure served here.
 type ActivityAnalysis struct {
-	// Text Plain text, never empty, at most 2000 characters.
+	// Plain text, never empty, at most 2000 characters.
 	Text string `json:"text"`
-	// Model The model id that answered.
+	// The model id that answered.
 	Model string `json:"model"`
-	// PromptRevision The revision of the prompt it was asked with.
+	// The revision of the prompt it was asked with.
 	PromptRevision int       `json:"promptRevision"`
 	AnalysedAt     time.Time `json:"analysedAt"`
-	// Document Absent for an analysis written before prompt revision 3; text stays the summary for every revision.
+	// Absent for an analysis written before prompt revision 3; text stays the
+	// summary for every revision.
 	Document *ActivityAnalysis_Document `json:"document,omitempty"`
 }
 
-// ActivityRouteMatch The library route this ride was ridden on. Absent where the ride was ridden on none of them, or has not been matched yet; the two are not distinguished, because neither gives a route to show.
+// ActivityRouteMatch is the library route this ride was ridden on. Absent
+// where the ride was ridden on none of them, or has not been matched yet; the
+// two are not distinguished, because neither gives a route to show.
 type ActivityRouteMatch struct {
 	Provider      string `json:"provider"`
 	SourceRouteID int64  `json:"sourceRouteId"`
 	StageOrder    int    `json:"stageOrder"`
-	// RouteCoverage Share of the route's length this ride covered, 0 to 1.
+	// Share of the route's length this ride covered, 0 to 1.
 	RouteCoverage float64 `json:"routeCoverage"`
-	// RideCoverage Share of this ride's length that lay on the route, 0 to 1.
+	// Share of this ride's length that lay on the route, 0 to 1.
 	RideCoverage float64            `json:"rideCoverage"`
 	Direction    RouteRideDirection `json:"direction"`
 }
 
-// RouteRideDirection Which way round the route the ride went. Unknown where it could not be told, which a route ridden out and back never can: it advances as far one way as the other.
+// RouteRideDirection Which way round the route the ride went. Unknown where it
+// could not be told, which a route ridden out and back never can: it advances
+// as far one way as the other.
 type RouteRideDirection string
 
 const (
@@ -214,7 +237,9 @@ type RouteClimbList struct {
 	Climbs []RouteClimb `json:"climbs"`
 }
 
-// RouteClimb One sustained climb of the route, found again from the route's stored geometry rather than kept beside the attempts at it. See docs/specs/measurement.md §Sustained climbs.
+// RouteClimb One sustained climb of the route, found again from the route's
+// stored geometry rather than kept beside the attempts at it. See
+// docs/specs/measurement.md §Sustained climbs.
 type RouteClimb struct {
 	StartMetres         float64 `json:"startMetres"`
 	EndMetres           float64 `json:"endMetres"`
@@ -222,22 +247,26 @@ type RouteClimb struct {
 	AscentMetres        float64 `json:"ascentMetres"`
 	AverageGradePercent float64 `json:"averageGradePercent"`
 	MaxGradePercent     float64 `json:"maxGradePercent"`
-	// Attempts The caller's own attempts at this climb, quickest first.
+	// The caller's own attempts at this climb, quickest first.
 	Attempts []RouteClimbAttempt `json:"attempts"`
 }
 
-// RouteClimbAttempt One ride over one climb. Only a ride that reached both ends of it the way the route stores it is here: a ride that turned back, or ran the route the other way round, made no attempt at it.
+// RouteClimbAttempt One ride over one climb. Only a ride that reached both
+// ends of it the way the route stores it is here: a ride that turned back, or
+// ran the route the other way round, made no attempt at it.
 type RouteClimbAttempt struct {
 	ActivityID ActivityID `json:"activityId"`
 	RiddenAt   time.Time  `json:"riddenAt"`
 	Seconds    float64    `json:"seconds"`
-	// VamMetresPerHour The climb's own ascent over the time this attempt took, which is what makes two attempts at one climb comparable.
+	// The climb's own ascent over the time this attempt took, which is what makes
+	// two attempts at one climb comparable.
 	VamMetresPerHour float64 `json:"vamMetresPerHour"`
-	// HeartRateBpm The mean over the samples inside the climb.
+	// The mean over the samples inside the climb.
 	HeartRateBpm *float64 `json:"heartRateBpm,omitempty"`
-	// PowerWatts The mean measured power inside the climb. Never fed by an estimate.
+	// The mean measured power inside the climb. Never fed by an estimate.
 	PowerWatts *float64 `json:"powerWatts,omitempty"`
-	// EstimatedPowerWatts The mean estimated power inside the climb, for a bicycle carrying no meter. Never ranked or summed with the measured figure above.
+	// The mean estimated power inside the climb, for a bicycle carrying no meter.
+	// Never ranked or summed with the measured figure above.
 	EstimatedPowerWatts *float64 `json:"estimatedPowerWatts,omitempty"`
 }
 
@@ -248,35 +277,47 @@ type RouteActivityList struct {
 type Fitness struct {
 	Days  []FitnessDay  `json:"days"`
 	Weeks []FitnessWeek `json:"weeks"`
-	// PowerCurve The power-duration curve over the window: the best mean power the rider held at each of a fixed set of durations, shortest first. Folded from what each ride was derived to hold, so a ride awaiting derivation is not in it yet. Measured power only -- an estimate from the track never enters the curve. Absent where no ride in the window carried a meter; a duration no ride was long enough for carries no point rather than a nought.
+	// The power-duration curve over the window: the best mean power the rider held
+	// at each of a fixed set of durations, shortest first. Folded from what each
+	// ride was derived to hold, so a ride awaiting derivation is not in it yet.
+	// Measured power only -- an estimate from the track never enters the curve.
+	// Absent where no ride in the window carried a meter; a duration no ride was
+	// long enough for carries no point rather than a nought.
 	PowerCurve []PowerCurvePoint `json:"powerCurve,omitempty"`
-	// PowerCurvePrevious The same curve over the window of equal length that ends where this one begins, so a reader can tell whether the window's best efforts moved. Absent where the request named no start, and where no ride in that earlier window carried a meter.
+	// The same curve over the window of equal length that ends where this one
+	// begins, so a reader can tell whether the window's best efforts moved. Absent
+	// where the request named no start, and where no ride in that earlier window
+	// carried a meter.
 	PowerCurvePrevious []PowerCurvePoint `json:"powerCurvePrevious,omitempty"`
 	Outlook            *FitnessOutlook   `json:"outlook,omitempty"`
 }
 
-// FitnessOutlook Where the last day served leaves the rider, on each scale: how fast fitness is moving, the week's load that would keep it rising, and three weeks projected under three plans. Absent where no day is served. See docs/specs/measurement.md §Training load.
+// FitnessOutlook Where the last day served leaves the rider, on each scale:
+// how fast fitness is moving, the week's load that would keep it rising, and
+// three weeks projected under three plans. Absent where no day is served. See
+// docs/specs/measurement.md §Training load.
 type FitnessOutlook struct {
-	// Date The day projected from, the last day in days.
+	// The day projected from, the last day in days.
 	Date  string              `json:"date"`
 	Tss   FitnessScaleOutlook `json:"tss"`
 	Trimp FitnessScaleOutlook `json:"trimp"`
 }
 
 type FitnessScaleOutlook struct {
-	// RampPerWeek Fitness on the day projected from, less fitness seven days before it.
+	// Fitness on the day projected from, less fitness seven days before it.
 	RampPerWeek float64 `json:"rampPerWeek"`
-	// HabitualDailyLoad The mean daily load over the 28 days ending on the day projected from.
+	// The mean daily load over the 28 days ending on the day projected from.
 	HabitualDailyLoad float64 `json:"habitualDailyLoad"`
-	// WeekLoadLow The load that, spread evenly over the next seven days, raises fitness by 3%.
+	// The load that, spread evenly over the next seven days, raises fitness by 3%.
 	WeekLoadLow float64 `json:"weekLoadLow"`
-	// WeekLoadHigh The load that, spread evenly over the next seven days, raises fitness by 8%.
+	// The load that, spread evenly over the next seven days, raises fitness by 8%.
 	WeekLoadHigh float64 `json:"weekLoadHigh"`
-	// Plans One projection per plan, rest first.
+	// One projection per plan, rest first.
 	Plans []FitnessPlan `json:"plans"`
 }
 
-// FitnessPlan_Plan rest carries no load; habitual carries habitualDailyLoad every day; build carries a fifth more than that.
+// FitnessPlan_Plan rest carries no load; habitual carries habitualDailyLoad
+// every day; build carries a fifth more than that.
 type FitnessPlan_Plan string
 
 const (
@@ -286,10 +327,11 @@ const (
 )
 
 type FitnessPlan struct {
-	// Plan rest carries no load; habitual carries habitualDailyLoad every day; build carries a fifth more than that.
+	// rest carries no load; habitual carries habitualDailyLoad every day; build
+	// carries a fifth more than that.
 	Plan      FitnessPlan_Plan `json:"plan"`
 	DailyLoad float64          `json:"dailyLoad"`
-	// Days The 21 days after the day projected from, in order.
+	// The 21 days after the day projected from, in order.
 	Days []FitnessProjectedDay `json:"days"`
 }
 
@@ -301,19 +343,23 @@ type FitnessProjectedDay struct {
 }
 
 type PowerCurvePoint struct {
-	// Seconds The duration this point is the best mean power over.
+	// The duration this point is the best mean power over.
 	Seconds int     `json:"seconds"`
 	Watts   float64 `json:"watts"`
 }
 
-// FitnessDay One day of the timeline. Fitness is the long average of daily load, fatigue the short one, and form their difference: fresh above zero, buried below it. A day nobody rode carries no load and still decays both averages, which is what makes rest visible.
+// FitnessDay One day of the timeline. Fitness is the long average of daily
+// load, fatigue the short one, and form their difference: fresh above zero,
+// buried below it. A day nobody rode carries no load and still decays both
+// averages, which is what makes rest visible.
 type FitnessDay struct {
 	Date         string  `json:"date"`
 	TrimpLoad    float64 `json:"trimpLoad"`
 	TrimpFitness float64 `json:"trimpFitness"`
 	TrimpFatigue float64 `json:"trimpFatigue"`
 	TrimpForm    float64 `json:"trimpForm"`
-	// TssLoad Power TSS where the ride carried a meter and hrTSS otherwise, so the series stays continuous across the day a power meter arrives.
+	// Power TSS where the ride carried a meter and hrTSS otherwise, so the series
+	// stays continuous across the day a power meter arrives.
 	TssLoad    float64 `json:"tssLoad"`
 	TssFitness float64 `json:"tssFitness"`
 	TssFatigue float64 `json:"tssFatigue"`
@@ -322,32 +368,38 @@ type FitnessDay struct {
 
 // FitnessWeek How long one week held each of the five heart-rate zones.
 type FitnessWeek struct {
-	// WeekStart The Monday the week began on, in the service's own zone.
+	// The Monday the week began on, in the service's own zone.
 	WeekStart   string    `json:"weekStart"`
 	ZoneSeconds []float64 `json:"zoneSeconds"`
 }
 
-// ActivityWeatherSummary What the ride was ridden through, in one line: the range the temperature moved over, the wind it was ridden in, and what fell. Absent for a ride nobody has asked the weather about, and for one the provider had nothing to say about.
+// ActivityWeatherSummary What the ride was ridden through, in one line: the
+// range the temperature moved over, the wind it was ridden in, and what fell.
+// Absent for a ride nobody has asked the weather about, and for one the
+// provider had nothing to say about.
 type ActivityWeatherSummary struct {
 	TemperatureMinCelsius float64 `json:"temperatureMinCelsius"`
 	TemperatureMaxCelsius float64 `json:"temperatureMaxCelsius"`
-	// WindSpeedKmh The mean over the ride's steps.
+	// The mean over the ride's steps.
 	WindSpeedKmh float64 `json:"windSpeedKmh"`
-	// PrecipitationMillimetres The whole of what fell over the ride, not an hourly rate.
+	// The whole of what fell over the ride, not an hourly rate.
 	PrecipitationMillimetres float64 `json:"precipitationMillimetres"`
-	// WeatherCode The worst of the ride's steps rather than a mean: half a ride in rain was ridden in rain, and a mean of two codes names no weather.
+	// The worst of the ride's steps rather than a mean: half a ride in rain was
+	// ridden in rain, and a mean of two codes names no weather.
 	WeatherCode int `json:"weatherCode"`
 }
 
 // RideWeatherStep One step of what a ride was actually ridden through.
 type RideWeatherStep struct {
 	Time time.Time `json:"time"`
-	// StepSeconds How long this step covers: 3600 for a ride answered by the reanalysis, 900 for a recent one answered by the forecast endpoint.
+	// How long this step covers: 3600 for a ride answered by the reanalysis, 900
+	// for a recent one answered by the forecast endpoint.
 	StepSeconds                int     `json:"stepSeconds"`
 	TemperatureCelsius         float64 `json:"temperatureCelsius"`
 	ApparentTemperatureCelsius float64 `json:"apparentTemperatureCelsius"`
 	PrecipitationMillimetres   float64 `json:"precipitationMillimetres"`
-	// PrecipitationProbabilityPercent Absent for a ride old enough to be answered by reanalysis, which records what fell rather than what might have.
+	// Absent for a ride old enough to be answered by reanalysis, which records
+	// what fell rather than what might have.
 	PrecipitationProbabilityPercent *float64 `json:"precipitationProbabilityPercent,omitempty"`
 	WindSpeedKmh                    float64  `json:"windSpeedKmh"`
 	WindDirectionDegrees            float64  `json:"windDirectionDegrees"`
@@ -355,68 +407,141 @@ type RideWeatherStep struct {
 	CloudCoverPercent               float64  `json:"cloudCoverPercent"`
 }
 
-// ActivityMetrics What this ride's recorded samples say about how hard it was: the load figures the rider's profile shapes, and the plain averages the device declared or, failing that, its sensors came to on their own. Absent from a ride that has none, and each part is absent on its own: a ride carries the sensors it carries, a file declares what its head unit chose to, and a profile holds what the rider entered.
+// ActivityMetrics What this ride's recorded samples say about how hard it was:
+// the load figures the rider's profile shapes, and the plain averages the
+// device declared or, failing that, its sensors came to on their own. Absent
+// from a ride that has none, and each part is absent on its own: a ride
+// carries the sensors it carries, a file declares what its head unit chose to,
+// and a profile holds what the rider entered.
 type ActivityMetrics struct {
-	// ZoneSeconds How long the ride held each of five heart-rate zones, easiest first. Cut from the lactate threshold where the profile has one and from the maximum otherwise.
+	// How long the ride held each of five heart-rate zones, easiest first. Cut
+	// from the lactate threshold where the profile has one and from the maximum
+	// otherwise.
 	ZoneSeconds []float64 `json:"zoneSeconds,omitempty"`
-	// ZoneBoundsBpm The four heart rates the five zones were cut at, ascending, in beats per minute. Worked out from the profile values this ride was derived against, not the rider's current ones. Present whenever zoneSeconds is.
+	// The four heart rates the five zones were cut at, ascending, in beats per
+	// minute. Worked out from the profile values this ride was derived against,
+	// not the rider's current ones. Present whenever zoneSeconds is.
 	ZoneBoundsBpm []float64 `json:"zoneBoundsBpm,omitempty"`
-	// Trimp Banister's training impulse: how long the ride lasted, weighted by how much of the rider's heart-rate reserve it held.
+	// Banister's training impulse: how long the ride lasted, weighted by how much
+	// of the rider's heart-rate reserve it held.
 	Trimp *float64 `json:"trimp,omitempty"`
-	// HeartRateTss An hour held at the lactate threshold is a hundred.
+	// An hour held at the lactate threshold is a hundred.
 	HeartRateTss *float64 `json:"heartRateTss,omitempty"`
-	// NormalizedPowerWatts From measured power only. An estimate worked out from the track never feeds this.
+	// From measured power only. An estimate worked out from the track never feeds
+	// this.
 	NormalizedPowerWatts *float64 `json:"normalizedPowerWatts,omitempty"`
 	IntensityFactor      *float64 `json:"intensityFactor,omitempty"`
 	PowerTss             *float64 `json:"powerTss,omitempty"`
-	// HeartRateCoverage The share of the ride's moving time the heart-rate strap held a reading for, whether or not that cleared the threshold this derivation withholds a figure below. Served beside every heart-rate figure above, and beside averageHeartRateBpm and maxHeartRateBpm below, so a figure served at, say, 92% is still read as most of the ride rather than all of it. See docs/specs/service.md §Recorded activities.
+	// The share of the ride's moving time the heart-rate strap held a reading for,
+	// whether or not that cleared the threshold this derivation withholds a figure
+	// below. Served beside every heart-rate figure above, and beside
+	// averageHeartRateBpm and maxHeartRateBpm below, so a figure served at, say,
+	// 92% is still read as most of the ride rather than all of it. See
+	// docs/specs/service.md §Recorded activities.
 	HeartRateCoverage *float64 `json:"heartRateCoverage,omitempty"`
-	// PowerCoverage The same share for the power meter, served beside normalizedPowerWatts, intensityFactor, powerTss and averagePowerWatts. Never beside maxPowerWatts: that figure is always the device's own session maximum, not one the recorded series yields, so this series' coverage is not a fact about it. Absent for a ride estimating its power from the track: this describes a meter's own coverage, never the estimate's.
+	// The same share for the power meter, served beside normalizedPowerWatts,
+	// intensityFactor, powerTss and averagePowerWatts. Never beside maxPowerWatts:
+	// that figure is always the device's own session maximum, not one the recorded
+	// series yields, so this series' coverage is not a fact about it. Absent for a
+	// ride estimating its power from the track: this describes a meter's own
+	// coverage, never the estimate's.
 	PowerCoverage *float64 `json:"powerCoverage,omitempty"`
-	// EstimatedPowerWatts The ride's estimated power while pedalling, in watts, for a bicycle carrying no meter: a physics model over the recorded track, at the rider's own drag area and rolling resistance where both are entered and a road bicycle's otherwise, never a measurement, never an input to the figures above. Absent for a ride that measured its own power, one with no usable track, and one whose rider has not entered both their own mass and their bicycle's mass.
+	// The ride's estimated power while pedalling, in watts, for a bicycle carrying
+	// no meter: a physics model over the recorded track, at the rider's own drag
+	// area and rolling resistance where both are entered and a road bicycle's
+	// otherwise, never a measurement, never an input to the figures above. Absent
+	// for a ride that measured its own power, one with no usable track, and one
+	// whose rider has not entered both their own mass and their bicycle's mass.
 	EstimatedPowerWatts *float64 `json:"estimatedPowerWatts,omitempty"`
-	// EstimatedPedallingShare The share of the ride's estimated samples the rider was pedalling through, which the estimate is averaged over. Present only beside estimatedPowerWatts, and absent for a ride whose estimate was worked out before a share was kept, until it is derived again.
+	// The share of the ride's estimated samples the rider was pedalling through,
+	// which the estimate is averaged over. Present only beside
+	// estimatedPowerWatts, and absent for a ride whose estimate was worked out
+	// before a share was kept, until it is derived again.
 	EstimatedPedallingShare *float64 `json:"estimatedPedallingShare,omitempty"`
-	// EstimatedCaloriesKcal The ride's energy at a fixed 22% gross efficiency, over movingSeconds at averagePowerWatts where the ride measured its own power, else over the pedalling share of movingSeconds at estimatedPowerWatts. A comparison figure only, never a measurement, never the same figure as the activity's own caloriesKcal, which a device usually derives from heart rate rather than power. Absent below a positive wattage and moving time; the estimate branch further needs a positive pedalling share, absent for a ride that measured its own power.
+	// The ride's energy at a fixed 22% gross efficiency, over movingSeconds at
+	// averagePowerWatts where the ride measured its own power, else over the
+	// pedalling share of movingSeconds at estimatedPowerWatts. A comparison figure
+	// only, never a measurement, never the same figure as the activity's own
+	// caloriesKcal, which a device usually derives from heart rate rather than
+	// power. Absent below a positive wattage and moving time; the estimate branch
+	// further needs a positive pedalling share, absent for a ride that measured
+	// its own power.
 	EstimatedCaloriesKcal *float64 `json:"estimatedCaloriesKcal,omitempty"`
-	// AverageSpeedKmh The device's own average speed in km/h, from the file's session message. Absent where the file declared none, in which case a client falls back to distance over moving time — both of which the activity already carries.
+	// The device's own average speed in km/h, from the file's session message.
+	// Absent where the file declared none, in which case a client falls back to
+	// distance over moving time — both of which the activity already carries.
 	AverageSpeedKmh *float64 `json:"averageSpeedKmh,omitempty"`
-	// AverageHeartRateBpm The device's own session average where the file declared one, otherwise the mean of the ride's recorded heart-rate samples. Absent for a ride that carried no strap.
+	// The device's own session average where the file declared one, otherwise the
+	// mean of the ride's recorded heart-rate samples. Absent for a ride that
+	// carried no strap.
 	AverageHeartRateBpm *float64 `json:"averageHeartRateBpm,omitempty"`
-	// MinHeartRateBpm The lowest heart rate the device's session declared. Absent for a file that declared none.
+	// The lowest heart rate the device's session declared. Absent for a file that
+	// declared none.
 	MinHeartRateBpm *float64 `json:"minHeartRateBpm,omitempty"`
-	// MaxHeartRateBpm The device's own session maximum where the file declared one, otherwise the highest heart rate the ride recorded.
+	// The device's own session maximum where the file declared one, otherwise the
+	// highest heart rate the ride recorded.
 	MaxHeartRateBpm *float64 `json:"maxHeartRateBpm,omitempty"`
-	// AverageCadenceRpm The device's own session average where the file declared one, otherwise the mean of the ride's recorded cadence samples. A reading of zero is a reading — a stopped rider's cadence — and counts towards it.
+	// The device's own session average where the file declared one, otherwise the
+	// mean of the ride's recorded cadence samples. A reading of zero is a reading
+	// — a stopped rider's cadence — and counts towards it.
 	AverageCadenceRpm *float64 `json:"averageCadenceRpm,omitempty"`
-	// MaxCadenceRpm The highest cadence the device's session declared. Absent for a file that declared none.
+	// The highest cadence the device's session declared. Absent for a file that
+	// declared none.
 	MaxCadenceRpm *float64 `json:"maxCadenceRpm,omitempty"`
-	// AveragePowerWatts The device's own session average where the file declared one, otherwise the mean of the ride's measured power samples. Never fed by an estimate: a bicycle with no meter has no average power.
+	// The device's own session average where the file declared one, otherwise the
+	// mean of the ride's measured power samples. Never fed by an estimate: a
+	// bicycle with no meter has no average power.
 	AveragePowerWatts *float64 `json:"averagePowerWatts,omitempty"`
-	// MaxPowerWatts The highest power the device's session declared. Absent for a file that declared none.
+	// The highest power the device's session declared. Absent for a file that
+	// declared none.
 	MaxPowerWatts *float64 `json:"maxPowerWatts,omitempty"`
-	// ThresholdPowerWatts The functional threshold power set on the head unit at the time of the ride, from the file's session message. Absent where the file declared none.
+	// The functional threshold power set on the head unit at the time of the ride,
+	// from the file's session message. Absent where the file declared none.
 	ThresholdPowerWatts *float64 `json:"thresholdPowerWatts,omitempty"`
-	// MaxSpeedKmh The device's own session maximum where the file declared one, otherwise the ride's highest recorded speed in km/h, from the device's own speed reading where recorded and otherwise from distance over time. Readings above a plausible ceiling are dropped in the fallback. Absent for a ride with no speed series at all.
+	// The device's own session maximum where the file declared one, otherwise the
+	// ride's highest recorded speed in km/h, from the device's own speed reading
+	// where recorded and otherwise from distance over time. Readings above a
+	// plausible ceiling are dropped in the fallback. Absent for a ride with no
+	// speed series at all.
 	MaxSpeedKmh *float64 `json:"maxSpeedKmh,omitempty"`
-	// Sport The FIT profile's sport name for the ride, e.g. "cycling". Absent where the file declared none.
+	// The FIT profile's sport name for the ride, e.g. "cycling". Absent where the
+	// file declared none.
 	Sport *string `json:"sport,omitempty"`
-	// DeviceZoneSeconds How long the ride held each of the head unit's own heart-rate zones, easiest first, from the file's session message. Served beside zoneSeconds rather than instead of it: the load figures above and the page's default view are worked out from the profile's zones, not the device's own.
+	// How long the ride held each of the head unit's own heart-rate zones, easiest
+	// first, from the file's session message. Served beside zoneSeconds rather
+	// than instead of it: the load figures above and the page's default view are
+	// worked out from the profile's zones, not the device's own.
 	DeviceZoneSeconds []float64 `json:"deviceZoneSeconds,omitempty"`
-	// DeviceZoneBoundsBpm The heart rates the head unit cut its own zones at, ascending, one fewer than deviceZoneSeconds has entries. Served only beside deviceZoneSeconds, and absent for a file that declared the times but not the table they were cut by.
+	// The heart rates the head unit cut its own zones at, ascending, one fewer
+	// than deviceZoneSeconds has entries. Served only beside deviceZoneSeconds,
+	// and absent for a file that declared the times but not the table they were
+	// cut by.
 	DeviceZoneBoundsBpm []float64 `json:"deviceZoneBoundsBpm,omitempty"`
-	// DecouplingPercent How much of the ride's power-to-heart-rate ratio was lost over its second half, as a percentage of its first. Positive is the usual direction: the same watts cost more beats later on. From measured power only, over a ride of at least an hour, and absent otherwise. It describes a steady aerobic ride; over intervals the two halves are different efforts and the figure says nothing about drift. See docs/specs/measurement.md §Decoupling and heat drift.
+	// How much of the ride's power-to-heart-rate ratio was lost over its second
+	// half, as a percentage of its first. Positive is the usual direction: the
+	// same watts cost more beats later on. From measured power only, over a ride
+	// of at least an hour, and absent otherwise. It describes a steady aerobic
+	// ride; over intervals the two halves are different efforts and the figure
+	// says nothing about drift. See docs/specs/measurement.md §Decoupling and
+	// heat drift.
 	DecouplingPercent *float64   `json:"decouplingPercent,omitempty"`
 	HeatDrift         *HeatDrift `json:"heatDrift,omitempty"`
 }
 
-// HeatDrift What one ride says about riding warm: the heart rate it held in the rider's endurance band and the temperature it was recorded at. One ride is a point rather than a trend, and the drift is these points over a season. Absent for a ride with no measured power, no thermometer, too few samples in the band, a rider who has entered no threshold power to place the band with, or a heart-rate, power or temperature series that fell below the same sensor-coverage threshold that withholds the load figures above: the reading is only as trustworthy as the weakest of the three series it is drawn from.
+// HeatDrift What one ride says about riding warm: the heart rate it held in
+// the rider's endurance band and the temperature it was recorded at. One ride
+// is a point rather than a trend, and the drift is these points over a season.
+// Absent for a ride with no measured power, no thermometer, too few samples in
+// the band, a rider who has entered no threshold power to place the band with,
+// or a heart-rate, power or temperature series that fell below the same
+// sensor-coverage threshold that withholds the load figures above: the reading
+// is only as trustworthy as the weakest of the three series it is drawn from.
 type HeatDrift struct {
-	// HeartRateBpm The mean heart rate over the ride's samples inside the band.
+	// The mean heart rate over the ride's samples inside the band.
 	HeartRateBpm float64 `json:"heartRateBpm"`
-	// TemperatureCelsius The mean temperature over those same samples.
+	// The mean temperature over those same samples.
 	TemperatureCelsius float64 `json:"temperatureCelsius"`
-	// Samples How many samples the pair was read from.
+	// How many samples the pair was read from.
 	Samples int `json:"samples"`
 }
 
@@ -428,7 +553,8 @@ type RouteList struct {
 	Routes []Route `json:"routes"`
 }
 
-// Place One short label for a coordinate. The name is absent where the geocoder knows of no place there, which open country legitimately is.
+// Place One short label for a coordinate. The name is absent where the
+// geocoder knows of no place there, which open country legitimately is.
 type Place struct {
 	Name *string `json:"name,omitempty"`
 }
@@ -448,11 +574,12 @@ const (
 	PlaceMatch_KindPlace      PlaceMatch_Kind = "place"
 )
 
-// PlaceMatch One place a search found. Context names the wider places it lies within, and is absent where the geocoder holds none.
+// PlaceMatch One place a search found. Context names the wider places it lies
+// within, and is absent where the geocoder holds none.
 type PlaceMatch struct {
 	Name    string  `json:"name"`
 	Context *string `json:"context,omitempty"`
-	// Kind What sort of place it is, for the icon it is drawn with.
+	// What sort of place it is, for the icon it is drawn with.
 	Kind      PlaceMatch_Kind `json:"kind"`
 	Latitude  float64         `json:"latitude"`
 	Longitude float64         `json:"longitude"`
@@ -461,41 +588,44 @@ type PlaceMatch struct {
 type SnappedPlace struct {
 	Latitude  float64 `json:"latitude"`
 	Longitude float64 `json:"longitude"`
-	// Snapped Whether the coordinate was moved onto a way.
+	// Whether the coordinate was moved onto a way.
 	Snapped bool `json:"snapped"`
 }
 
 type PlanWaypoint struct {
 	Longitude float64 `json:"longitude"`
 	Latitude  float64 `json:"latitude"`
-	// Straight Whether the leg arriving at this waypoint is a straight line rather than routed along ways. Refused on the first waypoint.
-	// Straight default value is defined in the OpenAPI schema.
+	// Whether the leg arriving at this waypoint is a straight line rather than
+	// routed along ways. Refused on the first waypoint.
 	Straight *bool `json:"straight,omitempty"`
 }
 
-// PlanAvoid A circle the route keeps out of.
+// PlanAvoid is a circle the route keeps out of.
 type PlanAvoid struct {
 	Longitude    float64 `json:"longitude"`
 	Latitude     float64 `json:"latitude"`
 	RadiusMetres float64 `json:"radiusMetres"`
 }
 
-// PlanAvoidList Circles the route keeps out of. The routing engine ignores one that holds a waypoint, since the route has to reach it.
+// PlanAvoidList Circles the route keeps out of. The routing engine ignores one
+// that holds a waypoint, since the route has to reach it.
 type PlanAvoidList []PlanAvoid
 
-// PlanWindow A stretch of a plan, in metres from its start.
+// PlanWindow is a stretch of a plan, in metres from its start.
 type PlanWindow struct {
 	StartMetres float64 `json:"startMetres"`
 	EndMetres   float64 `json:"endMetres"`
 }
 
-// PlanProgress How far into a plan one waypoint is, read along the routed line rather than between waypoints. movingSeconds is absent where the line carries no prediction.
+// PlanProgress How far into a plan one waypoint is, read along the routed line
+// rather than between waypoints. movingSeconds is absent where the line
+// carries no prediction.
 type PlanProgress struct {
 	DistanceMetres float64  `json:"distanceMetres"`
 	MovingSeconds  *float64 `json:"movingSeconds,omitempty"`
 }
 
-// PlanProfile The routing engine profile a plan is drawn against.
+// PlanProfile is the routing engine profile a plan is drawn against.
 type PlanProfile string
 
 const (
@@ -515,11 +645,14 @@ type PlanRoutePreview struct {
 	DistanceMetres float64           `json:"distanceMetres"`
 	AscentMetres   float64           `json:"ascentMetres"`
 	DescentMetres  *float64          `json:"descentMetres,omitempty"`
-	// MovingSeconds The whole line's predicted moving time, from the same model a stage's is predicted with. Absent where the line cannot be predicted, which incomplete elevation makes it.
+	// The whole line's predicted moving time, from the same model a stage's is
+	// predicted with. Absent where the line cannot be predicted, which incomplete
+	// elevation makes it.
 	MovingSeconds *float64 `json:"movingSeconds,omitempty"`
-	// WaypointProgress One entry per waypoint, in the order they were routed.
+	// One entry per waypoint, in the order they were routed.
 	WaypointProgress []PlanProgress `json:"waypointProgress,omitempty"`
-	// Pushing Where the line runs along a way bicycles are refused and a rider walks, as the routing engine priced it. Absent where it runs along none.
+	// Where the line runs along a way bicycles are refused and a rider walks, as
+	// the routing engine priced it. Absent where it runs along none.
 	Pushing []PlanWindow           `json:"pushing,omitempty"`
 	Surface *SurfaceClassification `json:"surface,omitempty"`
 }
@@ -528,10 +661,11 @@ type PlanWrite struct {
 	Name      string         `json:"name"`
 	Profile   PlanProfile    `json:"profile"`
 	Waypoints []PlanWaypoint `json:"waypoints"`
-	// Published Whether the plan should be published. A create ignores this field and always stores a draft; a replace stores exactly what is sent.
+	// Whether the plan should be published. A create ignores this field and always
+	// stores a draft; a replace stores exactly what is sent.
 	Published bool `json:"published"`
-	// Cues Whether the plan's course carries the routing engine's turn instructions as cue points to a rider's device. Absent is off.
-	// Cues default value is defined in the OpenAPI schema.
+	// Whether the plan's course carries the routing engine's turn instructions as
+	// cue points to a rider's device. Absent is off.
 	Cues  *bool          `json:"cues,omitempty"`
 	Avoid *PlanAvoidList `json:"avoid,omitempty"`
 }
@@ -541,10 +675,11 @@ type Plan struct {
 	Name      string      `json:"name"`
 	Profile   PlanProfile `json:"profile"`
 	Published bool        `json:"published"`
-	// Cues Whether the plan's course carries turn instructions as cue points.
+	// Whether the plan's course carries turn instructions as cue points.
 	Cues  bool           `json:"cues"`
 	Avoid *PlanAvoidList `json:"avoid,omitempty"`
-	// TurnCount How many turn instructions the routing engine gave for the line, whether or not the course carries them.
+	// How many turn instructions the routing engine gave for the line, whether or
+	// not the course carries them.
 	TurnCount      *int              `json:"turnCount,omitempty"`
 	Version        int64             `json:"version"`
 	Waypoints      []PlanWaypoint    `json:"waypoints"`
@@ -552,11 +687,13 @@ type Plan struct {
 	DistanceMetres float64           `json:"distanceMetres"`
 	AscentMetres   float64           `json:"ascentMetres"`
 	DescentMetres  *float64          `json:"descentMetres,omitempty"`
-	// MovingSeconds Predicted on read with the coefficients in force, never stored: a calibration replaces them and the plan's own time follows.
+	// Predicted on read with the coefficients in force, never stored: a
+	// calibration replaces them and the plan's own time follows.
 	MovingSeconds *float64 `json:"movingSeconds,omitempty"`
-	// WaypointProgress One entry per waypoint, in the order they were routed.
+	// One entry per waypoint, in the order they were routed.
 	WaypointProgress []PlanProgress `json:"waypointProgress,omitempty"`
-	// Pushing Where the line runs along a way bicycles are refused and a rider walks, as the routing engine priced it. Absent where it runs along none.
+	// Where the line runs along a way bicycles are refused and a rider walks, as
+	// the routing engine priced it. Absent where it runs along none.
 	Pushing   []PlanWindow           `json:"pushing,omitempty"`
 	Surface   *SurfaceClassification `json:"surface,omitempty"`
 	CreatedAt time.Time              `json:"createdAt"`
@@ -590,14 +727,18 @@ const (
 
 type PlanTargetDelivery struct {
 	ID string `json:"id"`
-	// Own True when this target belongs to the calling admin.
+	// True when this target belongs to the calling admin.
 	Own bool `json:"own"`
-	// OwnerNickname The owning subject's display nickname, when its sign-in's ID token carried one. A label only, never a key.
+	// The owning subject's display nickname, when its sign-in's ID token carried
+	// one. A label only, never a key.
 	OwnerNickname *string                  `json:"ownerNickname,omitempty"`
 	State         PlanTargetDelivery_State `json:"state"`
-	// Failure Why the last push failed, as the stable category a sync run reports. Present only when state is failed.
+	// Why the last push failed, as the stable category a sync run reports. Present
+	// only when state is failed.
 	Failure *string `json:"failure,omitempty"`
-	// DeliveredAt When this service last wrote the copy the target holds. Absent when that happened before the service last started, or in a full synchronisation rather than a push.
+	// When this service last wrote the copy the target holds. Absent when that
+	// happened before the service last started, or in a full synchronisation
+	// rather than a push.
 	DeliveredAt *time.Time `json:"deliveredAt,omitempty"`
 }
 
@@ -640,7 +781,8 @@ type SurfaceCoverage struct {
 	Classified int        `json:"classified"`
 	Total      int        `json:"total"`
 	Incomplete int        `json:"incomplete"`
-	// EnrichmentFailures How many stages currently have a surface or duration enrichment pass recorded against them as unable to finish.
+	// How many stages currently have a surface or duration enrichment pass
+	// recorded against them as unable to finish.
 	EnrichmentFailures int `json:"enrichmentFailures"`
 }
 
@@ -709,59 +851,12 @@ type SyncRunPage struct {
 	Next *string   `json:"next,omitempty"`
 }
 
-// Settings_SecretsSet Whether each credential is stored. This is the whole of what any observable surface is told about one: never the value, only that there is one to replace.
-type Settings_SecretsSet struct {
-	AdditionalProperties map[string]bool `json:"-"`
-}
-
-func (m *Settings_SecretsSet) UnmarshalJSON(data []byte) error {
-	type Alias Settings_SecretsSet
-	var known Alias
-	if err := json.Unmarshal(data, &known); err != nil {
-		return err
-	}
-	*m = Settings_SecretsSet(known)
-	var raw map[string]json.RawMessage
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return err
-	}
-	if len(raw) == 0 {
-		return nil
-	}
-	m.AdditionalProperties = make(map[string]bool, len(raw))
-	for key, value := range raw {
-		var decoded bool
-		if err := json.Unmarshal(value, &decoded); err != nil {
-			return err
-		}
-		m.AdditionalProperties[key] = decoded
-	}
-	return nil
-}
-
-func (m Settings_SecretsSet) MarshalJSON() ([]byte, error) {
-	type Alias Settings_SecretsSet
-	encoded, err := json.Marshal(Alias(m))
-	if err != nil {
-		return nil, err
-	}
-	var object map[string]json.RawMessage
-	if err := json.Unmarshal(encoded, &object); err != nil {
-		return nil, err
-	}
-	for key, value := range m.AdditionalProperties {
-		encodedValue, err := json.Marshal(value)
-		if err != nil {
-			return nil, err
-		}
-		object[key] = encodedValue
-	}
-	return json.Marshal(object)
-}
-
-// Settings The settings held in the state database rather than in the configuration file, which take effect on the next run or the next request rather than on the next restart.
+// Settings is the settings held in the state database rather than in the
+// configuration file, which take effect on the next run or the next request
+// rather than on the next restart.
 type Settings struct {
-	// Timezone The IANA zone this service reads local time in: what a scheduled time of day means, and what hour a forecast describes.
+	// The IANA zone this service reads local time in: what a scheduled time of day
+	// means, and what hour a forecast describes.
 	Timezone      string               `json:"timezone"`
 	Sync          SyncSettings         `json:"sync"`
 	Features      FeatureSettings      `json:"features"`
@@ -769,58 +864,83 @@ type Settings struct {
 	Basemaps      []BrowserBasemap     `json:"basemaps"`
 	Surface       SurfaceSettings      `json:"surface"`
 	Wahoo         WahooSettings        `json:"wahoo"`
-	// Sources The libraries a run reads, in the order it reads them. An empty list is a service nobody has configured yet, not an error.
+	// The libraries a run reads, in the order it reads them. An empty list is a
+	// service nobody has configured yet, not an error.
 	Sources   []SourceSettings `json:"sources"`
 	RideModel RideModelStatus  `json:"rideModel"`
-	// Alerts Every alert this service can raise, and whether it is delivered. An alert nobody has ruled on is delivered: a fault nobody has heard of is the one worth hearing about.
+	// Every alert this service can raise, and whether it is delivered. An alert
+	// nobody has ruled on is delivered: a fault nobody has heard of is the one
+	// worth hearing about.
 	Alerts []AlertSetting `json:"alerts"`
-	// SecretsSet Whether each credential is stored. This is the whole of what any observable surface is told about one: never the value, only that there is one to replace.
+	// Whether each credential is stored. This is the whole of what any observable
+	// surface is told about one: never the value, only that there is one to
+	// replace.
 	SecretsSet map[string]bool `json:"secretsSet"`
-	// Missing The settings still to be entered, in the order the page offers them. Everything a run needs is here, and so are the Pushover credentials while notifications are on, which no run needs but every notification does. Empty is a configured service.
+	// The settings still to be entered, in the order the page offers them.
+	// Everything a run needs is here, and so are the Pushover credentials while
+	// notifications are on, which no run needs but every notification does. Empty
+	// is a configured service.
 	Missing []string `json:"missing"`
 }
 
-// WahooApplicationUpdate The registered application, without the slots it writes to. Those are replaced on their own.
+// WahooApplicationUpdate is the registered application, without the slots it
+// writes to. Those are replaced on their own.
 type WahooApplicationUpdate struct {
-	// APIBaseURL The origin route reads and writes are sent to.
+	// The origin route reads and writes are sent to.
 	APIBaseURL string `json:"apiBaseUrl"`
-	// OauthBaseURL The origin an authorization and a token refresh are sent to.
+	// The origin an authorization and a token refresh are sent to.
 	OauthBaseURL string `json:"oauthBaseUrl"`
-	// ClientID The registered application's public identifier.
+	// The registered application's public identifier.
 	ClientID string `json:"clientId"`
-	// ClientSecret The application's secret, sent only when it was typed into the form. Left out it keeps the stored value, which is how a page that was never told the secret can save the rest of the application; sent empty it removes the credential.
+	// The application's secret, sent only when it was typed into the form. Left
+	// out it keeps the stored value, which is how a page that was never told the
+	// secret can save the rest of the application; sent empty it removes the
+	// credential.
 	ClientSecret *string `json:"clientSecret,omitempty"`
-	// WebhookToken The token Wahoo carries in every webhook body, sent only when it was typed into the form. It follows the same rule as the client secret: left out it keeps the stored value, sent empty it removes the credential, and it is never read back.
+	// The token Wahoo carries in every webhook body, sent only when it was typed
+	// into the form. It follows the same rule as the client secret: left out it
+	// keeps the stored value, sent empty it removes the credential, and it is
+	// never read back.
 	WebhookToken *string `json:"webhookToken,omitempty"`
 }
 
 // SourceUpdate One library, and the account it is read with.
 type SourceUpdate struct {
-	// Read Whether a run reads this library at all. Off takes it out of the list without forgetting the account it was read with; the next read of every library removes its routes from the catalogue, and from Wahoo at most five routes per target per run.
+	// Whether a run reads this library at all. Off takes it out of the list
+	// without forgetting the account it was read with; the next read of every
+	// library removes its routes from the catalogue, and from Wahoo at most five
+	// routes per target per run.
 	Read bool `json:"read"`
-	// SyncToWahoo Whether a run writes this library's routes to riders' Wahoo accounts. Off keeps reading it and removes what was already written, at most five routes per target per run. Ignored while read is off.
+	// Whether a run writes this library's routes to riders' Wahoo accounts. Off
+	// keeps reading it and removes what was already written, at most five routes
+	// per target per run. Ignored while read is off.
 	SyncToWahoo bool `json:"syncToWahoo"`
-	// BaseURL The source's own web application, which is both the origin the service reads and the one a route is linked back to.
+	// The source's own web application, which is both the origin the service reads
+	// and the one a route is linked back to.
 	BaseURL string `json:"baseUrl"`
-	// Email The account's email address, sent only when it was typed. The rules the application secret follows apply here too.
+	// The account's email address, sent only when it was typed. The rules the
+	// application secret follows apply here too.
 	Email *string `json:"email,omitempty"`
-	// Password The account's password, on the same terms as the email address.
+	// The account's password, on the same terms as the email address.
 	Password *string `json:"password,omitempty"`
 }
 
 type AlertSetting struct {
-	// Task The background activity the alert is about.
+	// The background activity the alert is about.
 	Task string `json:"task"`
-	// Alert The stable reason the alert names. It never carries provider text, a route name, or an upstream identifier.
+	// The stable reason the alert names. It never carries provider text, a route
+	// name, or an upstream identifier.
 	Alert string `json:"alert"`
-	// Enabled Whether this alert is delivered.
+	// Whether this alert is delivered.
 	Enabled bool `json:"enabled"`
-	// Decided Whether anybody has ruled on it. An alert nobody has ruled on is delivered, which is not the same as one somebody switched on.
+	// Whether anybody has ruled on it. An alert nobody has ruled on is delivered,
+	// which is not the same as one somebody switched on.
 	Decided bool `json:"decided"`
 }
 
 type AlertsUpdate struct {
-	// Alerts What the operator has decided. Deciding is what creates a record, so an alert left out of this list keeps whatever it had.
+	// What the operator has decided. Deciding is what creates a record, so an
+	// alert left out of this list keeps whatever it had.
 	Alerts []AlertDecision `json:"alerts"`
 }
 
@@ -831,13 +951,17 @@ type AlertDecision struct {
 }
 
 type NotificationsUpdate struct {
-	// Enabled The switch for the whole channel. Off, nothing is sent at all: a failure, a blocked run, a recovery and a task that has stopped succeeding are held back as surely as a routine success is. Which alerts are sent while it is on is a decision per task and per reason, held in the alert matrix.
+	// The switch for the whole channel. Off, nothing is sent at all: a failure, a
+	// blocked run, a recovery and a task that has stopped succeeding are held back
+	// as surely as a routine success is. Which alerts are sent while it is on is a
+	// decision per task and per reason, held in the alert matrix.
 	Enabled bool `json:"enabled"`
-	// PushoverBaseURL The origin the application token and user key are sent to.
+	// The origin the application token and user key are sent to.
 	PushoverBaseURL string `json:"pushoverBaseUrl"`
-	// ApplicationToken The Pushover application's token, sent only when it was typed. The rules the application secret follows apply here too.
+	// The Pushover application's token, sent only when it was typed. The rules the
+	// application secret follows apply here too.
 	ApplicationToken *string `json:"applicationToken,omitempty"`
-	// UserKey The recipient key, on the same terms as the application token.
+	// The recipient key, on the same terms as the application token.
 	UserKey *string `json:"userKey,omitempty"`
 }
 
@@ -846,7 +970,7 @@ type BasemapsUpdate struct {
 }
 
 type TaskScheduleUpdate struct {
-	// Enabled Whether the schedule may start this task. It governs unattended runs only.
+	// Whether the schedule may start this task. It governs unattended runs only.
 	Enabled bool `json:"enabled"`
 }
 
@@ -855,33 +979,41 @@ type TaskList struct {
 }
 
 type Task struct {
-	// Name What a trigger asks for.
+	// What a trigger asks for.
 	Name string `json:"name"`
-	// Scheduled Whether the task has a schedule at all.
+	// Whether the task has a schedule at all.
 	Scheduled bool `json:"scheduled"`
-	// Enabled Whether the schedule may start it. A task nobody has ruled on runs. It governs unattended runs only.
+	// Whether the schedule may start it. A task nobody has ruled on runs. It
+	// governs unattended runs only.
 	Enabled bool `json:"enabled"`
-	// Running How many attempts of this task are in flight.
+	// How many attempts of this task are in flight.
 	Running int `json:"running"`
-	// IntervalSeconds The gap between runs for a task on a fixed schedule. Absent for a task with no schedule, or a calendar one, whose gap changes with the wall clock.
+	// The gap between runs for a task on a fixed schedule. Absent for a task with
+	// no schedule, or a calendar one, whose gap changes with the wall clock.
 	IntervalSeconds *int `json:"intervalSeconds,omitempty"`
-	// NextRunAt When the next scheduled run is due. Absent for a task nothing schedules, and while the task's own scheduled run is under way. A run somebody asked for does not disturb the schedule, so this stays put during one.
+	// When the next scheduled run is due. Absent for a task nothing schedules, and
+	// while the task's own scheduled run is under way. A run somebody asked for
+	// does not disturb the schedule, so this stays put during one.
 	NextRunAt *time.Time `json:"nextRunAt,omitempty"`
 }
 
-// TaskRun One recorded attempt. It carries the aggregate record and nothing about what the attempt touched.
+// TaskRun One recorded attempt. It carries the aggregate record and nothing
+// about what the attempt touched.
 type TaskRun struct {
 	Task string `json:"task"`
-	// Argument What the attempt was over, such as a target slot. Absent for a task that covers only one thing.
+	// What the attempt was over, such as a target slot. Absent for a task that
+	// covers only one thing.
 	Argument *string `json:"argument,omitempty"`
-	// Trigger What started the attempt: `schedule`, `manual`, or `chain`. Absent for an attempt recorded before this was written down.
+	// What started the attempt: `schedule`, `manual`, or `chain`. Absent for an
+	// attempt recorded before this was written down.
 	Trigger    *string   `json:"trigger,omitempty"`
 	StartedAt  time.Time `json:"startedAt"`
 	FinishedAt time.Time `json:"finishedAt"`
 	Outcome    string    `json:"outcome"`
-	// Detail A stable, safe-to-display reason for the outcome. Never provider text, a route name, or an upstream identifier.
+	// A stable, safe-to-display reason for the outcome. Never provider text, a
+	// route name, or an upstream identifier.
 	Detail *string `json:"detail,omitempty"`
-	// Reference The name an alert about this attempt carries.
+	// The name an alert about this attempt carries.
 	Reference string `json:"reference"`
 }
 
@@ -897,111 +1029,154 @@ type RiderProfile struct {
 	Wahoo       RiderWahooCredentialState `json:"wahoo"`
 }
 
-// RiderCredentialState Whether the rider's own email and password are stored. Never the values themselves: a credential entered on this page is written and never read back, over the rider's own subject alone.
+// RiderCredentialState Whether the rider's own email and password are stored.
+// Never the values themselves: a credential entered on this page is written
+// and never read back, over the rider's own subject alone.
 type RiderCredentialState struct {
 	EmailSet    bool `json:"emailSet"`
 	PasswordSet bool `json:"passwordSet"`
 }
 
-// RiderWahooCredentialState Whether the rider's own Wahoo email and password are stored, and whether the last device sign-in refused them. Never the values themselves, nor whether a device session is held.
+// RiderWahooCredentialState Whether the rider's own Wahoo email and password
+// are stored, and whether the last device sign-in refused them. Never the
+// values themselves, nor whether a device session is held.
 type RiderWahooCredentialState struct {
 	EmailSet      bool `json:"emailSet"`
 	PasswordSet   bool `json:"passwordSet"`
 	SignInRefused bool `json:"signInRefused"`
 }
 
-// RiderWahooCredentialsUpdate A save carries only what was typed: a field left out keeps whatever is stored.
+// RiderWahooCredentialsUpdate is a save carries only what was typed: a field
+// left out keeps whatever is stored.
 type RiderWahooCredentialsUpdate struct {
 	Email    *string `json:"email,omitempty"`
 	Password *string `json:"password,omitempty"`
 }
 
-// RiderZwiftCredentialsUpdate A save carries only what was typed: a field left out keeps whatever is stored, unlike the rider's parameters below, which a save replaces whole.
+// RiderZwiftCredentialsUpdate is a save carries only what was typed: a field
+// left out keeps whatever is stored, unlike the rider's parameters below,
+// which a save replaces whole.
 type RiderZwiftCredentialsUpdate struct {
 	Email    *string `json:"email,omitempty"`
 	Password *string `json:"password,omitempty"`
 }
 
-// RiderParameters One rider's own body and equipment. Every parameter is optional: one the rider has not entered is absent rather than zero, because nothing downstream can use a zero heart rate or a massless bicycle.
+// RiderParameters One rider's own body and equipment. Every parameter is
+// optional: one the rider has not entered is absent rather than zero, because
+// nothing downstream can use a zero heart rate or a massless bicycle.
 type RiderParameters struct {
 	MaxHeartRateBpm     *float64 `json:"maxHeartRateBpm,omitempty"`
 	RestingHeartRateBpm *float64 `json:"restingHeartRateBpm,omitempty"`
-	// ThresholdHeartRateBpm The lactate threshold rate heart-rate zones are cut at.
+	// The lactate threshold rate heart-rate zones are cut at.
 	ThresholdHeartRateBpm         *float64 `json:"thresholdHeartRateBpm,omitempty"`
 	FunctionalThresholdPowerWatts *float64 `json:"functionalThresholdPowerWatts,omitempty"`
 	RiderMassKg                   *float64 `json:"riderMassKg,omitempty"`
-	// BikeMassKg The bicycle and everything carried on it.
+	// The bicycle and everything carried on it.
 	BikeMassKg *float64 `json:"bikeMassKg,omitempty"`
-	// DragAreaM2 The bicycle's drag area, CdA, in square metres: 0.36 on a road bike's hoods, 0.40 on a gravel bike's hoods, 0.45 sitting up.
+	// The bicycle's drag area, CdA, in square metres: 0.36 on a road bike's hoods,
+	// 0.40 on a gravel bike's hoods, 0.45 sitting up.
 	DragAreaM2 *float64 `json:"dragAreaM2,omitempty"`
-	// RollingResistance The tyres' rolling resistance coefficient on tarmac, Crr: 0.005 for a road slick, 0.008 for a wide gravel tyre.
+	// The tyres' rolling resistance coefficient on tarmac, Crr: 0.005 for a road
+	// slick, 0.008 for a wide gravel tyre.
 	RollingResistance *float64 `json:"rollingResistance,omitempty"`
 }
 
-// RiderSuggestions What the rider's rides of the last ninety days say some of these numbers could be, offered beside the controls; the ride-derived figures are worked out on each read and stored nowhere, and only `zwift` is kept, as the last Zwift poll read it. A parameter no ride carried a sensor for is absent rather than zero. The FTP suggestion alone falls back to the last twelve months when the ninety-day window yields no FTP estimate.
+// RiderSuggestions What the rider's rides of the last ninety days say some of
+// these numbers could be, offered beside the controls; the ride-derived
+// figures are worked out on each read and stored nowhere, and only `zwift` is
+// kept, as the last Zwift poll read it. A parameter no ride carried a sensor
+// for is absent rather than zero. The FTP suggestion alone falls back to the
+// last twelve months when the ninety-day window yields no FTP estimate.
 type RiderSuggestions struct {
-	// MaxHeartRateBpm The highest heart rate held over a rolling minute.
+	// The highest heart rate held over a rolling minute.
 	MaxHeartRateBpm *float64 `json:"maxHeartRateBpm,omitempty"`
-	// ThresholdHeartRateBpm The best rolling twenty-minute average heart rate, unscaled. Only a genuine lactate threshold reading if that twenty minutes was a maximal, evenly paced effort -- over ordinary rides it reads high or low depending on what was ridden.
+	// The best rolling twenty-minute average heart rate, unscaled. Only a genuine
+	// lactate threshold reading if that twenty minutes was a maximal, evenly paced
+	// effort -- over ordinary rides it reads high or low depending on what was
+	// ridden.
 	ThresholdHeartRateBpm *float64 `json:"thresholdHeartRateBpm,omitempty"`
-	// FunctionalThresholdPowerWatts The greater of two estimates: the best twenty-minute average power taken at 95%, and a ramp-test estimate off the best minute. Read over the last ninety days, or the last twelve months when those held none.
+	// The greater of two estimates: the best twenty-minute average power taken at
+	// 95%, and a ramp-test estimate off the best minute. Read over the last ninety
+	// days, or the last twelve months when those held none.
 	FunctionalThresholdPowerWatts *float64 `json:"functionalThresholdPowerWatts,omitempty"`
-	// FunctionalThresholdPowerFrom The start of the ride functionalThresholdPowerWatts was taken from. Present only alongside that suggestion.
+	// The start of the ride functionalThresholdPowerWatts was taken from. Present
+	// only alongside that suggestion.
 	FunctionalThresholdPowerFrom *time.Time            `json:"functionalThresholdPowerFrom,omitempty"`
 	Zwift                        *RiderZwiftSuggestion `json:"zwift,omitempty"`
 	Stopping                     *StoppingSuggestion   `json:"stopping,omitempty"`
 }
 
-// RiderZwiftSuggestion The FTP Zwift's own profile carried at the rider's last Zwift poll, read from the profile response the poll already fetches and never by a call this page makes. Absent when the rider has no Zwift credentials or the last poll's profile held no positive FTP, and removed when either credential is changed or removed.
+// RiderZwiftSuggestion is the FTP Zwift's own profile carried at the rider's
+// last Zwift poll, read from the profile response the poll already fetches and
+// never by a call this page makes. Absent when the rider has no Zwift
+// credentials or the last poll's profile held no positive FTP, and removed
+// when either credential is changed or removed.
 type RiderZwiftSuggestion struct {
 	FunctionalThresholdPowerWatts float64   `json:"functionalThresholdPowerWatts"`
 	ReadAt                        time.Time `json:"readAt"`
 }
 
-// StoppingSuggestion How long the rider stood still per hour of moving over their own outdoor rides under their own power in the last ninety days, as a median and the quartiles either side of it. An indoor ride stands still without stopping and a motor does not stop for a cafe, so neither is counted. Measured over the caller's own targets alone and never pooled across riders, and absent until enough rides carry it.
+// StoppingSuggestion How long the rider stood still per hour of moving over
+// their own outdoor rides under their own power in the last ninety days, as a
+// median and the quartiles either side of it. An indoor ride stands still
+// without stopping and a motor does not stop for a cafe, so neither is
+// counted. Measured over the caller's own targets alone and never pooled
+// across riders, and absent until enough rides carry it.
 type StoppingSuggestion struct {
 	MedianSecondsPerHour        float64 `json:"medianSecondsPerHour"`
 	LowerQuartileSecondsPerHour float64 `json:"lowerQuartileSecondsPerHour"`
 	UpperQuartileSecondsPerHour float64 `json:"upperQuartileSecondsPerHour"`
-	// Rides How many of the rider's rides the figures were read from.
+	// How many of the rider's rides the figures were read from.
 	Rides int `json:"rides"`
 }
 
 type TimezoneUpdate struct {
-	// Timezone An IANA zone name this service can load, such as Europe/Berlin.
+	// An IANA zone name this service can load, such as Europe/Berlin.
 	Timezone string `json:"timezone"`
 }
 
-// FeatureSettings The areas of the service that can be switched off. The library and its synchronisation to Wahoo cannot.
+// FeatureSettings is the areas of the service that can be switched off. The
+// library and its synchronisation to Wahoo cannot.
 type FeatureSettings struct {
-	// Planner Whether the route planner is in use. Off leaves published plans in the library and on every target.
+	// Whether the route planner is in use. Off leaves published plans in the
+	// library and on every target.
 	Planner bool `json:"planner"`
-	// Rides Whether recorded rides are read, shown and analysed. Off keeps the moving times predicted with the last calibration.
+	// Whether recorded rides are read, shown and analysed. Off keeps the moving
+	// times predicted with the last calibration.
 	Rides bool `json:"rides"`
 }
 
 type SyncSettings struct {
-	// AllowEmptySourceDeletion Whether a source that reports an empty library may delete the last routes a target holds. It stays on until it is turned off again.
+	// Whether a source that reports an empty library may delete the last routes a
+	// target holds. It stays on until it is turned off again.
 	AllowEmptySourceDeletion bool `json:"allowEmptySourceDeletion"`
-	// StaleAfterSeconds How long the trusted source inventory may go without a successful refresh before it is reported and notified as stale.
+	// How long the trusted source inventory may go without a successful refresh
+	// before it is reported and notified as stale.
 	StaleAfterSeconds int `json:"staleAfterSeconds"`
-	// InitialDelaySeconds How long after start the first run is attempted. It is read by the start it delays, so an edit reaches the next restart rather than the next run.
+	// How long after start the first run is attempted. It is read by the start it
+	// delays, so an edit reaches the next restart rather than the next run.
 	InitialDelaySeconds int `json:"initialDelaySeconds"`
 }
 
 type NotificationSettings struct {
-	// Enabled The switch for the whole channel. Off, nothing is sent at all: a failure, a blocked run, a recovery and a task that has stopped succeeding are held back as surely as a routine success is. Which alerts are sent while it is on is a decision per task and per reason, held in the alert matrix.
+	// The switch for the whole channel. Off, nothing is sent at all: a failure, a
+	// blocked run, a recovery and a task that has stopped succeeding are held back
+	// as surely as a routine success is. Which alerts are sent while it is on is a
+	// decision per task and per reason, held in the alert matrix.
 	Enabled bool `json:"enabled"`
-	// PushoverBaseURL The origin the application token and user key are sent to.
+	// The origin the application token and user key are sent to.
 	PushoverBaseURL string `json:"pushoverBaseUrl"`
 }
 
 type WahooSettings struct {
-	// APIBaseURL The origin route reads and writes are sent to. Empty until the application is registered, which is a service that runs nothing rather than one that is broken.
+	// The origin route reads and writes are sent to. Empty until the application
+	// is registered, which is a service that runs nothing rather than one that is
+	// broken.
 	APIBaseURL string `json:"apiBaseUrl"`
-	// OauthBaseURL The origin an authorization and a token refresh are sent to.
+	// The origin an authorization and a token refresh are sent to.
 	OauthBaseURL string `json:"oauthBaseUrl"`
-	// ClientID The registered application's public identifier. Its secret is not here: it is written through secrets and read back only as set.
+	// The registered application's public identifier. Its secret is not here: it
+	// is written through secrets and read back only as set.
 	ClientID string `json:"clientId"`
 }
 
@@ -1014,13 +1189,15 @@ const (
 
 type SourceSettings struct {
 	Provider SourceSettings_Provider `json:"provider"`
-	// SyncToWahoo Whether a run writes this library's routes to riders' Wahoo accounts.
+	// Whether a run writes this library's routes to riders' Wahoo accounts.
 	SyncToWahoo bool `json:"syncToWahoo"`
-	// BaseURL The source's own web application, which is both the origin the service reads and the one a route is linked back to.
+	// The source's own web application, which is both the origin the service reads
+	// and the one a route is linked back to.
 	BaseURL string `json:"baseUrl"`
 }
 
-// RideModelStatus_Source Whether these are the built-in values every deployment starts with or the ones a calibration fitted.
+// RideModelStatus_Source Whether these are the built-in values every
+// deployment starts with or the ones a calibration fitted.
 type RideModelStatus_Source string
 
 const (
@@ -1028,24 +1205,30 @@ const (
 	RideModelStatus_SourceCalibrated RideModelStatus_Source = "calibrated"
 )
 
-// RideModelStatus The coefficient pair predicted moving time is priced with. Read-only: it is replaced by a calibration, not by an operator.
+// RideModelStatus is the coefficient pair predicted moving time is priced
+// with. Read-only: it is replaced by a calibration, not by an operator.
 type RideModelStatus struct {
-	// SecondsPerKm Seconds added per kilometre ridden.
+	// Seconds added per kilometre ridden.
 	SecondsPerKm float64 `json:"secondsPerKm"`
-	// SecondsPerAscentM Seconds added per metre climbed.
+	// Seconds added per metre climbed.
 	SecondsPerAscentM float64 `json:"secondsPerAscentM"`
-	// Source Whether these are the built-in values every deployment starts with or the ones a calibration fitted.
+	// Whether these are the built-in values every deployment starts with or the
+	// ones a calibration fitted.
 	Source RideModelStatus_Source `json:"source"`
-	// CalibrationCutoff The last day of riding the fit that produced them read.
+	// The last day of riding the fit that produced them read.
 	CalibrationCutoff *string `json:"calibrationCutoff,omitempty"`
-	// EvaluatedRides How many unseen rides the fit's error was measured over. Zero is not measured, which is what the built-in pair always reports.
+	// How many unseen rides the fit's error was measured over. Zero is not
+	// measured, which is what the built-in pair always reports.
 	EvaluatedRides int `json:"evaluatedRides"`
 }
 
 type SurfaceSettings struct {
-	// Regions The Geofabrik region paths the surface index is built from. An empty list switches classification off.
+	// The Geofabrik region paths the surface index is built from. An empty list
+	// switches classification off.
 	Regions []string `json:"regions"`
-	// RebuildIntervalSeconds How often the index is rebuilt. Required whether or not a region is named: the rebuild schedule runs either way, and with no region it simply builds nothing.
+	// How often the index is rebuilt. Required whether or not a region is named:
+	// the rebuild schedule runs either way, and with no region it simply builds
+	// nothing.
 	RebuildIntervalSeconds int `json:"rebuildIntervalSeconds"`
 }
 
@@ -1058,28 +1241,38 @@ type BrowserBasemap struct {
 
 type WebUIConfig struct {
 	Basemaps       []BrowserBasemap `json:"basemaps"`
-	SourceBaseUrls *SourceBaseUrls  `json:"sourceBaseUrls,omitempty"`
-	// Timezone The IANA zone the service reads local time in.
+	SourceBaseURLs *SourceBaseURLs  `json:"sourceBaseUrls,omitempty"`
+	// The IANA zone the service reads local time in.
 	Timezone string          `json:"timezone"`
 	Identity BrowserIdentity `json:"identity"`
-	// Planning Whether a routing engine is configured, so the page offers the planner only where it will answer. Absent means off, which is also what a planner switched off in the settings reads as.
+	// Whether a routing engine is configured, so the page offers the planner only
+	// where it will answer. Absent means off, which is also what a planner
+	// switched off in the settings reads as.
 	Planning *bool `json:"planning,omitempty"`
-	// Rides Whether recorded rides are in use, so the page offers them only where they are served. Absent means on.
+	// Whether recorded rides are in use, so the page offers them only where they
+	// are served. Absent means on.
 	Rides *bool `json:"rides,omitempty"`
-	// PlaceNames Whether a geocoder is configured, so the planner names waypoints and searches for places only where the answer exists. Absent means off: waypoints read as coordinates and there is no place search.
+	// Whether a geocoder is configured, so the planner names waypoints and
+	// searches for places only where the answer exists. Absent means off:
+	// waypoints read as coordinates and there is no place search.
 	PlaceNames *bool `json:"placeNames,omitempty"`
 }
 
-// BrowserIdentity Who the gate let through. It names the reader rather than identifying them: it is how a session can be seen to be the one intended.
+// BrowserIdentity Who the gate let through. It names the reader rather than
+// identifying them: it is how a session can be seen to be the one intended.
 type BrowserIdentity struct {
 	Display string `json:"display"`
-	// Admin Whether this subject holds cross-subject rights. Asserted by the same Auth0 Action that separately decides whether this subject may sign in at all — that decision is what admits the session in the first place, and holds regardless of this field's value.
+	// Whether this subject holds cross-subject rights. Asserted by the same Auth0
+	// Action that separately decides whether this subject may sign in at all —
+	// that decision is what admits the session in the first place, and holds
+	// regardless of this field's value.
 	Admin bool `json:"admin"`
-	// Impersonating Whether this session is an admin browsing as another rider, whose own session POST /auth/impersonate/stop restores. Absent means no.
+	// Whether this session is an admin browsing as another rider, whose own
+	// session POST /auth/impersonate/stop restores. Absent means no.
 	Impersonating *bool `json:"impersonating,omitempty"`
 }
 
-type SourceBaseUrls struct {
+type SourceBaseURLs struct {
 	Veloplanner *string `json:"veloplanner,omitempty"`
 	Komoot      *string `json:"komoot,omitempty"`
 }
@@ -1123,7 +1316,9 @@ type ActivityTrack struct {
 	Properties ActivityTrackProperties  `json:"properties"`
 }
 
-// ActivityTrackWorld_Bounds The world's corners in degrees, which the coordinates of a ride in it fall between. Virtual coordinates: Watopia sits in open ocean.
+// ActivityTrackWorld_Bounds is the world's corners in degrees, which the
+// coordinates of a ride in it fall between. Virtual coordinates: Watopia sits
+// in open ocean.
 type ActivityTrackWorld_Bounds struct {
 	North float64 `json:"north"`
 	West  float64 `json:"west"`
@@ -1134,15 +1329,20 @@ type ActivityTrackWorld_Bounds struct {
 type ActivityTrackWorld struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
-	// Bounds The world's corners in degrees, which the coordinates of a ride in it fall between. Virtual coordinates: Watopia sits in open ocean.
+	// The world's corners in degrees, which the coordinates of a ride in it fall
+	// between. Virtual coordinates: Watopia sits in open ocean.
 	Bounds ActivityTrackWorld_Bounds `json:"bounds"`
-	// MapURL Where this service serves the world's map artwork from, on its own origin.
+	// Where this service serves the world's map artwork from, on its own origin.
 	MapURL string `json:"mapUrl"`
-	// ImageQuarterTurns How many quarter turns clockwise a reader has to turn the artwork by before `bounds` describes it. Zwift draws the newer worlds' minimaps a quarter turn from the frame their coordinates are quoted in, so artwork placed in that box untouched lands nowhere near the roads a ride in it was recorded on.
+	// How many quarter turns clockwise a reader has to turn the artwork by before
+	// `bounds` describes it. Zwift draws the newer worlds' minimaps a quarter turn
+	// from the frame their coordinates are quoted in, so artwork placed in that
+	// box untouched lands nowhere near the roads a ride in it was recorded on.
 	ImageQuarterTurns int `json:"imageQuarterTurns"`
 }
 
-// ActivityTrackProperties_State indoor names a ride recorded over no ground: never given a line, regardless of whether it stored any coordinates.
+// ActivityTrackProperties_State indoor names a ride recorded over no ground:
+// never given a line, regardless of whether it stored any coordinates.
 type ActivityTrackProperties_State string
 
 const (
@@ -1158,18 +1358,39 @@ type ActivityTrackProperties_World struct {
 }
 
 type ActivityTrackProperties struct {
-	// State indoor names a ride recorded over no ground: never given a line, regardless of whether it stored any coordinates.
+	// indoor names a ride recorded over no ground: never given a line, regardless
+	// of whether it stored any coordinates.
 	State ActivityTrackProperties_State `json:"state"`
-	// AltitudeMetres The altitude at each coordinate, indexed 1:1 with them; null where that sample recorded none. Omitted, never all null, when no positioned sample recorded an altitude.
+	// The altitude at each coordinate, indexed 1:1 with them; null where that
+	// sample recorded none. Omitted, never all null, when no positioned sample
+	// recorded an altitude.
 	AltitudeMetres []*float64 `json:"altitudeMetres,omitempty"`
-	// Weather What this ride was actually ridden through, one row per step of it, asked of the weather provider once after the ride's samples were stored. Absent for a ride nobody has asked about yet and for one the provider had nothing to say about.
+	// What this ride was actually ridden through, one row per step of it, asked of
+	// the weather provider once after the ride's samples were stored. Absent for a
+	// ride nobody has asked about yet and for one the provider had nothing to say
+	// about.
 	Weather []RideWeatherStep              `json:"weather,omitempty"`
 	World   *ActivityTrackProperties_World `json:"world,omitempty"`
-	// EstimatedPowerWatts Power this service worked out from the track itself, for a bicycle carrying no meter, indexed 1:1 with the coordinates; null where no estimate was made. Deliberately not `powerWatts`: it is an estimate from a physics model over position, altitude and time, never a measurement, and nothing may present it as one. Omitted entirely for a ride that carries real power, one with no usable track, and one whose rider has not entered both their own mass and their bicycle's mass.
+	// Power this service worked out from the track itself, for a bicycle carrying
+	// no meter, indexed 1:1 with the coordinates; null where no estimate was made.
+	// Deliberately not `powerWatts`: it is an estimate from a physics model over
+	// position, altitude and time, never a measurement, and nothing may present it
+	// as one. Omitted entirely for a ride that carries real power, one with no
+	// usable track, and one whose rider has not entered both their own mass and
+	// their bicycle's mass.
 	EstimatedPowerWatts []*float64 `json:"estimatedPowerWatts,omitempty"`
 }
 
-// ActivitySeriesName A series of a ride's samples. Every one but `speed` and `aheadOfPrediction` is read from the samples as recorded; `speed` prefers the device's own reading and, for a sample carrying none, falls back to the distance covered between it and the sample before. `aheadOfPrediction` is seconds ahead of the matched route's predicted moving time at the place along the route the ride had reached, positive when faster, measured by the ride's moving time from where it joined the route; null before its first reading and after its last, one every hundred metres along the route. Not found for a ride with no forward route match, no odometer, or whose route has no prediction for its current line.
+// ActivitySeriesName is a series of a ride's samples. Every one but `speed`
+// and `aheadOfPrediction` is read from the samples as recorded; `speed`
+// prefers the device's own reading and, for a sample carrying none, falls back
+// to the distance covered between it and the sample before.
+// `aheadOfPrediction` is seconds ahead of the matched route's predicted moving
+// time at the place along the route the ride had reached, positive when
+// faster, measured by the ride's moving time from where it joined the route;
+// null before its first reading and after its last, one every hundred metres
+// along the route. Not found for a ride with no forward route match, no
+// odometer, or whose route has no prediction for its current line.
 type ActivitySeriesName string
 
 const (
@@ -1184,27 +1405,42 @@ const (
 
 type ActivitySeries struct {
 	Series ActivitySeriesName `json:"series"`
-	// Values The series at each coordinate of the activity's track, indexed 1:1 with them; null where that sample recorded nothing. Units are beats per minute, revolutions per minute, watts, degrees Celsius, kilometres per hour and watts respectively, and seconds for `aheadOfPrediction`, whose nulls lie before its first reading and after its last rather than where nothing was recorded. A reading of zero is a reading — a stopped rider's cadence — and never stands in for an absent one.
+	// The series at each coordinate of the activity's track, indexed 1:1 with
+	// them; null where that sample recorded nothing. Units are beats per minute,
+	// revolutions per minute, watts, degrees Celsius, kilometres per hour and
+	// watts respectively, and seconds for `aheadOfPrediction`, whose nulls lie
+	// before its first reading and after its last rather than where nothing was
+	// recorded. A reading of zero is a reading — a stopped rider's cadence —
+	// and never stands in for an absent one.
 	Values []*float64 `json:"values"`
 }
 
-// ActivitySplit One kilometre of a ride. A ride's last split is whatever was left over, which is what distanceMetres says; every other figure is of that stretch alone.
+// ActivitySplit One kilometre of a ride. A ride's last split is whatever was
+// left over, which is what distanceMetres says; every other figure is of that
+// stretch alone.
 type ActivitySplit struct {
 	DistanceMetres float64 `json:"distanceMetres"`
-	// MovingSeconds The seconds the odometer advanced over. A stretch nothing was recorded across - a gap in the recording - carries nought.
+	// The seconds the odometer advanced over. A stretch nothing was recorded
+	// across - a gap in the recording - carries nought.
 	MovingSeconds float64 `json:"movingSeconds"`
-	// AscentMetres The climbing parts of the stretch summed, unsmoothed, exactly as a route's own gain is cut. Nought for a ride that recorded no altitude.
+	// The climbing parts of the stretch summed, unsmoothed, exactly as a route's
+	// own gain is cut. Nought for a ride that recorded no altitude.
 	AscentMetres float64 `json:"ascentMetres"`
-	// HeartRateBpm The mean of the samples over this stretch that carried a reading. Absent where none did.
+	// The mean of the samples over this stretch that carried a reading. Absent
+	// where none did.
 	HeartRateBpm *float64 `json:"heartRateBpm,omitempty"`
-	// PowerWatts The mean of the stretch's measured power. Never fed by an estimate: a bicycle with no meter has no average power.
+	// The mean of the stretch's measured power. Never fed by an estimate: a
+	// bicycle with no meter has no average power.
 	PowerWatts *float64 `json:"powerWatts,omitempty"`
 }
 
 type ActivityHeartRateDistribution struct {
-	// FromBpm The heart rate, in whole beats per minute, the first entry of seconds counts.
+	// The heart rate, in whole beats per minute, the first entry of seconds
+	// counts.
 	FromBpm int32 `json:"fromBpm"`
-	// Seconds The seconds held at each whole beat per minute from fromBpm up, one entry per beat and nought where the ride held none. A reading counts toward the whole beat at or below it. Never empty.
+	// The seconds held at each whole beat per minute from fromBpm up, one entry
+	// per beat and nought where the ride held none. A reading counts toward the
+	// whole beat at or below it. Never empty.
 	Seconds []float64 `json:"seconds"`
 }
 
@@ -1256,7 +1492,9 @@ type WeatherForecast struct {
 	Points []WeatherPoint `json:"points"`
 }
 
-// WeatherGridManifest The provider's own capture manifest, relayed rather than reshaped: additional fields it publishes are passed through rather than rejected.
+// WeatherGridManifest is the provider's own capture manifest, relayed rather
+// than reshaped: additional fields it publishes are passed through rather than
+// rejected.
 type WeatherGridManifest struct {
 	ReferenceTime string   `json:"reference_time"`
 	ValidTimes    []string `json:"valid_times"`

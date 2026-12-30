@@ -367,7 +367,7 @@ func (h *Handler) routeValidationView() *openapi.RouteValidation {
 	return &openapi.RouteValidation{
 		BiasPercent:    validation.BiasPercent,
 		MaePercent:     validation.MAEPercent,
-		P90percent:     validation.P90Percent,
+		P90Percent:     validation.P90Percent,
 		EvaluatedRides: validation.EvaluatedRides,
 	}
 }

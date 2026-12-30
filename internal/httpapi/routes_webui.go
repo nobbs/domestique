@@ -47,7 +47,7 @@ func (h *Handler) GetWebUIConfig(writer http.ResponseWriter, request *http.Reque
 	// Omitted entirely when no source named one, so the page offers no link at
 	// all rather than building a broken one.
 	if sources := h.settings.Values().Sources; len(sources) > 0 {
-		config.SourceBaseUrls = &openapi.SourceBaseUrls{
+		config.SourceBaseURLs = &openapi.SourceBaseURLs{
 			Komoot:      optionalString(sourceBaseURL(sources, route.ProviderKomoot)),
 			Veloplanner: optionalString(sourceBaseURL(sources, route.ProviderVeloPlanner)),
 		}
