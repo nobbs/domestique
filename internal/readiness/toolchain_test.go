@@ -2,6 +2,7 @@ package readiness
 
 import (
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -49,6 +50,22 @@ func TestEveryPinnedActionNamesItsVersionOnTheSameLine(t *testing.T) {
 		require.NotEmpty(t, pins, name)
 		for _, pin := range pins {
 			assert.Regexp(t, version, pin[2], "%s pins %s", name, pin[1])
+		}
+	}
+}
+
+// The action saves by default. A pull request's copy is readable by that pull
+// request alone and takes room from the shared ones.
+func TestOnlyTheDefaultBranchSavesTheToolchainCache(t *testing.T) {
+	t.Parallel()
+
+	step := regexp.MustCompile(`(?m)^( *)uses: jdx/mise-action@.*\n(?:.*\S.*\n)*?( *)cache: true\n(.*)\n`)
+	for _, name := range []string{".github/workflows/ci.yml", ".github/actions/setup/action.yml"} {
+		content := readRepositoryFile(t, name)
+		steps := step.FindAllStringSubmatch(content, -1)
+		require.Len(t, steps, strings.Count(content, "uses: jdx/mise-action@"), name)
+		for _, found := range steps {
+			assert.Equal(t, "cache_save: ${{ github.event_name == 'push' }}", strings.TrimSpace(found[3]), name)
 		}
 	}
 }

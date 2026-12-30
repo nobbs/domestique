@@ -54,6 +54,7 @@ runs:
         version: 2026.12.20
         install: true
         cache: true
+        cache_save: ${{ github.event_name == 'push' }}
     - name: Restore the Go module cache
       id: gomod
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
