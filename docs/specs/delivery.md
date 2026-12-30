@@ -556,13 +556,15 @@ whole tree, so while one is open it can fail every other pull request too.
 
 Nothing else is automerged until its release has been public for three days, and
 a major until fourteen. The images from `dhi.io` are the exception: that registry
-publishes no release dates, so there is no age to wait for.
+publishes no release dates, so there is no age to wait for. A new Go or Node
+image still waits for the release it follows, as described below.
 
 Related updates share a pull request, so that one gate run answers for all of
 them. Besides the families the preset groups, the configuration names the UI test
 tools, the UI build tools, the command-line checkers and the Go OpenAPI
-libraries, for minor and patch updates only. Security updates form one group too,
-because a fix for one advisory stays red while another is open. The cost of a
+libraries, for minor and patch updates only. Security updates of npm and Go
+libraries form one group too, because a fix for one advisory stays red while
+another is open. The cost of a
 group is that one update that fails holds back the rest of it. A security fix a
 person has to read stays out of the group for that reason.
 
@@ -577,9 +579,10 @@ A tag change is offered too. The Node and Go base image tags are grouped with th
 toolchain entries they have to agree with, so moving to a new compiler or runtime
 is one pull request that changes `.mise.toml`, `go.mod` and the `Dockerfile`
 together. Those tags name the exact patch, so every toolchain move is such a
-change. A Go patch and a Node update within its major automerge. When the base
-image is published later than the release it follows, its tag arrives in a second
-pull request.
+change. A Go patch and a Node update within its major automerge. An image tag and
+the release it follows can be offered on different days, so a test requires the
+versions in all of those files to agree. A pull request that moves only some of
+them stays red until the rest have joined it.
 
 **An automerged update reaches production.** A merge to the default branch that
 touches an input of the image publishes it, and the deployment follows the

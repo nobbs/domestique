@@ -60,12 +60,13 @@
   // They share one pull request because the gate audits the whole tree: while
   // two advisories are open, a fix for either one alone stays red. A fix that a
   // person has to read stays out of it, or it would hold the others back. That
-  // is every major, which Renovate splits off by itself, and the packages named
-  // here, which are the ones a rule below holds at every update type.
+  // is every major, which Renovate splits off by itself, and the map stack. Only
+  // the npm and Go libraries share the group; a fix to anything else, such as an
+  // action, comes alone.
   vulnerabilityAlerts: {
     enabled: true,
     minimumReleaseAge: null,
-    groupName: "{{#if (or (equals depName 'maplibre-gl') (equals depName 'react-map-gl') (equals depName '@anthropic-ai/claude-code'))}}{{depName}} security fix{{else}}security fixes{{/if}}",
+    groupName: "{{#if (or (equals depName 'maplibre-gl') (equals depName 'react-map-gl'))}}{{depName}} security fix{{else if (or (equals manager 'npm') (equals manager 'gomod'))}}security fixes{{else}}{{depName}} security fix{{/if}}",
     labels: ["dependencies", "security"],
   },
   osvVulnerabilityAlerts: true,
@@ -161,7 +162,9 @@
       description: [
         "dhi.io publishes no release timestamps, and Renovate holds an update ",
         "without one forever when a release age is set. That kept every base ",
-        "image out of its pull request, the toolchain groups below included.",
+        "image out of its pull request, the toolchain groups below included. A ",
+        "toolchain image can now arrive before the release it follows is old ",
+        "enough; a test in internal/readiness fails until their versions agree.",
       ],
       matchDatasources: ["docker"],
       matchPackageNames: ["dhi.io/**"],
