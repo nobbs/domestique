@@ -9,8 +9,7 @@
  */
 
 import type { Page } from "@playwright/test";
-import { openRoute, openSync } from "../fixtures";
-import { callsTo, expect, test } from "./fixtures";
+import { callsTo, expect, openRoute, openSync, test } from "./fixtures";
 
 const LINE_ROUTE = { provider: "veloplanner", sourceRouteId: 4101, stageOrder: 1 };
 const SOURCE_SWITCH = "Hourly: Read from VeloPlanner";
@@ -22,7 +21,7 @@ async function openSettings(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { level: 3, name: "Sync" })).toBeVisible();
 }
 
-test("changing the schedule is stored and read back", async ({ bundlePage: page, apiCalls }) => {
+test("changing the schedule is stored and read back", async ({ offlinePage: page, apiCalls }) => {
   await openSync(page);
 
   const switchControl = page.getByRole("switch", { name: SOURCE_SWITCH });
@@ -57,7 +56,7 @@ test("changing the schedule is stored and read back", async ({ bundlePage: page,
  * One section is saved, and it is the only section written: the other cards
  * hold their own edits and their own buttons.
  */
-test("changing a setting is stored and read back", async ({ bundlePage: page, apiCalls }) => {
+test("changing a setting is stored and read back", async ({ offlinePage: page, apiCalls }) => {
   await openSettings(page);
 
   const hours = page.getByLabel(STALE_AFTER);
@@ -79,7 +78,7 @@ test("changing a setting is stored and read back", async ({ bundlePage: page, ap
   await expect(page.getByText(/^Saved\./)).toBeVisible();
 });
 
-test("asking for a run now is accepted", async ({ bundlePage: page, apiCalls }) => {
+test("asking for a run now is accepted", async ({ offlinePage: page, apiCalls }) => {
   await openSync(page);
 
   await page.getByRole("button", { name: "Run now: Read from VeloPlanner" }).click();
@@ -98,7 +97,7 @@ test("asking for a run now is accepted", async ({ bundlePage: page, apiCalls }) 
   await expect(page.getByRole("region", { name: "Now" })).toBeVisible();
 });
 
-test("asking for one route to be redone is accepted", async ({ bundlePage: page, apiCalls }) => {
+test("asking for one route to be redone is accepted", async ({ offlinePage: page, apiCalls }) => {
   await openRoute(page, LINE_ROUTE.provider, LINE_ROUTE.sourceRouteId, LINE_ROUTE.stageOrder);
 
   // Behind the panel's overflow: reprocessing is a rare action, and a row of
@@ -119,7 +118,7 @@ test("asking for one route to be redone is accepted", async ({ bundlePage: page,
 });
 
 test("a state-changing request without the configured origin is refused", async ({
-  bundlePage: page,
+  offlinePage: page,
   identity,
 }) => {
   // The gate the browser satisfies implicitly, asserted explicitly: the same

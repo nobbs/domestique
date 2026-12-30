@@ -3,12 +3,9 @@
  * document at `/auth/login`, the `/auth/start` redirect, and the fake issuer
  * `dev/demoapi` stands up for a demo.
  *
- * Every test here signs in for itself rather than reusing `bundlePage`'s
- * pre-minted cookie: that cookie is one row in the demo's database, shared by
- * every other test in this project, and a test that revoked it would end
- * every other bundle-project test's session out from under it. A fresh
- * interactive sign-in costs one more round trip and leaves the shared session
- * alone.
+ * These tests sign in for themselves rather than using `offlinePage`: its
+ * session is one row in the demo's database shared by every other test, and
+ * signing out of it would end theirs too.
  */
 
 import type { Page } from "@playwright/test";
@@ -20,10 +17,9 @@ test.use({ ignoreHTTPSErrors: true });
 
 /**
  * Forwards every request to the service or the fake issuer, overriding Origin
- * on the ones that carry one the way the Vite dev proxy and `bundlePage` both
- * do, and refuses everything else rather than letting it reach a real third
- * party — this page has no session yet, so `installOfflineBasemap`'s own
- * setup request would 401.
+ * on the ones that carry one the way `offlinePage` does, and refuses everything
+ * else. Not `installOfflineBasemap`, whose own setup request needs a session
+ * this page does not have yet.
  *
  * Loopback rather than the service's own origin alone: the flow's middle hop
  * is the fake issuer `dev/demoapi` stands up on its own loopback port, which
@@ -86,18 +82,9 @@ test("an unauthenticated page request is sent to sign in", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Sign in" })).toHaveCount(1);
 });
 
-test("signing in completes the round trip and boots the app", async ({ page, identity }) => {
+test("signing in boots the app, and signing out ends the session", async ({ page, identity }) => {
   await signIn(page, identity.origin ?? "");
-
   await expect(page.getByRole("heading", { name: "Activities", level: 1 })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Signed in as rider@example.test" })).toBeVisible();
-});
-
-test("signing out ends the session and the next page request is sent back to sign in", async ({
-  page,
-  identity,
-}) => {
-  await signIn(page, identity.origin ?? "");
 
   await page.getByRole("button", { name: "Signed in as rider@example.test" }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();

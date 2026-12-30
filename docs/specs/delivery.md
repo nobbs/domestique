@@ -297,42 +297,36 @@ for the sandbox acceptance check, and neither runs in CI.
 The browser UI is validated at two depths. The Vitest suites run in jsdom over
 the reusable components and the API client, and are the routine cost. The
 Playwright suite in `internal/webui/app/e2e` runs the whole page in a real
-Chromium, and covers what jsdom cannot observe: the map, which needs WebGL, and
-the interactions that span components — scrubbing the elevation chart, selecting
-a stretch off the map, following a card into a route. It is not a second home
-for logic that a component test could reach.
+Chromium, and covers what jsdom cannot observe: the map, which needs WebGL,
+layout and the cascade, the interactions that span components, and the shipped
+bundle reading the service's own answers. It is not a second home for logic that
+a component test could reach, and a test there that asserts one is removed.
 
-The suite runs against `mise run demo`, so it is subject to everything that
-environment guarantees above: the synthetic library, the unroutable providers,
-and the production identity gate in front of them. No test in it drives the
-planner, so the suite runs offline. No test in it reads a real route, and no
-personal data is involved in running it.
+Opening a route and settling its map is most of what a browser test costs, so a
+test walks one page through everything that page has to show, in named steps,
+rather than opening it again for each assertion.
 
-That one stack is driven as three projects. The `dev-server` project runs the
-specs in `e2e` against the Vite dev server. The `bundle` and `mutations`
-projects run the specs in `e2e/contract` against the Go service directly: the
-production bundle served by `internal/webui`'s embed handler, the real routes
-behind it, and the cache headers, content security policy and gates a deployment
-applies. They are two projects rather than one because the suite runs on four
-workers: reading the service concurrently is only ever readers, but `mutations`
-rewrites what the others read — its "run now" re-seeds the whole library — so it
-declares the other two as dependencies and runs once they are done. Contract
-failures name the request they came back from.
+The suite runs against `dev/demo.sh --bundle-only`, so it is subject to
+everything that environment guarantees above: the synthetic library, the
+unroutable providers, and the production identity gate in front of them. The
+flag builds the UI before `dev/demoapi`, which embeds it, and starts no Vite dev
+server: what is driven is the production bundle from `internal/webui`'s embed
+handler, with the cache headers and content security policy a deployment
+applies. It never reuses a demo that is already running, whose bundle may be
+older than the source. The dev server is development tooling and nothing gates
+it. No test drives the planner, so the suite runs offline, and no test reads a
+real route.
 
-The bundle has to exist for that project to mean anything, and it is embedded at
-compile time from a gitignored directory. `dev/demo.sh --with-bundle` builds the
-UI before building `dev/demoapi`, which is how the suite guarantees the bundle
-it drives is the current one; the flag is what `mise run ui-browser-test` starts
-the stack with. Without it the demo still runs, and the listener says that no
-bundle is embedded rather than serving a blank page.
+Two projects share that stack. `reads` holds every test that only reads, and
+runs them side by side on four workers. `mutations` rewrites what the others
+read — its "run now" re-seeds the whole library — so it waits for `reads` and
+runs one test at a time.
 
-There is no proxy in front of the service in that project, so two things the dev
-server does on the way through are done by the harness instead: the session
-cookie is added to every request, and state-changing requests are forwarded
-with the configured browser origin. `Origin` is browser-managed — Chromium keeps
-the page's own origin whatever a test asks for — so those requests are made from
-outside the browser and their answer handed back to it. That is the same hop the
-dev proxy is, and the gate itself is untouched: the production session check
+The harness adds what a browser on its own does not have: the session cookie of
+the demo's rider, and the configured browser origin on state-changing requests.
+`Origin` is browser-managed — Chromium keeps the page's own whatever a test asks
+for — so those requests are made from outside the browser and their answer
+handed back to it. The gate itself is untouched: the production session check
 looks the cookie up and re-checks the allowlist, and the origin check is
 asserted directly by a request that presents the wrong one and is refused.
 
@@ -344,10 +338,11 @@ the credit the page is obliged to show is read out of the style document. Every
 other cross-origin request is refused and reported, and a test that let one out
 fails.
 
-No reference image is committed. A visual assertion compares the map region
-against itself within the run, after waiting for two consecutive identical frames,
-so it proves that an interaction changed what was painted without acquiring a
-screenshot that goes stale on a renderer or font change. Everything about the
+No reference image is committed. A visual assertion compares the map against
+itself within the run, after waiting for two identical frames, and counts the
+pixels that changed in the part of it no panel or control stands on. It proves
+that an interaction changed what the map painted without acquiring a screenshot
+that goes stale on a renderer or font change. Everything about the
 environment that a pixel depends on — viewport, device scale factor, colour
 scheme, locale, time zone, motion and font stack — is pinned by the configuration
 and the fixtures. Traces, failure screenshots and the HTML report are written to

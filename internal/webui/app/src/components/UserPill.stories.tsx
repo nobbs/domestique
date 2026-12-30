@@ -97,7 +97,7 @@ export const SignedIn: Story = {
     const menu = await screen.findByRole("menu", {}, menuAppears);
     await expect(menu).toHaveTextContent("alexej.disterhoft@example.test");
     // Presence, not visibility: the menu is still animating open here. The
-    // sign-out itself is exercised end to end by e2e/contract/sign-in.spec.ts.
+    // sign-out itself is exercised end to end by e2e/sign-in.spec.ts.
     await expect(screen.getByRole("menuitem", { name: "Sign out" })).toBeEnabled();
   },
 };

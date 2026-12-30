@@ -11,26 +11,13 @@ import { defineConfig, devices, type ReporterDescription } from "@playwright/tes
  * for logic tests: anything a unit test can reach belongs there, where it runs in
  * a second and needs no browser.
  *
- * `webServer` is `mise run demo`'s own script, so the suite runs against exactly the
- * stack a developer would start by hand: `dev/demoapi` serving the invented
- * library in `internal/demo` behind the production identity gate, with the Vite
- * dev server in front of it. Nothing here reads a real route, and the fixtures in
- * `e2e/fixtures.ts` answer the only third-party request the application makes.
+ * `webServer` is `mise run demo`'s own script without its dev server: `dev/demoapi`
+ * serving the invented library in `internal/demo`, and the production bundle in
+ * front of it, behind the identity gate, cache headers and content security
+ * policy a deployment applies. One stack, and the one that ships.
  *
- * That one stack serves the suite three times over, as three projects:
- *
- *   dev-server  the specs in `e2e`, against the Vite dev server. The UI as it is
- *               being written, which is what a change to it should be checked as.
- *   bundle      `e2e/contract/served-bundle.spec.ts`, against the Go service
- *               directly: the production bundle from `internal/webui`'s embed
- *               handler, the real routes behind it, and the identity gate, cache
- *               headers and content security policy a deployment applies. A
- *               handler test and a parser test can both pass while the JSON they
- *               assume has drifted apart, and this is the project that reads a
- *               real response with the real client.
- *   mutations   `e2e/contract/mutations.spec.ts`, against that same service. Its
- *               own project only because of what it does rather than what it
- *               drives: see the `dependencies` on it below.
+ * Opening a route and settling its map is what a test here costs, so a test walks
+ * one page through everything it has to show rather than opening it again.
  *
  * Everything about the environment that a rendered pixel depends on is pinned
  * below — viewport, scale factor, colour scheme, locale, time zone and motion —
@@ -39,15 +26,7 @@ import { defineConfig, devices, type ReporterDescription } from "@playwright/tes
  * page against itself within a run, and writes images, traces and a report under
  * `.playwright/` only when something failed.
  */
-/** Where the Vite dev server answers, as `dev/demo.sh` starts it. */
-const DEV_SERVER_URL = "http://localhost:5173";
-
-/**
- * Where the Go service answers, which is also where it serves the bundle.
- *
- * `dev/demo.sh` takes the port from the same variable, so overriding it moves
- * both and the two stay in step.
- */
+/** Where the Go service answers; `dev/demo.sh` takes the port from the same variable. */
 const SERVICE_URL = `http://127.0.0.1:${process.env.DOMESTIQUE_DEMO_PORT ?? "8082"}`;
 
 /**
@@ -59,27 +38,22 @@ const SERVICE_URL = `http://127.0.0.1:${process.env.DOMESTIQUE_DEMO_PORT ?? "808
  * `list` does besides, so nothing is lost in the Actions log by swapping one for
  * the other. The documented caveat — that a matrix strategy multiplies each
  * annotation by the number of legs — does not apply: this suite runs under no
- * matrix, and `fullyParallel: false` keeps one file's tests on one worker.
+ * matrix.
  */
 const progressReporter: ReporterDescription = process.env.CI ? ["github"] : ["list"];
 
 export default defineConfig({
   testDir: "./e2e",
-  // Four workers, over one demo API, one database and one dev server: the
-  // runner has four cores, and the cost per worker is the browser painting a
-  // map in software. What limits concurrency is the shared stack underneath,
-  // which the projects below make safe. `fullyParallel: false` holds one file
-  // to one worker, so only separate files ever run at the same time.
+  // One per core of the hosted runner: what a worker costs is the browser
+  // painting a map in software.
   workers: 4,
-  fullyParallel: false,
   forbidOnly: !!process.env.CI,
   // A flaky browser test that passes on the second attempt is a browser test that
   // reports nothing. Failures here are meant to be reproducible.
   retries: 0,
-  // Doubled on a runner, where four workers paint their maps in software over
-  // four shared cores: a test that opens a route and settles WebGL twice costs
-  // under 10 s unloaded and has exceeded 60 s there (#731).
-  timeout: process.env.CI ? 120_000 : 60_000,
+  // Three times what the slowest test takes alone: a runner, or a machine shared
+  // with another run, paints the maps in software at a fraction of the pace.
+  timeout: 120_000,
   // Name up to ten files over 15 s: Playwright's own threshold is five minutes,
   // which never named the files behind a 2-3x swing in the suite's wall clock.
   reportSlowTests: { max: 10, threshold: 15_000 },
@@ -95,35 +69,23 @@ export default defineConfig({
     ["html", { outputFolder: "../../../.playwright/report", open: "never" }],
     ["junit", { outputFile: "../../../.test-results/ui/browser.xml" }],
   ],
-  // Two read-only projects that may overlap, and one that may not. Everything
-  // above only reads. `mutations` toggles the schedule and re-seeds the whole
-  // library, so it is a project of its own that waits for both others: a re-seed
-  // can never land under a test reading what it rewrites.
+  // `mutations` toggles the schedule and re-seeds the whole library, so it waits
+  // for everything that only reads and then runs one test at a time.
   projects: [
     {
-      name: "dev-server",
-      testDir: "./e2e",
-      // The contract projects' specs live below this directory and must not be
-      // collected twice, once against a server they were not written for.
-      testIgnore: "**/contract/**",
-      use: { baseURL: DEV_SERVER_URL },
-    },
-    {
-      name: "bundle",
-      testDir: "./e2e/contract",
+      name: "reads",
       testIgnore: "**/mutations.spec.ts",
-      use: { baseURL: SERVICE_URL },
+      fullyParallel: true,
     },
     {
       name: "mutations",
-      testDir: "./e2e/contract",
       testMatch: "**/mutations.spec.ts",
-      dependencies: ["dev-server", "bundle"],
-      use: { baseURL: SERVICE_URL },
+      dependencies: ["reads"],
     },
   ],
   use: {
     ...devices["Desktop Chrome"],
+    baseURL: SERVICE_URL,
     viewport: { width: 1280, height: 900 },
     deviceScaleFactor: 1,
     colorScheme: "light",
@@ -149,22 +111,13 @@ export default defineConfig({
     },
   },
   webServer: {
-    // --with-bundle builds the browser UI before the demo API is compiled, so the
-    // bundle the bundle project drives is the current one rather than whatever a
-    // previous build left embedded.
-    command: "./dev/demo.sh --with-bundle",
+    command: "./dev/demo.sh --bundle-only",
     cwd: "../../..",
-    // Through the dev server's proxy rather than at its root, so "ready" means a
-    // request can travel the whole way. It is not a gate on the identity check
-    // and cannot be: Playwright counts any status under 404 as ready, so a 401
-    // would read as a live server.
-    url: `${DEV_SERVER_URL}/healthz`,
-    // Locally, a demo already running is the one to test against; in CI there is
-    // never one to reuse, and silently using a stale server would be worse than
-    // failing to start.
-    reuseExistingServer: !process.env.CI,
-    // A cold run bundles the UI and compiles the demo API: the budget is the Vite
-    // production build plus the Go build plus the dev server's first transform.
+    url: `${SERVICE_URL}/healthz`,
+    // Never a demo that is already running: it serves whatever bundle its last
+    // build left embedded, and the suite would pass or fail on that one.
+    reuseExistingServer: false,
+    // A cold run is the Vite production build plus the Go build.
     timeout: 300_000,
     stdout: "pipe",
     stderr: "pipe",

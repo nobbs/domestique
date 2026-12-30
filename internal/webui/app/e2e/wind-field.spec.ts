@@ -16,7 +16,15 @@
  */
 
 import type { Page } from "@playwright/test";
-import { expect, mapRegion, openRoute, settleMap, test } from "./fixtures";
+import {
+  changedPixels,
+  chooseStartTime,
+  expect,
+  mapRegion,
+  openRoute,
+  settleMap,
+  test,
+} from "./fixtures";
 
 /** A straight three-band route, whose corridor is wide enough to hold a field. */
 const LINE_ROUTE = { provider: "veloplanner", sourceRouteId: 4101, stageOrder: 3 };
@@ -29,58 +37,6 @@ const LINE_ROUTE = { provider: "veloplanner", sourceRouteId: 4101, stageOrder: 3
  * matrix is clipped away entirely, and two frames of it differ by nothing.
  */
 const MOVING_PIXELS = 40;
-
-/** A departure two hours out, stored where `useStartTime` reads it. */
-async function chooseStartTime(page: Page): Promise<void> {
-  const soon = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
-  await page.addInitScript(
-    (at) => window.localStorage.setItem("domestique.start-time", at as string),
-    soon,
-  );
-}
-
-/**
- * How many pixels two screenshots differ at, decoded in the page itself.
- *
- * A count rather than an equality, and with a threshold: a settled map drawn
- * through a software rasteriser does not read back the same bytes twice, so
- * comparing buffers reports a still picture as a moving one.
- */
-async function changedPixels(page: Page, before: Buffer, after: Buffer): Promise<number> {
-  return page.evaluate(
-    async ([first, second]) => {
-      const decode = async (base64: string) => {
-        const response = await fetch(`data:image/png;base64,${base64}`);
-        const bitmap = await createImageBitmap(await response.blob());
-        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-        const context = canvas.getContext("2d");
-        if (!context) {
-          throw new Error("no 2d context to compare frames in");
-        }
-        context.drawImage(bitmap, 0, 0);
-
-        return context.getImageData(0, 0, bitmap.width, bitmap.height).data;
-      };
-      const one = await decode(first ?? "");
-      const two = await decode(second ?? "");
-      let changed = 0;
-      for (let index = 0; index < one.length; index += 4) {
-        const difference =
-          Math.abs((one[index] ?? 0) - (two[index] ?? 0)) +
-          Math.abs((one[index + 1] ?? 0) - (two[index + 1] ?? 0)) +
-          Math.abs((one[index + 2] ?? 0) - (two[index + 2] ?? 0));
-        // Well above the rasteriser's own frame-to-frame noise, which never
-        // reaches one percent of a channel.
-        if (difference > 12) {
-          changed += 1;
-        }
-      }
-
-      return changed;
-    },
-    [before.toString("base64"), after.toString("base64")],
-  );
-}
 
 /** The route open on the wind measure, which is the only one the field draws for. */
 async function showWind(page: Page): Promise<void> {
