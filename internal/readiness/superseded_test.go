@@ -11,37 +11,19 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// fakeGitHub answers the three reads superseded.sh makes, for a branch where
-// commits b and c follow a. The jobs of each come from FAKE_B and FAKE_C.
-const fakeGitHub = `#!/usr/bin/env bash
-set -euo pipefail
-while [[ "$1" != repos/* ]]; do shift; done
-case "$1" in
-  */compare/a...*) body='{"commits":[{"sha":"b"},{"sha":"c"}]}' ;;
-  */compare/b...*) body='{"commits":[{"sha":"c"}]}' ;;
-  */compare/c...*) body='{"commits":[]}' ;;
-  *head_sha=b) body='{"workflow_runs":[{"id":"run-b"}]}' ;;
-  *head_sha=c) body='{"workflow_runs":[{"id":"run-c"}]}' ;;
-  */runs/run-b/jobs*) body="{\"jobs\":[${FAKE_B}]}" ;;
-  */runs/run-c/jobs*) body="{\"jobs\":[${FAKE_C}]}" ;;
-  *) echo "HTTP 404: $1" >&2; exit 1 ;;
-esac
-while [[ "$1" != --jq ]]; do shift; done
-jq -r "$2" <<< "${body}"
-`
-
+// The fake gh is a committed file: one written here can fail with "text file
+// busy", because a parallel test's fork briefly holds it open for writing.
 func superseded(t *testing.T, job, sha, jobsOfB, jobsOfC string) (string, error) {
 	t.Helper()
-	bin := t.TempDir()
-	//nolint:gosec // the stub has to be executable
-	require.NoError(t, os.WriteFile(filepath.Join(bin, "gh"), []byte(fakeGitHub), 0o700))
+	bin, err := filepath.Abs("testdata/superseded")
+	require.NoError(t, err)
 	//nolint:gosec // the repository's own script, with arguments from this file
 	command := exec.CommandContext(t.Context(), "../../.github/scripts/superseded.sh", job)
 	command.Env = append(os.Environ(),
 		"PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"),
 		"GITHUB_REPOSITORY=owner/repo", "GITHUB_REF_NAME=main", "GITHUB_SHA="+sha,
 		"FAKE_B="+jobsOfB, "FAKE_C="+jobsOfC)
-	answer, err := command.Output()
+	answer, err := command.CombinedOutput()
 
 	return strings.TrimSpace(string(answer)), err
 }
@@ -75,7 +57,7 @@ func TestARunOnMainStepsAsideOnlyForALaterCommitThatReplacesIt(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			got, err := superseded(t, test.job, test.sha, test.jobsOfB, test.jobsOfC)
-			require.NoError(t, err)
+			require.NoError(t, err, got)
 			assert.Equal(t, test.want, got)
 		})
 	}

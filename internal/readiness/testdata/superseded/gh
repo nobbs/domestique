@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Answers the three reads superseded.sh makes, for a branch where commits b and
+# c follow a. The jobs of each come from FAKE_B and FAKE_C.
+set -euo pipefail
+while [[ "$1" != repos/* ]]; do shift; done
+case "$1" in
+  */compare/a...*) body='{"commits":[{"sha":"b"},{"sha":"c"}]}' ;;
+  */compare/b...*) body='{"commits":[{"sha":"c"}]}' ;;
+  */compare/c...*) body='{"commits":[]}' ;;
+  *head_sha=b) body='{"workflow_runs":[{"id":"run-b"}]}' ;;
+  *head_sha=c) body='{"workflow_runs":[{"id":"run-c"}]}' ;;
+  */runs/run-b/jobs*) body="{\"jobs\":[${FAKE_B}]}" ;;
+  */runs/run-c/jobs*) body="{\"jobs\":[${FAKE_C}]}" ;;
+  *) echo "HTTP 404: $1" >&2; exit 1 ;;
+esac
+while [[ "$1" != --jq ]]; do shift; done
+jq -r "$2" <<< "${body}"
