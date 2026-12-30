@@ -129,6 +129,10 @@ export default defineConfig({
         test: {
           name: "unit",
           environment: "jsdom",
+          // Each file still gets a context and module registry of its own, but
+          // on a reused worker: building jsdom afresh per file cost more than
+          // the tests did.
+          pool: "vmThreads",
           // Vitest would otherwise collect e2e/*.spec.ts, which is Playwright's
           // suite and needs a browser. The unit suites stay a jsdom-only run
           // that a contributor with no browser installed can still pass.

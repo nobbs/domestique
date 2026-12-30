@@ -1,3 +1,6 @@
+// @vitest-environment node
+// jsdom's `location` cannot be replaced, and what is asserted here is where the
+// transport sends an expired session.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, domestiqueBinaryRequest, domestiqueRequest, unwrap } from "./request";
 
@@ -17,7 +20,7 @@ describe("domestiqueRequest", () => {
       ),
     );
     const assign = vi.fn();
-    vi.stubGlobal("location", { assign });
+    vi.stubGlobal("window", { location: { assign } });
 
     await expect(domestiqueRequest("/v1/routes", { method: "GET" })).rejects.toBeInstanceOf(
       ApiError,
@@ -34,7 +37,7 @@ describe("domestiqueRequest", () => {
       ),
     );
     const assign = vi.fn();
-    vi.stubGlobal("location", { assign });
+    vi.stubGlobal("window", { location: { assign } });
 
     await expect(domestiqueRequest("/v1/routes", { method: "GET" })).rejects.toBeInstanceOf(
       ApiError,
@@ -87,7 +90,7 @@ describe("domestiqueBinaryRequest", () => {
       vi.fn(async () => new Response(null, { status: 401 })),
     );
     const assign = vi.fn();
-    vi.stubGlobal("location", { assign });
+    vi.stubGlobal("window", { location: { assign } });
 
     await expect(
       domestiqueBinaryRequest("/v1/weather-grid/object", { method: "GET" }),

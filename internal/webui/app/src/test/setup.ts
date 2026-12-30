@@ -1,7 +1,11 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach, beforeEach, expect } from "vitest";
 import { refusingFetch } from "./network";
+
+// Testing Library gives a `findBy` one second. A route change is a transition
+// React may put off, and on a loaded runner it has taken longer than that.
+configure({ asyncUtilTimeout: 5_000 });
 
 /**
  * A `matchMedia` for jsdom, which has none.
@@ -13,6 +17,10 @@ import { refusingFetch } from "./network";
  * test that cares stubs it again with the answers it wants.
  */
 beforeEach(() => {
+  // A file that opts into the node environment has no window to equip.
+  if (typeof window === "undefined") {
+    return;
+  }
   window.matchMedia = (query: string): MediaQueryList =>
     ({
       matches: false,
@@ -33,7 +41,9 @@ beforeEach(() => {
  * that brings itself into view is asking the platform to do something with a
  * geometry this environment does not have; doing nothing is the right answer.
  */
-Element.prototype.scrollIntoView = () => {};
+if (typeof Element !== "undefined") {
+  Element.prototype.scrollIntoView = () => {};
+}
 
 /** Every request the suite's own `fetch` refused during the current test. */
 const requested: string[] = [];
