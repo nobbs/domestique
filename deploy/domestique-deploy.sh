@@ -277,8 +277,8 @@ wait_ready() {
 # with a fixed message (internal/sqlite/store.go), so the log says which one this
 # is, and the operator gets told rather than left to read the crash loop.
 schema_ahead_of_binary() {
-  compose logs --tail 50 --no-color "${COMPOSE_SERVICE}" 2>/dev/null |
-    grep -q 'state schema version is newer than this service'
+  grep -q 'state schema version is newer than this service' \
+    < <(compose logs --tail 50 --no-color "${COMPOSE_SERVICE}" 2>/dev/null)
 }
 
 # The listener must stay loopback-only: this host has a public address, and a
