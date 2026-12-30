@@ -53,6 +53,12 @@ function dockProps(overrides: Partial<RouteDockProps> = {}): RouteDockProps {
   };
 }
 
+/** The dock with the open state its page would hold. */
+function ControlledDock(overrides: Partial<RouteDockProps>) {
+  const [open, setOpen] = useState(true);
+  return <RouteDock {...dockProps({ ...overrides, open, onOpenChange: setOpen })} />;
+}
+
 function renderDock(overrides: Partial<RouteDockProps> = {}) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
@@ -162,38 +168,9 @@ describe("RouteDock", () => {
     });
     seedQuery(client, weatherQuery(weatherSamples).queryKey, { points: [] });
 
-    function Controlled() {
-      const [open, setOpen] = useState(true);
-      return (
-        <RouteDock
-          title={route.title}
-          profile={profile}
-          distanceMetres={route.distanceMetres}
-          ascentMetres={route.ascentMetres}
-          surface={surface}
-          climbs={climbs}
-          onSelectClimb={vi.fn()}
-          rides={[]}
-          coordinates={coordinates}
-          samples={weatherSamples}
-          startAt={null}
-          onStartAtChange={vi.fn()}
-          activeMetres={null}
-          onActiveChange={vi.fn()}
-          zoomWindow={null}
-          onZoomChange={vi.fn()}
-          highlight={null}
-          onHighlightChange={vi.fn()}
-          measure={null}
-          onMeasureChange={vi.fn()}
-          open={open}
-          onOpenChange={setOpen}
-        />
-      );
-    }
     render(
       <QueryClientProvider client={client}>
-        <Controlled />
+        <ControlledDock startAt={null} />
       </QueryClientProvider>,
     );
 
@@ -282,18 +259,10 @@ describe("RouteDock", () => {
     });
     seedQuery(client, weatherQuery(weatherSamples).queryKey, { points: [] });
 
-    function Controlled() {
-      const [open, setOpen] = useState(true);
-      return (
-        <RouteDock
-          {...dockProps({ open, onOpenChange: setOpen, rides: riddenOn(riddenRides, route) })}
-        />
-      );
-    }
     render(
       <QueryClientProvider client={client}>
         <MemoryRouter>
-          <Controlled />
+          <ControlledDock rides={riddenOn(riddenRides, route)} />
         </MemoryRouter>
       </QueryClientProvider>,
     );
