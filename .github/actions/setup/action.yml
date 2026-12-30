@@ -1,0 +1,114 @@
+name: Set up the toolchain and its caches
+description: >-
+  Installs the pinned toolchain and restores the caches a job reads. It saves
+  none: a cache a pull request saves is readable by that pull request alone, and
+  one per job evicted the shared ones. The jobs that run on the default branch
+  save them, under the keys this action reports.
+
+inputs:
+  go-cache:
+    description: Which Go build cache to restore, `test` or `checks`; none when empty.
+    required: false
+    default: ""
+  pnpm:
+    description: Whether the job installs the UI dependency tree.
+    required: false
+    default: "false"
+  playwright:
+    description: Whether the job drives a browser.
+    required: false
+    default: "false"
+
+outputs:
+  go-cache-key:
+    description: The key of this exact tree's Go build cache.
+    value: ${{ steps.go.outputs.cache-primary-key }}
+  go-cache-hit:
+    description: Whether that key was restored rather than an older tree's.
+    value: ${{ steps.go.outputs.cache-hit }}
+  gomod-key:
+    description: The key of these exact Go modules.
+    value: ${{ steps.gomod.outputs.cache-primary-key }}
+  gomod-hit:
+    description: Whether that key was restored.
+    value: ${{ steps.gomod.outputs.cache-hit }}
+  pnpm-key:
+    description: The key of this exact lockfile's pnpm store.
+    value: ${{ steps.pnpm.outputs.cache-primary-key }}
+  pnpm-hit:
+    description: Whether that key was restored.
+    value: ${{ steps.pnpm.outputs.cache-hit }}
+  playwright-key:
+    description: The key of the pinned browser.
+    value: ${{ steps.playwright.outputs.cache-primary-key }}
+  playwright-hit:
+    description: Whether that key was restored.
+    value: ${{ steps.playwright.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install pinned toolchain
+      # v4.2.5
+      uses: jdx/mise-action@3c2e0cf82a5b2e5249f0d3635a4d83d0ae861518
+      with:
+        version: 2026.9.6
+        install: true
+        cache: true
+    - name: Restore the Go module cache
+      id: gomod
+      # v6.1.0
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: ~/go/pkg/mod
+        key: gomod-${{ runner.os }}-${{ hashFiles('go.sum') }}
+        restore-keys: |
+          gomod-${{ runner.os }}-
+    - name: Restore the Go build cache
+      id: go
+      if: inputs.go-cache != ''
+      # v6.1.0
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: .cache
+        key: go-${{ inputs.go-cache }}-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-${{ hashFiles('go.sum') }}-${{ hashFiles('**/*.go') }}
+        restore-keys: |
+          go-${{ inputs.go-cache }}-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-${{ hashFiles('go.sum') }}-
+          go-${{ inputs.go-cache }}-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-
+          go-${{ inputs.go-cache }}-${{ runner.os }}-
+    - name: Locate the pnpm store
+      if: inputs.pnpm == 'true'
+      shell: bash
+      run: echo "PNPM_STORE=$(mise exec -- pnpm store path)" >> "${GITHUB_ENV}"
+    - name: Restore the pnpm store
+      id: pnpm
+      if: inputs.pnpm == 'true'
+      # v6.1.0
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: ${{ env.PNPM_STORE }}
+        key: pnpm-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-${{ hashFiles('internal/webui/app/pnpm-lock.yaml') }}
+        restore-keys: |
+          pnpm-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-
+          pnpm-${{ runner.os }}-
+    - name: Resolve the Playwright version
+      if: inputs.playwright == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        VERSION=$(grep -m1 '"@playwright/test"' internal/webui/app/package.json | sed -E 's/.*: *"([^"]+)".*/\1/')
+        if [ -z "${VERSION}" ]; then
+          echo "::error::could not resolve the @playwright/test version from internal/webui/app/package.json" >&2
+          exit 1
+        fi
+        echo "PLAYWRIGHT_VERSION=${VERSION}" >> "${GITHUB_ENV}"
+    # Exact match only, no restore-keys: a fallback hit would run the suite
+    # against a Chromium build the pin didn't ask for.
+    - name: Restore the Playwright browser
+      id: playwright
+      if: inputs.playwright == 'true'
+      # v6.1.0
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ env.PLAYWRIGHT_VERSION }}

@@ -3,7 +3,7 @@
 # Runs the production image the way a deployment runs it, and asserts the
 # runtime contract that arrangement depends on.
 #
-# `build-check` proves the binary compiles for the published release target and
+# The test suite proves the binary compiles for the published release target and
 # the image build proves the Dockerfile still builds. Neither starts the result.
 # This does: it gives the image exactly what docs/compose.example.yml gives it —
 # an unprivileged user, a read-only root filesystem, no capabilities, one tmpfs,

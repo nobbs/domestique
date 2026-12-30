@@ -46,12 +46,11 @@ The repository provides these stable tasks:
 | `mise run patch-coverage` | Measures both, then judges what the change adds the way the merge gate will, failing on a Go shortfall. |
 
 `mise run check` is the full gate. It includes `prek run --all-files`, linting,
-tests, the same tests under the race detector, TypeScript type checking, the
+the unit suites with their coverage, the Go tests again under the race detector, TypeScript type checking, the
 browser UI lint and test suites, the
 browser suite, Go module verification, vulnerability analysis for both Go and
-npm dependencies, a GitHub Actions workflow check, a shell-script check, a
-task-definition check, and the release-target binary compilation for the
-published architecture. `mise run fmt` applies Go formatting. A fixing `prek`
+npm dependencies, a GitHub Actions workflow check, a shell-script check,
+and a task-definition check. `mise run fmt` applies Go formatting. A fixing `prek`
 hook exits non-zero after a safe mechanical repair so the resulting change can
 be reviewed and staged deliberately.
 
@@ -75,7 +74,6 @@ network:
 
 | Deferred check | Cost |
 | --- | --- |
-| `build-check` | Rebuilds the UI bundle and compiles the published release target; the slowest check in the gate whenever the build cache is cold. |
 | `test-race` | Reruns the whole Go suite under the race detector; needs cgo, which the rest of the repository does without, and costs several times the wall clock of the plain run. |
 | `vulncheck` | Needs the network and a current Go advisory database. |
 | `ui-audit` | Needs the network and a current npm advisory database. |
@@ -88,7 +86,9 @@ it waits for that task rather than installing anything itself. It reinstalls
 from the lockfile when the lockfile has moved or the tree is gone, and does
 nothing otherwise.
 
-`mise run quick` is a strict subset of `mise run check` by convention, kept
+`mise run quick` runs the unit suites without measuring them, which is the same
+tests for less compilation. It is otherwise a strict subset of
+`mise run check` by convention, kept
 that way by hand: the routine loop should be narrower than the gate, never
 different from it, but nothing currently re-derives one from the other or
 fails a check that drifts.
@@ -143,8 +143,9 @@ worth checking by hand when adding one.
 
 ## Coverage
 
-Coverage is measured on demand locally. `mise run coverage` is not part of
-`mise run check`. What it prints reports rather than judges. One local task does
+Coverage is measured by the full gate, in the one run of the unit suites it
+makes, and on demand by `mise run coverage`. What either prints reports rather
+than judges. One local task does
 judge: `mise run patch-coverage`, described at the end of this section.
 
 The Go profile is collected across the service as a whole rather than per
@@ -170,7 +171,8 @@ GitHub Actions measures both languages on every run it performs, under no path
 filter, and publishes them to Codecov under separate flags. A shortfall names
 the language it came from, and the two are never averaged into a single number.
 Both halves are unit suites, so the job that carries no path filter is also a
-cheap one.
+cheap one. A failing unit test fails that job, and the aggregate check with it,
+on every change including one to a document.
 
 The Go patch status is required by the branch ruleset and judges. It must show
 that the lines a change adds or alters in Go are covered at least as well as the
@@ -239,12 +241,11 @@ the pull request rather than left in a folded log.
 The reports are produced by the ordinary task, not by a CI-only invocation, so
 the file a contributor can inspect locally is the file that was uploaded.
 
-They are uploaded from the jobs that run the suites, which are path-filtered,
-rather than from the unfiltered measurement job. Nothing compares a test report
-against a base commit and no required status reads one, so a commit that ran no
-suite for a language is a commit with nothing to report rather than one missing
-a context that blocks it. A report from those jobs also describes the suite as
-it normally runs rather than the instrumented variant the measurement drives.
+They are uploaded from the jobs that run the suites: the unit suites' from the
+unfiltered one that also measures them, the browser suites' from one that is
+path-filtered. Nothing compares a test report against a base commit and no
+required status reads one, so a commit that ran no browser suite is a commit
+with nothing to report rather than one missing a context that blocks it.
 
 An upload is attempted even when the suite it describes failed. It is
 constrained the way the coverage uploads are: it names its files, the uploader
@@ -364,13 +365,12 @@ runner image already carries every shared library Chromium links.
 `PLAYWRIGHT_INSTALL_FLAGS` is the way to pass the flag on a host that does need
 it, such as a bare container.
 
-The CI UI job caches `~/.cache/ms-playwright`, keyed on the exact
+The CI UI job restores `~/.cache/ms-playwright`, keyed on the exact
 `@playwright/test` version pinned in `internal/webui/app/package.json`, with no
 fallback key. `ui-browser-install` is already a no-op once the browser sits at
 that path, so a hit turns the step into a check rather than a download; a
 version bump misses the cache outright rather than reusing the browser at that
-path. Only this job downloads the browser at all — coverage measures the UI half
-through the jsdom suite alone.
+path.
 
 The suite renders the map but does not judge it. Looking at a map change remains
 a human act, and a change handed over without one is reported as such.
@@ -450,8 +450,15 @@ The validation workflow must:
 - run without production credentials, Wahoo refresh tokens, or Docker secret
   files;
 - fail when formatting, local hook hygiene, linting, tests, module checks,
-  vulnerability analysis, or the CGO-free Linux build for the published
-  architecture fail;
+  or vulnerability analysis fail. The test job compiles and links the service
+  for the published platform with cgo off, so no job repeats that alone;
+- run each check once per event. A pull request runs the unit suites in one job,
+  instrumented for coverage; the Go suite's second run is the race detector's,
+  which answers a different question;
+- save the shared dependency, build and browser caches from the default branch
+  alone, and only read them on a pull request. A cache a pull request saves is
+  readable by that pull request alone, and the repository's allowance is too
+  small for one per job per pull request: they evicted the shared ones;
 - build the production Dockerfile on a pull request that changes an input of the
   container build, never pushing it, and start that image once, so the runtime
   contract is answered by a container that ran rather than by a build that
@@ -471,6 +478,9 @@ by event: a pull request proves it, a push to the default branch publishes it,
 and neither runs the other's job, so a change is built once per event. A pull
 request may read the shared registry build cache; it may not write to it.
 Writing needs the same permission that publishes.
+
+The default-branch publish builds, pushes and refreshes the registry build cache
+in one job. It waits for no other: every check ran on the pull request.
 
 The two are gated by different path filters. Publishing follows every input of
 the running binary; a source change must reach a new digest. The pull-request
@@ -556,7 +566,7 @@ What is not automerged is what the gate cannot answer for:
   analysis's contract rests on what it does, and no test here asks it anything.
 
 A published advisory automerges under the same exceptions, and ignores the
-release-age hold and the concurrency limits. The `Security` check audits the
+release-age hold and the concurrency limits. The `Lint` check audits the
 whole tree, so while one is open it can fail every other pull request too.
 
 Nothing else is automerged until its release has been public for three days, and
@@ -783,8 +793,7 @@ The publish job:
    operator reads the value to deploy;
 3. attaches BuildKit's software bill of materials and `mode=max` provenance
    attestations to the index; and
-4. runs only after linting, tests, security analysis, and the browser UI checks
-   have succeeded or been skipped by a path filter.
+4. repeats none of the gate, which the pull request passed before it merged.
 
 The deployment that follows it hands the Tailnet host that same index digest and
 nothing else. The host composes the reference from the repository it is

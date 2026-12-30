@@ -75,28 +75,22 @@ sources = ["**/*.go", "go.mod", "go.sum", "**/testdata/**", "internal/webui/app/
 outputs = { auto = true }
 run = "CGO_ENABLED=0 gotestsum --format standard-quiet --junitfile .test-results/go.xml -- -shuffle=on -timeout=10m ./..."
 
-# wait_for `test`, not depends: it orders after `test` only when both are in the run,
+# wait_for, not depends: it orders after the plain run only when both are in the run,
 # so `check` never runs the two at once on one machine and `ci-test-race` runs alone.
 # SQLite is C transpiled to Go. Instrumenting it took most of the run and could only
 # report on SQLite; the driver in front of it, which reads our buffers, stays instrumented.
+# CI fills its build cache with TEST_RUN='^$', which compiles every test and runs none.
 [test-race]
 description = "Run the Go tests under the race detector"
 sources = ["**/*.go", "go.mod", "go.sum", "**/testdata/**", "internal/webui/app/dist/**"]
 outputs = { auto = true }
-wait_for = ["test"]
+wait_for = ["test", "coverage-go"]
 run = """
-CGO_ENABLED=1 go test -race -shuffle=on -timeout=10m \\
+CGO_ENABLED=1 go test -race -shuffle=on -timeout=10m ${TEST_RUN:+"-run=${TEST_RUN}"} \\
 	'-gcflags=modernc.org/sqlite/lib=-race=false -d=checkptr=0' \\
 	'-gcflags=modernc.org/libc/...=-race=false -d=checkptr=0' \\
 	./...
 """
-
-[vet]
-description = "Vet the Go tree"
-wait_for = ["api-generate", "sql-generate"]
-sources = ["**/*.go", "go.mod", "go.sum", "internal/webui/app/dist/**"]
-outputs = { auto = true }
-run = "CGO_ENABLED=0 go vet ./..."
 
 [mod-check]
 description = "Check the Go module graph is tidy and verified"
@@ -115,11 +109,11 @@ description = "Measure Go and UI coverage"
 depends = ["coverage-go", "coverage-ui"]
 
 [coverage-go]
-description = "Measure Go coverage and summarise it per package"
+description = "Run the Go tests, measure their coverage and write their JUnit report"
 wait_for = ["api-generate"]
 run = [
   "mkdir -p .coverage",
-  "CGO_ENABLED=0 go test -shuffle=on -coverpkg=./cmd/...,./internal/... -coverprofile=.coverage/go.out ./...",
+  "CGO_ENABLED=0 gotestsum --format standard-quiet --junitfile .test-results/go.xml -- -shuffle=on -timeout=10m -coverpkg=./cmd/...,./internal/... -coverprofile=.coverage/go.out ./...",
   "go run ./dev/coveragesummary <.coverage/go.out",
 ]
 
@@ -280,12 +274,13 @@ run = "pnpm --dir internal/webui/app run test:browser:install"
 [ui-browser-test]
 description = "Run the browser UI suite over the demo stack"
 depends = ["ui-browser-install"]
-wait_for = ["api-generate"]
+# Each suite takes every core, and both slow down more than they save side by side.
+wait_for = ["api-generate", "coverage-ui", "ui-storybook-test"]
 run = "pnpm --dir internal/webui/app run test:browser"
 
 [ui-storybook-test]
 description = "Run the Storybook component suite"
-wait_for = ["ui-browser-install", "api-generate"]
+wait_for = ["ui-browser-install", "api-generate", "coverage-ui"]
 run = "pnpm --dir internal/webui/app run test:storybook"
 
 # govulncheck doesn't see npm packages; this is the UI tree's own advisory check.
@@ -323,61 +318,41 @@ CGO_ENABLED=0 GOOS=linux GOARCH="${BUILD_ARCH:-$(go env GOARCH)}" \
 	go build -trimpath -buildvcs=true ${REVISION_FLAGS} -o build/domestique ./cmd/domestique
 """
 
-[build-check]
-description = "Compile the published release target"
-sources = ["**/*.go", "go.mod", "go.sum", "internal/webui/app/dist/**"]
-outputs = { auto = true }
-depends = ["ui-build"]
-wait_for = ["ci-ui"]
-run = """
-RELEASE_ARCHES="amd64"
-for arch in ${RELEASE_ARCHES}; do
-	echo "==> linux/${arch}"
-	CGO_ENABLED=0 GOOS=linux GOARCH="${arch}" \
-		go build -trimpath -buildvcs=true -o /dev/null ./cmd/domestique || exit 1
-done
-"""
-
 # Outside every gate: needs a built image, which needs `docker login dhi.io`.
 [container-smoke]
 description = "Run the production image and assert it comes up"
 run = "./dev/container-smoke.sh"
 
 [ci-lint]
-description = "The lint half of the gate, as CI groups it"
+description = "The static checks of the gate, as CI groups them"
 depends = [
   "sql-check",
+  "ui-install",
+  "api-check",
   "hygiene",
   "lint",
   "shell-lint",
   "workflow-lint",
   "task-check",
+  "ui-typecheck",
+  "ui-lint",
 ]
 
 [ci-test]
-description = "The test half of the gate, as CI groups it"
-depends = ["vet", "test"]
+description = "The unit suites of the gate, as CI groups them"
+depends = ["coverage-go", "coverage-ui"]
 
 [ci-test-race]
-description = "The race-detector half of the gate, as CI groups it"
+description = "The race-detector part of the gate, as CI groups it"
 depends = ["test-race"]
 
 [ci-security]
-description = "The security half of the gate, as CI groups it"
+description = "The security part of the gate, as CI groups it"
 depends = ["mod-check", "vulncheck", "ui-audit"]
 
 [ci-ui]
-description = "The UI half of the gate, as CI groups it"
-depends = [
-  "ui-install",
-  "api-check",
-  "ui-typecheck",
-  "ui-lint",
-  "ui-test",
-  "ui-browser-install",
-  "ui-browser-test",
-  "ui-storybook-test",
-]
+description = "The browser suites of the gate, as CI groups them"
+depends = ["ui-browser-install", "ui-storybook-test", "ui-browser-test"]
 
 [quick]
 description = "The routine local loop"
@@ -390,7 +365,6 @@ depends = [
   "shell-lint",
   "workflow-lint",
   "task-check",
-  "vet",
   "test",
   "mod-check",
   "ui-typecheck",
@@ -400,4 +374,4 @@ depends = [
 
 [check]
 description = "The full gate, on demand"
-depends = ["ci-lint", "ci-test", "ci-test-race", "ci-security", "ci-ui", "build-check"]
+depends = ["ci-lint", "ci-test", "ci-test-race", "ci-security", "ci-ui"]

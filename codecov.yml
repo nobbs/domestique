@@ -21,7 +21,7 @@ codecov:
     # The count is coverage reports, not uploads of every kind: the `Test` and
     # `UI` jobs also upload JUnit results under these same two flags, and those
     # are a separate report type that Codecov does not wait on here. So this
-    # stays 2 — the two coverage reports the `Coverage` job produces — and a
+    # stays 2 — the two coverage reports the `Test` job produces — and a
     # pull request still gets one comment, now with any failed test named in it.
     after_n_builds: 2
 
@@ -76,7 +76,7 @@ coverage:
         threshold: 1%
         informational: true
 
-# Both flags upload on every run of the coverage job, so nothing has to be
+# Both flags upload on every run of the test job, so nothing has to be
 # carried forward from an older commit; a report is always the tree it names.
 flags:
   go:
