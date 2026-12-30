@@ -241,6 +241,19 @@ func TestTheDeployScriptPrunesByRepositoryDigest(t *testing.T) {
 	assert.NotContains(t, script, "{{.Repository}} {{.Digest}}")
 }
 
+// The action verifies a checksum on download only, so a restored cache entry
+// would reach the runner unchecked, next to the tailnet identity.
+func TestTheDeployJobJoinsTheTailnetWithoutACache(t *testing.T) {
+	t.Parallel()
+
+	workflow := readRepositoryFile(t, ".github/workflows/ci.yml")
+	_, step, found := strings.Cut(workflow, "- name: Join the tailnet\n")
+	require.True(t, found)
+	step, _, found = strings.Cut(step, "- name: ")
+	require.True(t, found)
+	assert.Contains(t, step, "\n          use-cache: false\n")
+}
+
 // Tailscale Serve fronts the served listener and nothing else. If a document
 // ever tells an operator to serve the readiness port, the probe is on the
 // authenticated public surface and this stops being a loopback-only probe.

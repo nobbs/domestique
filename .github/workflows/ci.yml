@@ -507,6 +507,8 @@ jobs:
           audience: ${{ vars.TS_DEPLOY_AUDIENCE }}
           tags: tag:github
           ping: ${{ vars.DOMESTIQUE_HOST }}
+          # A cached binary is installed without the checksum a download gets.
+          use-cache: false
       # The host refuses anything that doesn't arrive as a parseable bash
       # script; a host whose copy predates --install-self needs it installed
       # by hand once, before this ever reaches it.
