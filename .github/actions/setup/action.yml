@@ -49,16 +49,14 @@ runs:
   using: composite
   steps:
     - name: Install pinned toolchain
-      # v4.2.5
-      uses: jdx/mise-action@3c2e0cf82a5b2e5249f0d3635a4d83d0ae861518
+      uses: jdx/mise-action@3c2e0cf82a5b2e5249f0d3635a4d83d0ae861518 # v4.2.5
       with:
         version: 2026.12.20
         install: true
         cache: true
     - name: Restore the Go module cache
       id: gomod
-      # v6.1.0
-      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/go/pkg/mod
         key: gomod-${{ runner.os }}-${{ hashFiles('go.sum') }}
@@ -67,8 +65,7 @@ runs:
     - name: Restore the Go build cache
       id: go
       if: inputs.go-cache != ''
-      # v6.1.0
-      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .cache
         key: go-${{ inputs.go-cache }}-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-${{ hashFiles('go.sum') }}-${{ hashFiles('**/*.go') }}
@@ -83,8 +80,7 @@ runs:
     - name: Restore the pnpm store
       id: pnpm
       if: inputs.pnpm == 'true'
-      # v6.1.0
-      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ env.PNPM_STORE }}
         key: pnpm-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-${{ hashFiles('internal/webui/app/pnpm-lock.yaml') }}
@@ -107,8 +103,7 @@ runs:
     - name: Restore the Playwright browser
       id: playwright
       if: inputs.playwright == 'true'
-      # v6.1.0
-      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/ms-playwright
         key: playwright-${{ runner.os }}-${{ env.PLAYWRIGHT_VERSION }}

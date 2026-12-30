@@ -248,6 +248,29 @@
 
     {
       description: [
+        "Except the runner image, whose major changes the system libraries of ",
+        "every job and is worth reading on its own.",
+      ],
+      matchDatasources: ["github-runners"],
+      groupName: null,
+    },
+
+    {
+      description: [
+        "A new commit under a version that is already pinned means its tag was ",
+        "moved, which releases do not do and an attack does. Renovate dates it ",
+        "by the original release, so the release age never holds it. Read by a ",
+        "person, and alone, or it would hold the batch above.",
+      ],
+      matchManagers: ["github-actions"],
+      matchUpdateTypes: ["digest"],
+      groupName: null,
+      automerge: false,
+      dependencyDashboardApproval: true,
+    },
+
+    {
+      description: [
         "The groups from here to the OpenAPI one keep related updates from each ",
         "running the whole gate. Majors stay out, so a hard one holds back only ",
         "itself.",

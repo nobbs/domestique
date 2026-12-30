@@ -35,3 +35,20 @@ func onlyVersion(t *testing.T, contents, pattern string) string {
 
 	return matches[0][1]
 }
+
+// Renovate reads an action's version from a comment on the line that pins its
+// commit. Without one there it leaves the action alone and reports nothing.
+func TestEveryPinnedActionNamesItsVersionOnTheSameLine(t *testing.T) {
+	t.Parallel()
+
+	uses := regexp.MustCompile(`(?m)^\s*(?:- )?uses: ([^.\s]\S*)(.*)$`)
+	version := regexp.MustCompile(`^ # v\d+\.\d+\.\d+$`)
+
+	for _, name := range []string{".github/workflows/ci.yml", ".github/actions/setup/action.yml"} {
+		pins := uses.FindAllStringSubmatch(readRepositoryFile(t, name), -1)
+		require.NotEmpty(t, pins, name)
+		for _, pin := range pins {
+			assert.Regexp(t, version, pin[2], "%s pins %s", name, pin[1])
+		}
+	}
+}
