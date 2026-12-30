@@ -1,9 +1,9 @@
 [tools]
-go = "1.27.1"
+go = "1.27.5"
 node = "24.20.0"
 # Kept in step with the `packageManager` field in internal/webui/app/package.json.
 pnpm = "11.27.0"
-golangci-lint = "2.13.2"
+golangci-lint = "2.16.0"
 prek = "0.5.3"
 actionlint = "1.7.12"
 gitleaks = "8.30.1"
