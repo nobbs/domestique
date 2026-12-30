@@ -43,6 +43,11 @@
   // consumer of anything.
   minimumReleaseAge: "3 days",
 
+  // Renovate checks only what a manifest names. pnpm picks everything below
+  // that, and all of a lock file refresh, and waits one day by default. This
+  // passes it the age above.
+  minimumReleaseAgePackageManagerSync: true,
+
   // The manifest should state what is actually installed. Everything else here
   // is pinned exactly — the toolchain, the action commits, the base images —
   // and a caret range covering a version nobody has run is the odd one out.

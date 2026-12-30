@@ -581,9 +581,11 @@ release-age hold and the concurrency limits. The `Lint` check audits the
 whole tree, so while one is open it can fail every other pull request too.
 
 Nothing else is automerged until its release has been public for three days, and
-a major until fourteen. The images from `dhi.io` are the exception: that registry
-publishes no release dates, so there is no age to wait for. A new Go or Node
-image still waits for the release it follows, as described below.
+a major until fourteen. Renovate passes the wait on to pnpm, so it also covers
+the transitive packages that a manifest does not name and a lock file refresh
+updates. The images from `dhi.io` are the exception: that registry publishes no
+release dates, so there is no age to wait for. A new Go or Node image still waits
+for the release it follows, as described below.
 
 Related updates share a pull request, so that one gate run answers for all of
 them. Besides the families the preset groups, the configuration names the UI test
