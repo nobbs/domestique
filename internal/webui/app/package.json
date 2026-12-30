@@ -22,7 +22,7 @@
     "test:browser:install": "playwright install chromium"
   },
   "dependencies": {
-    "@base-ui/react": "^1.8.0",
+    "@base-ui/react": "^1.10.0",
     "@fontsource-variable/karla": "^5.3.1",
     "@openmeteo/file-reader": "0.0.21",
     "@tabler/icons-react": "^3.46.0",
