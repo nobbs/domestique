@@ -30,6 +30,8 @@ func (h *Handler) GetWebUIConfig(writer http.ResponseWriter, request *http.Reque
 
 	// Who the gate admitted, so a reader can see which session they are in.
 	identity := identityOf(request.Context())
+	features := h.settings.Values().Features
+	rides := !features.RidesOff
 	config := openapi.WebUIConfig{
 		Basemaps: basemaps,
 		Timezone: h.settings.Values().Timezone,
@@ -38,7 +40,8 @@ func (h *Handler) GetWebUIConfig(writer http.ResponseWriter, request *http.Reque
 			Admin:         identity.Admin,
 			Impersonating: optionalBool(impersonating(request)),
 		},
-		Planning:   optionalBool(h.plans != nil),
+		Planning:   optionalBool(h.plans != nil && !features.PlannerOff),
+		Rides:      &rides,
 		PlaceNames: optionalBool(h.places != nil),
 	}
 	// Omitted entirely when no source named one, so the page offers no link at
@@ -112,6 +115,11 @@ func (h *Handler) GetWorkerAsset(writer http.ResponseWriter, request *http.Reque
 // linked straight to; they serve the same document because the routing that
 // follows is the application's own.
 func (h *Handler) GetIndex(writer http.ResponseWriter, request *http.Request) {
+	h.index(writer, request)
+}
+
+// GetRoutesPage serves the application document for the route list.
+func (h *Handler) GetRoutesPage(writer http.ResponseWriter, request *http.Request) {
 	h.index(writer, request)
 }
 

@@ -150,6 +150,36 @@ func TestMigration064DownKeepsEveryPlan(t *testing.T) {
 	require.NoError(t, migration.Migrate(64), "must be able to re-migrate up after rolling back")
 }
 
+func TestMigration068DownKeepsTheOtherSettings(t *testing.T) {
+	t.Parallel()
+	dbPath := filepath.Join(t.TempDir(), "features-rollback.db")
+	migration, closeFn, err := openMigrator(dbPath, migrationFiles, "migrations")
+	require.NoError(t, err)
+	defer closeFn()
+	require.NoError(t, migration.Migrate(68))
+
+	database, err := openDatabase(dbPath)
+	require.NoError(t, err)
+	defer closeDatabase(database)
+	_, err = database.ExecContext(t.Context(),
+		`UPDATE runtime_settings SET rides_off = 1, timezone = 'Europe/Lisbon', wahoo_client_id = 'client-id'`)
+	require.NoError(t, err)
+
+	require.NoError(t, migration.Migrate(67))
+
+	var timezone, clientID string
+	require.NoError(t, database.QueryRowContext(t.Context(),
+		`SELECT timezone, wahoo_client_id FROM runtime_settings WHERE id = 1`).Scan(&timezone, &clientID))
+	assert.Equal(t, "Europe/Lisbon", timezone)
+	assert.Equal(t, "client-id", clientID)
+	var gone int
+	require.NoError(t, database.QueryRowContext(t.Context(),
+		`SELECT COUNT(*) FROM pragma_table_info('runtime_settings') WHERE name IN ('planner_off', 'rides_off')`).Scan(&gone))
+	assert.Zero(t, gone, "the switches must be gone after rollback")
+
+	require.NoError(t, migration.Migrate(68), "must be able to re-migrate up after rolling back")
+}
+
 func TestMigration065DownKeepsEverySource(t *testing.T) {
 	t.Parallel()
 	dbPath := filepath.Join(t.TempDir(), "source-sync-rollback.db")

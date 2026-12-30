@@ -151,3 +151,20 @@ func TestAlertMatrixReportsAnUnwritableDatabase(t *testing.T) {
 		{Task: "sync", Alert: "source", Enabled: false},
 	}), "Decide() on a closed database")
 }
+
+func TestAlertMatrixLeavesOutAPausedTask(t *testing.T) {
+	t.Parallel()
+
+	decisions, err := newAlertDecisions(t.Context(), testStore(t, t.TempDir()))
+	require.NoError(t, err, "newAlertDecisions()")
+	matrix := alertMatrix{
+		decisions:    decisions,
+		declarations: []task.Declaration{{Task: "sync", Alert: "source"}, {Task: "analyse", Alert: "token"}},
+		paused:       func(name string) bool { return name == "analyse" },
+	}
+
+	catalogue := matrix.Catalogue()
+
+	require.Len(t, catalogue, 1, "Catalogue()")
+	assert.Equal(t, "sync", catalogue[0].Task)
+}

@@ -12,7 +12,9 @@ import { SignInPage } from "./features/auth/SignInPage";
 import { FitnessPage } from "./features/fitness/FitnessPage";
 import { PlanPage } from "./features/plan/PlanPage";
 import { AtlasPage } from "./features/routes/AtlasPage";
+import { RoutesPage } from "./features/routes/RoutesPage";
 import { SearchPalette } from "./features/search/SearchPalette";
+import { useLanding, useRides } from "./lib/features";
 import { useAdmin } from "./lib/identity";
 import { parseRouteKey, routePath } from "./lib/library";
 import { SearchPaletteProvider } from "./lib/searchPalette";
@@ -51,7 +53,7 @@ function PlanningOnly({ children }: { children: ReactNode }) {
     return (
       <Unavailable
         title="The planner is switched off"
-        detail="This service routes plans through a BRouter engine, and none is configured. Naming one as planning.brouter_url switches the planner on."
+        detail="Either it is switched off under Admin, Service, Features, or no BRouter engine is configured as planning.brouter_url."
       />
     );
   }
@@ -59,15 +61,32 @@ function PlanningOnly({ children }: { children: ReactNode }) {
   return <Navigate to="/" replace />;
 }
 
+/** The rider's own rides and what is worked out from them, sent home while switched off. */
+function RidesOnly({ children }: { children: ReactNode }) {
+  const rides = useRides();
+
+  if (rides === undefined) {
+    return null;
+  }
+
+  return rides ? children : <Navigate to="/" replace />;
+}
+
 /**
- * The entry address: the rider's activities, unless it is a `/?route=` link from
+ * The entry address: the landing page, unless it is a `/?route=` link from
  * before a route had a page of its own, which lands on that route's page.
  */
 function Home() {
   const [params] = useSearchParams();
   const opened = parseRouteKey(params.get("route"));
+  const landing = useLanding();
+  const rides = useRides();
 
-  return <Navigate to={opened ? routePath(opened) : "/activities"} replace />;
+  if (opened) {
+    return <Navigate to={routePath(opened)} replace />;
+  }
+
+  return rides === undefined ? null : <Navigate to={landing} replace />;
 }
 
 /**
@@ -127,6 +146,7 @@ export function App() {
       <SignedInSearch themeChoice={themeChoice} />
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="routes" element={<RoutesPage />} />
         <Route
           path="routes/:provider/:sourceRouteId/:stageOrder"
           element={<AtlasPage themeChoice={themeChoice} />}
@@ -135,13 +155,34 @@ export function App() {
         {/* The one page reached without a session. The service serves this same
           document there, so the sign-in form is the application's own. */}
         <Route path="auth/login" element={<SignInPage />} />
-        <Route path="fitness" element={<FitnessPage />} />
+        <Route
+          path="fitness"
+          element={
+            <RidesOnly>
+              <FitnessPage />
+            </RidesOnly>
+          }
+        />
         {/* One element for both views, so the range and ground chosen survive a switch. */}
-        <Route path="activities" element={<ActivitiesPage />}>
+        <Route
+          path="activities"
+          element={
+            <RidesOnly>
+              <ActivitiesPage />
+            </RidesOnly>
+          }
+        >
           <Route index />
           <Route path="rides" />
         </Route>
-        <Route path="activities/:activityId" element={<ActivityPage />} />
+        <Route
+          path="activities/:activityId"
+          element={
+            <RidesOnly>
+              <ActivityPage />
+            </RidesOnly>
+          }
+        />
         <Route path="account" element={<AccountPage />} />
         <Route path="account/:section" element={<AccountPage />} />
         <Route

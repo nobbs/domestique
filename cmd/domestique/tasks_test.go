@@ -1532,3 +1532,59 @@ func TestActivityReanalyseTaskAsksAboutTheRideItsArgumentNames(t *testing.T) {
 	assert.Equal(t, task.Result{Outcome: task.Failed, Detail: detailActivityArgument}, malformed)
 	assert.Len(t, analyser.analysed, 1)
 }
+
+// Reading the library, writing it to Wahoo and what a route is enriched with
+// are what the switches must never reach.
+func TestAFeatureSwitchedOffPausesItsOwnTasksAlone(t *testing.T) {
+	t.Parallel()
+
+	rides := []string{
+		taskActivityPoll, taskActivityRecord, taskZwiftPoll, taskActivityDerive,
+		taskActivityAnalyse, taskActivityReanalyse, taskRideModelCalibrate,
+	}
+	tests := map[string]struct {
+		want     []string
+		features runtimeconfig.Features
+	}{
+		"everything in use": {},
+		"the planner off":   {features: runtimeconfig.Features{PlannerOff: true}, want: []string{taskSyncPlan}},
+		"rides off":         {features: runtimeconfig.Features{RidesOff: true}, want: rides},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			names := append([]string{
+				taskSyncSource, taskSyncTarget, taskSyncClear, taskSyncPlan,
+				taskSurfaceAnnotate, taskSurfaceIndex, taskRideModelPredict,
+			}, rides...)
+			definitions := make([]task.Definition, 0, len(names))
+			for _, each := range names {
+				definitions = append(definitions, task.Definition{
+					Name: each,
+					Run: task.RunnerFunc(func(context.Context, task.Invocation) task.Result {
+						return task.Result{Outcome: task.Succeeded}
+					}),
+				})
+			}
+			manager, err := registerTasks(&countingStore{}, &silentNotifier{}, undecided{}, alwaysOn,
+				pauseWithFeatures(definitions, func() runtimeconfig.Features { return test.features }))
+			require.NoError(t, err, "registerTasks()")
+
+			listed := make([]string, 0, len(names))
+			for _, entry := range (taskSurface{ctx: t.Context(), manager: manager}).Registered() {
+				listed = append(listed, entry.Name)
+			}
+			var paused []string
+			for _, each := range names {
+				if manager.Paused(each) {
+					paused = append(paused, each)
+					assert.NotContains(t, listed, each, "a paused task was listed")
+				} else {
+					assert.Contains(t, listed, each, "a task in use was left out")
+				}
+			}
+			assert.Equal(t, test.want, paused, "paused tasks")
+		})
+	}
+}

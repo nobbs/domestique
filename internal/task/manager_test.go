@@ -2324,6 +2324,55 @@ func TestASwitchedOffTaskStillRunsWhenAskedFor(t *testing.T) {
 	assert.Equal(t, 1, runner.runs(), "a switched-off task refused the operator who asked")
 }
 
+func TestAPausedTaskIsStartedByNothingUntilItResumes(t *testing.T) {
+	t.Parallel()
+
+	runner := countingRunner()
+	manager, store := newTestManager(t)
+	var paused atomic.Bool
+	paused.Store(true)
+	require.NoError(t, manager.Register(&Definition{Name: "read", Run: succeeds()}), "Register(read)")
+	require.NoError(t, manager.Register(&Definition{
+		Name: "derive", Run: runner, Follows: []string{"read"}, Paused: paused.Load,
+	}), "Register(derive)")
+	require.NoError(t, manager.Resolve(), "Resolve()")
+
+	assert.True(t, manager.Paused("derive"), "Paused()")
+	assert.False(t, manager.Paused("absent"), "Paused() of a task nobody registered")
+	assert.True(t, manager.Tasks()[1].Paused, "Tasks()")
+	assert.False(t, manager.Trigger(t.Context(), "derive", ""), "an operator started it")
+	assert.False(t, manager.Request(t.Context(), "derive", ""), "a request started it")
+	manager.scheduled(t.Context(), manager.tasks["derive"])
+	require.True(t, manager.Trigger(t.Context(), "read", ""), "Trigger(read)")
+	manager.Wait()
+	assert.Zero(t, runner.runs(), "a paused task ran")
+	assert.Len(t, store.recorded(), 1, "a paused task was recorded")
+
+	paused.Store(false)
+	require.True(t, manager.Trigger(t.Context(), "read", ""), "Trigger(read) once resumed")
+	manager.Wait()
+	assert.Equal(t, 1, runner.runs(), "the chain did not reach a resumed task")
+}
+
+func TestAParkedAttemptOfATaskPausedMeanwhileDoesNotRun(t *testing.T) {
+	t.Parallel()
+
+	manager, _ := newTestManager(t)
+	held := holdInventory(t, manager)
+	runner := countingRunner()
+	var paused atomic.Bool
+	require.NoError(t, manager.Register(&Definition{
+		Name: "record", Run: runner, Resources: exclusive("inventory"), ParkWhenHeld: true, Paused: paused.Load,
+	}), "Register(record)")
+	require.True(t, manager.Request(t.Context(), "record", "a"), "Request()")
+
+	paused.Store(true)
+	close(held.release)
+	manager.Wait()
+
+	assert.Zero(t, runner.runs(), "the parked attempt ran")
+}
+
 // holdInventory registers a task that takes the inventory until released, and
 // starts it.
 func holdInventory(t *testing.T, manager *Manager) *blockingRunner {

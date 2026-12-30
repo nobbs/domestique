@@ -288,7 +288,7 @@ trimmed. The names used below are the ones the service's own messages use;
 carry on the wire.
 
 A deployment that has never opened the settings page runs on the seeded
-defaults, which are the ones each rule names below: deletion denied, a 24-hour
+defaults, which are the ones each rule names below: every feature on, deletion denied, a 24-hour
 staleness bound, a one-minute delay before the first run, notifications on with
 nothing yet ruled on in the alert matrix, Pushover's own origin, a single
 keyless basemap, no surface regions, and a weekly index rebuild.
@@ -442,6 +442,29 @@ states what is measured and how the notification is rate-limited.
 at least one second and defaults to a minute. It is consumed once, at the start
 it delays, so an edit changes the next start rather than the current one. It is
 the one setting here that is not in force from the next run.
+
+### Features
+
+`features.planner` and `features.rides` are each on by default, and an operator
+may switch either off to leave the library and its synchronisation to Wahoo,
+which have no switch. An area switched off is hidden rather than removed: its
+API operations answer `404`, the page stops offering it, and the tasks that
+serve it alone are [paused](task-layer.md#pausing). Nothing it stored is
+deleted, and switching it on again takes effect from the next request and the
+next tick, with no restart.
+
+- **The planner** covers `/v1/plans`, `/v1/places` and the `sync:plan` push. The
+  local provider is still read, so a published plan stays in the library and on
+  every target, on the terms any other route does; it cannot be edited until the
+  planner is back. The switch adds to `[planning]` rather than replacing it: a
+  deployment naming no routing engine has no planner whatever it says.
+- **Rides** covers recorded activities from either provider, everything derived
+  from them, their analysis, and the ride model's calibration. The moving times
+  on routes are still predicted, with the coefficient pair last stored, and a
+  route's climbs are still served, without the rider's attempts at them. A Wahoo
+  notification is still answered `200` and starts nothing; the first poll after
+  the switch goes back on reads what was missed. The rider's profile and
+  credentials are kept and stay readable and writable by their owner.
 
 ### Notifications
 

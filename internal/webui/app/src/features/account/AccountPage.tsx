@@ -16,6 +16,7 @@ import {
 import { useSearchParams } from "react-router";
 import { PageShell } from "../../components/Layout";
 import { type PageTab, PageTabs } from "../../components/PageTabs";
+import { useRides } from "../../lib/features";
 import { DataSources } from "../settings/DataSources";
 import { RiderProfile } from "../settings/RiderProfile";
 import { WahooAccountCard } from "../settings/WahooAccountCard";
@@ -60,21 +61,31 @@ function SyncTab() {
   );
 }
 
+/** Zwift is read for rides alone, so its account goes with them. */
+function AccountsTab() {
+  const rides = useRides();
+
+  return (
+    <>
+      <WahooAccountCard />
+      {rides ? <ZwiftAccountCard /> : null}
+      <WahooDeviceCard />
+    </>
+  );
+}
+
+/** The numbers training figures are worked out from: no use while rides are switched off. */
+const PROFILE_TAB = "profile";
+
 const TABS: readonly PageTab[] = [
   { key: "sync", label: "Sync", icon: icon(IconRefresh), content: <SyncTab /> },
   {
     key: "accounts",
     label: "Accounts",
     icon: icon(IconUserCircle),
-    content: (
-      <>
-        <WahooAccountCard />
-        <ZwiftAccountCard />
-        <WahooDeviceCard />
-      </>
-    ),
+    content: <AccountsTab />,
   },
-  { key: "profile", label: "Rider profile", icon: icon(IconUser), content: <RiderProfile /> },
+  { key: PROFILE_TAB, label: "Rider profile", icon: icon(IconUser), content: <RiderProfile /> },
   {
     key: "sources",
     label: "Data sources",
@@ -89,11 +100,14 @@ const TABS: readonly PageTab[] = [
 ];
 
 export function AccountPage() {
+  const rides = useRides();
+  const tabs = rides === false ? TABS.filter(({ key }) => key !== PROFILE_TAB) : TABS;
+
   return (
     <PageShell>
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
         <h1 className="font-semibold text-2xl tracking-tight">Account</h1>
-        <PageTabs label="Account sections" base="/account" tabs={TABS} />
+        <PageTabs label="Account sections" base="/account" tabs={tabs} />
       </div>
     </PageShell>
   );

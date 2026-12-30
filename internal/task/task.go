@@ -234,6 +234,9 @@ type Definition struct {
 	// switching it off pauses the schedule rather than ending it. Nil is always.
 	// It governs unattended runs only: an operator asking has already decided.
 	Enabled func() bool
+	// Paused is whether this task may not run at all: neither its schedule, a
+	// chain nor an operator starts it, and nothing is recorded. Nil is never.
+	Paused func() bool
 	// Resources are what an attempt over this argument must hold before it may
 	// start. Nil needs nothing, so nothing can refuse it.
 	Resources func(argument string) []Resource
@@ -293,6 +296,11 @@ func (d *Definition) staleAfter() time.Duration {
 // enabled reports whether the schedule may start this task now.
 func (d *Definition) enabled() bool {
 	return d.Enabled == nil || d.Enabled()
+}
+
+// paused reports whether nothing may start this task now.
+func (d *Definition) paused() bool {
+	return d.Paused != nil && d.Paused()
 }
 
 // resources is the set this argument needs, empty when the task named none.

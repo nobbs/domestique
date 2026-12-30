@@ -138,6 +138,27 @@ describe("the Plan link", () => {
   });
 });
 
+describe("with rides switched off", () => {
+  it("offers Routes in place of Activities and Fitness", () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
+    });
+    client.setQueryData(webUIConfigQuery().queryKey, { ...config(true), rides: false });
+    client.setQueryData(statusQuery().queryKey, IDLE_STATUS);
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/routes"]}>
+          <MenuBar />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByRole("link", { name: "Routes" })).toHaveAttribute("href", "/routes");
+    expect(screen.queryByRole("link", { name: "Activities" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Fitness" })).not.toBeInTheDocument();
+  });
+});
+
 describe("a row too narrow for every name", () => {
   it("folds the names that do not fit into a menu, and keeps the ones that do", async () => {
     layOutRow(2 * (ITEM_WIDTH + ITEM_GAP));

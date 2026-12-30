@@ -49,7 +49,7 @@ const getRuntimeSettings = `-- name: GetRuntimeSettings :one
 SELECT allow_empty_source_deletion, stale_after_seconds, sync_initial_delay_seconds,
   notifications_enabled, pushover_base_url, surface_rebuild_interval_seconds,
   wahoo_api_base_url, wahoo_oauth_base_url, wahoo_client_id,
-  timezone
+  timezone, planner_off, rides_off
 FROM runtime_settings
 WHERE id = 1
 `
@@ -65,6 +65,8 @@ type GetRuntimeSettingsRow struct {
 	WahooOauthBaseUrl             string
 	WahooClientID                 string
 	Timezone                      string
+	PlannerOff                    int64
+	RidesOff                      int64
 }
 
 func (q *Queries) GetRuntimeSettings(ctx context.Context) (GetRuntimeSettingsRow, error) {
@@ -81,6 +83,8 @@ func (q *Queries) GetRuntimeSettings(ctx context.Context) (GetRuntimeSettingsRow
 		&i.WahooOauthBaseUrl,
 		&i.WahooClientID,
 		&i.Timezone,
+		&i.PlannerOff,
+		&i.RidesOff,
 	)
 	return i, err
 }
@@ -282,7 +286,7 @@ UPDATE runtime_settings
 SET allow_empty_source_deletion = ?, stale_after_seconds = ?, sync_initial_delay_seconds = ?,
   notifications_enabled = ?, pushover_base_url = ?, surface_rebuild_interval_seconds = ?,
   wahoo_api_base_url = ?, wahoo_oauth_base_url = ?, wahoo_client_id = ?,
-  timezone = ?, updated_at_unix = ?
+  timezone = ?, planner_off = ?, rides_off = ?, updated_at_unix = ?
 WHERE id = 1
 `
 
@@ -297,6 +301,8 @@ type UpdateRuntimeSettingsParams struct {
 	WahooOauthBaseUrl             string
 	WahooClientID                 string
 	Timezone                      string
+	PlannerOff                    int64
+	RidesOff                      int64
 	UpdatedAtUnix                 int64
 }
 
@@ -312,6 +318,8 @@ func (q *Queries) UpdateRuntimeSettings(ctx context.Context, arg UpdateRuntimeSe
 		arg.WahooOauthBaseUrl,
 		arg.WahooClientID,
 		arg.Timezone,
+		arg.PlannerOff,
+		arg.RidesOff,
 		arg.UpdatedAtUnix,
 	)
 	return err

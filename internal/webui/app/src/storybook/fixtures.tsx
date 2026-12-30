@@ -226,6 +226,7 @@ export const settings: Settings = {
     { task: "sync", alert: "destination", enabled: false, decided: true },
     { task: "surface:index", alert: "build", enabled: true, decided: false },
   ],
+  features: { planner: true, rides: true },
   sync: {
     allowEmptySourceDeletion: false,
     staleAfterSeconds: 26 * 3600,

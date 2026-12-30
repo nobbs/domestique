@@ -30,6 +30,7 @@ const (
 	settingsSyncPath          = "/v1/settings/sync"
 	settingsAlertsPath        = "/v1/settings/alerts"
 	settingsTimezonePath      = "/v1/settings/timezone"
+	settingsFeaturesPath      = "/v1/settings/features"
 )
 
 // Each of these differs from settingsWith in every field it carries, so a test
@@ -193,6 +194,15 @@ func TestEachSectionIsStoredByItsOwnEndpoint(t *testing.T) {
 				t.Helper()
 				assert.Equal(t, "client-id", values.Wahoo.ClientID, "the application")
 				assert.Equal(t, "https://api.wahoo.example.test", values.Wahoo.APIBaseURL, "the api origin")
+			},
+		},
+		{
+			name: "features",
+			path: settingsFeaturesPath,
+			body: `{"planner": false, "rides": true}`,
+			stored: func(t *testing.T, values runtimeconfig.Values) {
+				t.Helper()
+				assert.Equal(t, runtimeconfig.Features{PlannerOff: true}, values.Features, "the features")
 			},
 		},
 		{
@@ -682,6 +692,7 @@ func adminOnlySettingsOperations() []struct{ name, method, path, body string } {
 		{"notifications", http.MethodPut, settingsNotificationsPath, notificationsSubmission},
 		{"alerts", http.MethodPut, settingsAlertsPath, `{"alerts": [{"task": "sync", "alert": "failed", "enabled": false}]}`},
 		{"timezone", http.MethodPut, settingsTimezonePath, `{"timezone": "Europe/Lisbon"}`},
+		{"features", http.MethodPut, settingsFeaturesPath, `{"planner": false, "rides": false}`},
 		{"basemaps", http.MethodPut, basemapsPath, basemapsSubmission},
 		{"surface", http.MethodPut, settingsSurfacePath, surfaceSubmission},
 		{"sync", http.MethodPut, settingsSyncPath, syncSubmission},

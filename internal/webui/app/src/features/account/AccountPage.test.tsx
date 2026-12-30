@@ -34,12 +34,13 @@ function status(targets: TargetStatus[]): Status {
   };
 }
 
-function config(admin = false): WebUIConfig {
+function config(admin = false, rides = true): WebUIConfig {
   return {
     basemaps: [],
     sourceBaseUrls: {},
     timezone: "Europe/Berlin",
     identity: { display: "rider@example.test", admin },
+    rides,
   };
 }
 
@@ -49,7 +50,12 @@ function Address() {
 }
 
 /** Every card fetches for itself; the ones not seeded are answered empty here. */
-function renderPage(path: string, targets: TargetStatus[] = [target()], admin = false) {
+function renderPage(
+  path: string,
+  targets: TargetStatus[] = [target()],
+  admin = false,
+  rides = true,
+) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL) => {
@@ -66,7 +72,7 @@ function renderPage(path: string, targets: TargetStatus[] = [target()], admin = 
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
   client.setQueryData(statusQuery().queryKey, status(targets));
-  client.setQueryData(webUIConfigQuery().queryKey, config(admin));
+  client.setQueryData(webUIConfigQuery().queryKey, config(admin, rides));
   client.setQueryData(riderProfileQuery().queryKey, {
     profile: {},
     suggestions: {},
@@ -168,5 +174,13 @@ describe("AccountPage", () => {
     renderPage("/account/accounts");
 
     expect(screen.queryByText("Wahoo application")).not.toBeInTheDocument();
+  });
+
+  it("drops the rider profile and the Zwift account while rides are switched off", () => {
+    renderPage("/account/accounts", [target()], false, false);
+
+    expect(screen.queryByRole("tab", { name: "Rider profile" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Zwift/)).not.toBeInTheDocument();
+    expect(screen.getAllByText(/Wahoo/).length).toBeGreaterThan(0);
   });
 });

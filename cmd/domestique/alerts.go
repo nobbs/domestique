@@ -86,7 +86,9 @@ func (d *alertDecisions) Set(ctx context.Context, toggles []sqlite.AlertToggle) 
 // alertMatrix crosses what the registered tasks declare against what an
 // operator has decided about each alert.
 type alertMatrix struct {
-	decisions    *alertDecisions
+	decisions *alertDecisions
+	// paused reports a task nothing may start, whose alerts are not offered.
+	paused       func(task string) bool
 	declarations []task.Declaration
 }
 
@@ -95,6 +97,9 @@ type alertMatrix struct {
 func (m alertMatrix) Catalogue() []httpapi.AlertSetting {
 	catalogue := make([]httpapi.AlertSetting, 0, len(m.declarations))
 	for _, declaration := range m.declarations {
+		if m.paused != nil && m.paused(declaration.Task) {
+			continue
+		}
 		enabled, decided := m.decisions.lookup(declaration.Task, string(declaration.Alert))
 		catalogue = append(catalogue, httpapi.AlertSetting{
 			Task:    declaration.Task,

@@ -330,6 +330,8 @@ type RuntimeSetting struct {
 	RidemodelCoefficientsFile     string
 	SyncInitialDelaySeconds       int64
 	Timezone                      string
+	PlannerOff                    int64
+	RidesOff                      int64
 }
 
 type RuntimeSource struct {

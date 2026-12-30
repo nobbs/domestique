@@ -252,7 +252,7 @@ func (m *Manager) Run(ctx context.Context) {
 // what Wait waits for. A service already shutting down accepts nothing.
 func (m *Manager) Trigger(ctx context.Context, name, argument string) bool {
 	entry, known := m.tasks[name]
-	if !known || ctx.Err() != nil {
+	if !known || ctx.Err() != nil || entry.definition.paused() {
 		return false
 	}
 	invocation := Invocation{Task: name, Argument: argument, Trigger: TriggerManual}
@@ -275,7 +275,7 @@ func (m *Manager) Trigger(ctx context.Context, name, argument string) bool {
 // whether the attempt started or is waiting.
 func (m *Manager) Request(ctx context.Context, name, argument string) bool {
 	entry, known := m.tasks[name]
-	if !known || ctx.Err() != nil {
+	if !known || ctx.Err() != nil || entry.definition.paused() {
 		return false
 	}
 	invocation := Invocation{Task: name, Argument: argument, Trigger: TriggerManual}
@@ -327,6 +327,8 @@ type Registered struct {
 	Running int
 	// Scheduled reports whether the task runs unasked.
 	Scheduled bool
+	// Paused reports whether nothing may start the task now.
+	Paused bool
 }
 
 // Tasks lists every registered task in registration order, with what the
@@ -346,6 +348,7 @@ func (m *Manager) Tasks() []Registered {
 		tasks = append(tasks, Registered{
 			Name:      name,
 			Scheduled: entry.definition.Schedule != nil,
+			Paused:    entry.definition.paused(),
 			Interval:  interval,
 			Running:   entry.inFlight,
 			NextRunAt: nextRunAt,
@@ -353,6 +356,13 @@ func (m *Manager) Tasks() []Registered {
 	}
 
 	return tasks
+}
+
+// Paused reports whether nothing may start the named task now.
+func (m *Manager) Paused(name string) bool {
+	entry, known := m.tasks[name]
+
+	return known && entry.definition.paused()
 }
 
 // Declarations lists every alert the registered tasks can raise, in
@@ -435,7 +445,7 @@ func (m *Manager) scheduled(ctx context.Context, entry *registered) {
 	// A switched-off task waits out its tick rather than leaving the loop, so
 	// switching it back on needs no restart. Nothing is recorded: an operator
 	// who turned it off is not waiting to be told it did not run.
-	if !entry.definition.enabled() {
+	if !entry.definition.enabled() || entry.definition.paused() {
 		return
 	}
 	invocation := Invocation{Task: entry.definition.Name, Trigger: TriggerSchedule}
@@ -542,7 +552,7 @@ func (m *Manager) runSuccessor(
 	ctx context.Context, name string, visited map[invocationKey]struct{}, depth int,
 ) {
 	entry, known := m.tasks[name]
-	if !known || ctx.Err() != nil {
+	if !known || ctx.Err() != nil || entry.definition.paused() {
 		return
 	}
 	arguments := []string{""}
@@ -891,7 +901,7 @@ func (m *Manager) unpark() {
 	kept := m.parked[:0]
 	for _, waiting := range m.parked {
 		// A tick waits out a task switched off meanwhile, as it would have unparked.
-		if waiting.ctx.Err() != nil ||
+		if waiting.ctx.Err() != nil || waiting.entry.definition.paused() ||
 			waiting.invocation.Trigger == TriggerSchedule && !waiting.entry.definition.enabled() {
 			continue
 		}

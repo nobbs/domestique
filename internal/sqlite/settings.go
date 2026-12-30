@@ -31,6 +31,8 @@ func (s *Store) RuntimeSettings(ctx context.Context) (runtimeconfig.Values, erro
 	values.Wahoo.OAuthBaseURL = row.WahooOauthBaseUrl
 	values.Wahoo.ClientID = row.WahooClientID
 	values.Timezone = row.Timezone
+	values.Features.PlannerOff = row.PlannerOff != 0
+	values.Features.RidesOff = row.RidesOff != 0
 
 	basemaps, err := s.runtimeBasemaps(ctx)
 	if err != nil {
@@ -72,7 +74,9 @@ func (s *Store) writeRuntimeSettings(ctx context.Context, queries *sqlcgen.Queri
 		SurfaceRebuildIntervalSeconds: int64(values.Surface.RebuildInterval / time.Second),
 		WahooApiBaseUrl:               values.Wahoo.APIBaseURL, WahooOauthBaseUrl: values.Wahoo.OAuthBaseURL,
 		WahooClientID: values.Wahoo.ClientID,
-		Timezone:      values.Timezone, UpdatedAtUnix: time.Now().Unix(),
+		Timezone:      values.Timezone,
+		PlannerOff:    boolInteger(values.Features.PlannerOff), RidesOff: boolInteger(values.Features.RidesOff),
+		UpdatedAtUnix: time.Now().Unix(),
 	}); err != nil {
 		return fmt.Errorf("storing the runtime settings: %w", err)
 	}
