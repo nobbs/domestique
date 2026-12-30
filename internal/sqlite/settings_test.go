@@ -1,7 +1,6 @@
 package sqlite
 
 import (
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -201,7 +200,7 @@ func TestStoreBindsACredentialToItsName(t *testing.T) {
 // starting on it anyway would reach every upstream as nobody.
 func TestStoreRejectsCredentialsWrittenUnderAnotherKey(t *testing.T) {
 	t.Parallel()
-	databasePath := filepath.Join(t.TempDir(), "state.db")
+	databasePath := migratedStateFile(t)
 	store, openErr := Open(t.Context(), databasePath, testKey(1))
 	require.NoError(t, openErr, "Open()")
 	require.NoError(t, store.SetRuntimeSecrets(t.Context(), map[runtimeconfig.SecretName]runtimeconfig.Secret{

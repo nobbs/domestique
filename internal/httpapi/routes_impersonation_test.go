@@ -39,7 +39,7 @@ func newImpersonationHandlerWith(t *testing.T, sessions Sessions, state *fakeSta
 
 	handler, err := New(
 		&Options{
-			schemaCache:      testSchemaCache,
+			contract:         testContract,
 			Alerts:           &fakeAlerts{},
 			Tasks:            &fakeTasks{},
 			Settings:         settingsWith(testBasemaps()),
@@ -71,6 +71,8 @@ func impersonateRequest(t *testing.T, subject string) *http.Request {
 }
 
 func TestStartImpersonationSwapsTheSessionAndKeepsTheAdminToken(t *testing.T) {
+	t.Parallel()
+
 	sessions := newFakeSessions()
 	handler := newImpersonationHandler(t, sessions)
 
@@ -89,6 +91,8 @@ func TestStartImpersonationSwapsTheSessionAndKeepsTheAdminToken(t *testing.T) {
 }
 
 func TestStartImpersonationRefuses(t *testing.T) {
+	t.Parallel()
+
 	for name, tc := range map[string]struct {
 		prepare func(*fakeSessions, *fakeState, *http.Request)
 		subject string
@@ -122,6 +126,8 @@ func TestStartImpersonationRefuses(t *testing.T) {
 }
 
 func TestStartImpersonationSetsNoCookieWhenTheSessionCannotBeStored(t *testing.T) {
+	t.Parallel()
+
 	sessions := newFakeSessions()
 	sessions.impersonateErr = assert.AnError
 	handler := newImpersonationHandler(t, sessions)
@@ -148,6 +154,8 @@ func stopRequest(t *testing.T, impersonator string) *http.Request {
 }
 
 func TestStopImpersonationRestoresTheAdminSession(t *testing.T) {
+	t.Parallel()
+
 	sessions := newFakeSessions()
 	handler := newImpersonationHandler(t, sessions)
 
@@ -167,6 +175,8 @@ func TestStopImpersonationRestoresTheAdminSession(t *testing.T) {
 // A kept token that no longer verifies as admin restores nothing: the caller
 // ends up signed out rather than back in someone's session.
 func TestStopImpersonationRefusesAKeptTokenThatIsNoLongerAdmin(t *testing.T) {
+	t.Parallel()
+
 	for name, prepare := range map[string]func(*fakeSessions){
 		"lost admin": func(s *fakeSessions) { s.identity.Admin = false },
 		"expired":    func(s *fakeSessions) { s.verifyErr = assert.AnError },
@@ -188,6 +198,8 @@ func TestStopImpersonationRefusesAKeptTokenThatIsNoLongerAdmin(t *testing.T) {
 }
 
 func TestStopImpersonationRefusesAForeignOrigin(t *testing.T) {
+	t.Parallel()
+
 	sessions := newFakeSessions()
 	handler := newImpersonationHandler(t, sessions)
 	request := stopRequest(t, testSessionToken)
@@ -203,6 +215,8 @@ func TestStopImpersonationRefusesAForeignOrigin(t *testing.T) {
 // A store that cannot revoke still restores the admin: the impersonated
 // session lapses on its own within the hour.
 func TestStopImpersonationRestoresEvenWhenRevokeFails(t *testing.T) {
+	t.Parallel()
+
 	sessions := newFakeSessions()
 	sessions.revokeErr = assert.AnError
 	handler := newImpersonationHandler(t, sessions)
@@ -217,6 +231,8 @@ func TestStopImpersonationRestoresEvenWhenRevokeFails(t *testing.T) {
 }
 
 func TestStopImpersonationWithoutOneUnderWay(t *testing.T) {
+	t.Parallel()
+
 	sessions := newFakeSessions()
 	handler := newImpersonationHandler(t, sessions)
 
@@ -228,6 +244,8 @@ func TestStopImpersonationWithoutOneUnderWay(t *testing.T) {
 }
 
 func TestLogoutWhileImpersonatingEndsBothSessions(t *testing.T) {
+	t.Parallel()
+
 	sessions := newFakeSessions()
 	handler := newImpersonationHandler(t, sessions)
 	request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/auth/logout", http.NoBody)
@@ -244,6 +262,8 @@ func TestLogoutWhileImpersonatingEndsBothSessions(t *testing.T) {
 }
 
 func TestWebUIConfigSaysWhenImpersonating(t *testing.T) {
+	t.Parallel()
+
 	for name, impersonating := range map[string]bool{"impersonating": true, "own session": false} {
 		t.Run(name, func(t *testing.T) {
 			sessions := newFakeSessions()
@@ -272,6 +292,8 @@ func TestWebUIConfigSaysWhenImpersonating(t *testing.T) {
 // A real sign-in while impersonating must not leave the kept admin token
 // behind to label, or be restored over, the session it just issued.
 func TestCompleteLoginDiscardsAnImpersonation(t *testing.T) {
+	t.Parallel()
+
 	for name, revokeErr := range map[string]error{"revoked": nil, "revoke failed": assert.AnError} {
 		t.Run(name, func(t *testing.T) {
 			sessions := newFakeSessions()

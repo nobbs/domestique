@@ -15,6 +15,8 @@ import (
 
 func captureLog(t *testing.T, level slog.Level) *bytes.Buffer {
 	t.Helper()
+	// Setenv panics in a parallel test, which would see other tests' log lines.
+	t.Setenv("DOMESTIQUE_TEST_CAPTURES_LOG", "1")
 	var buffer bytes.Buffer
 	previous := slog.Default()
 	slog.SetDefault(slog.New(slog.NewJSONHandler(&buffer, &slog.HandlerOptions{Level: level})))
@@ -82,6 +84,8 @@ func TestLoggedIsSilentOnSuccess(t *testing.T) {
 }
 
 func TestStatusRecorderKeepsTheFirstStatusLikeNetHTTP(t *testing.T) {
+	t.Parallel()
+
 	recorder := &statusRecorder{ResponseWriter: httptest.NewRecorder(), status: http.StatusOK}
 	recorder.WriteHeader(http.StatusBadGateway)
 	recorder.WriteHeader(http.StatusOK)
@@ -95,11 +99,15 @@ func TestStatusRecorderKeepsTheFirstStatusLikeNetHTTP(t *testing.T) {
 }
 
 func TestStatusRecorderUnwrapsForTheResponseController(t *testing.T) {
+	t.Parallel()
+
 	recorder := httptest.NewRecorder()
 	assert.Same(t, recorder, (&statusRecorder{ResponseWriter: recorder}).Unwrap())
 }
 
 func TestPathClass(t *testing.T) {
+	t.Parallel()
+
 	assert.Equal(t, "/", pathClass("/"))
 	assert.Equal(t, "/healthz", pathClass("/healthz"))
 	assert.Equal(t, "/auth/callback", pathClass("/auth/callback"))

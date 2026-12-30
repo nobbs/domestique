@@ -3,7 +3,6 @@ package demo_test
 import (
 	"context"
 	"encoding/json"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -13,6 +12,7 @@ import (
 	"github.com/nobbs/domestique/internal/demo"
 	"github.com/nobbs/domestique/internal/route"
 	"github.com/nobbs/domestique/internal/sqlite"
+	"github.com/nobbs/domestique/internal/sqlite/sqlitetest"
 )
 
 // seededAt is a fixed instant, so a seeded database is a value a test can
@@ -24,13 +24,7 @@ func seededAt() time.Time {
 func seed(t *testing.T, slots []demo.Slot) *sqlite.Store {
 	t.Helper()
 
-	var key [32]byte
-	for index := range key {
-		key[index] = byte(index)
-	}
-	store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "state.db"), key)
-	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, store.Close()) })
+	store := sqlitetest.Open(t, t.TempDir())
 	require.NoError(t, demo.Seed(t.Context(), store, slots, seededAt()))
 
 	return store
@@ -255,15 +249,9 @@ func (f failingOwnerState) EnsureTargetOwner(context.Context, string) error {
 func TestSeedReportsAFailureToRecordATargetsOwner(t *testing.T) {
 	t.Parallel()
 
-	var key [32]byte
-	for index := range key {
-		key[index] = byte(index)
-	}
-	store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "state.db"), key)
-	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, store.Close()) })
+	store := sqlitetest.Open(t, t.TempDir())
 
-	err = demo.Seed(
+	err := demo.Seed(
 		t.Context(), failingOwnerState{store}, []demo.Slot{{ID: "rider-a", State: demo.SlotCurrent}}, seededAt(),
 	)
 	require.ErrorIs(t, err, assert.AnError)

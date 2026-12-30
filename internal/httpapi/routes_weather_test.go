@@ -16,6 +16,8 @@ import (
 )
 
 func TestWeatherReturnsOneSampleFromEachPointsSeries(t *testing.T) {
+	t.Parallel()
+
 	var gotLatitudes, gotLongitudes []float64
 	var gotFrom, gotTo time.Time
 	weather := &fakeWeather{
@@ -76,6 +78,8 @@ func TestWeatherReturnsOneSampleFromEachPointsSeries(t *testing.T) {
 }
 
 func TestWeatherDecodesBareObjectSeriesForOnePoint(t *testing.T) {
+	t.Parallel()
+
 	handler := newHandlerWithWeather(t, &fakeWeather{})
 
 	response := httptest.NewRecorder()
@@ -90,6 +94,8 @@ func TestWeatherDecodesBareObjectSeriesForOnePoint(t *testing.T) {
 }
 
 func TestWeatherRejectsNoPoints(t *testing.T) {
+	t.Parallel()
+
 	handler := newHandlerWithWeather(t, &fakeWeather{})
 
 	response := httptest.NewRecorder()
@@ -100,6 +106,8 @@ func TestWeatherRejectsNoPoints(t *testing.T) {
 }
 
 func TestWeatherRejectsMoreThanFortyEightPoints(t *testing.T) {
+	t.Parallel()
+
 	handler := newHandlerWithWeather(t, &fakeWeather{})
 
 	points := make([]string, maximumWeatherPoints+1)
@@ -113,6 +121,8 @@ func TestWeatherRejectsMoreThanFortyEightPoints(t *testing.T) {
 }
 
 func TestWeatherRejectsMalformedPoints(t *testing.T) {
+	t.Parallel()
+
 	handler := newHandlerWithWeather(t, &fakeWeather{})
 
 	for _, query := range []string{
@@ -131,6 +141,8 @@ func TestWeatherRejectsMalformedPoints(t *testing.T) {
 }
 
 func TestWeatherRejectsAWindowOutsideTheProviderRange(t *testing.T) {
+	t.Parallel()
+
 	handler := newHandlerWithWeather(t, &fakeWeather{})
 	handler.now = func() time.Time { return time.Date(2026, 8, 24, 0, 0, 0, 0, time.UTC) }
 
@@ -147,6 +159,8 @@ func TestWeatherRejectsAWindowOutsideTheProviderRange(t *testing.T) {
 }
 
 func TestWeatherReturnsBadGatewayOnProviderFailure(t *testing.T) {
+	t.Parallel()
+
 	handler := newHandlerWithWeather(t, &fakeWeather{
 		ForecastFunc: func(context.Context, []float64, []float64, time.Time, time.Time) ([]WeatherSeries, error) {
 			return nil, errors.New("provider says private things")
@@ -162,6 +176,8 @@ func TestWeatherReturnsBadGatewayOnProviderFailure(t *testing.T) {
 }
 
 func TestWeatherReturnsBadGatewayOnCoordinateCountMismatch(t *testing.T) {
+	t.Parallel()
+
 	handler := newHandlerWithWeather(t, &fakeWeather{
 		ForecastFunc: func(context.Context, []float64, []float64, time.Time, time.Time) ([]WeatherSeries, error) {
 			return []WeatherSeries{}, nil
@@ -175,6 +191,8 @@ func TestWeatherReturnsBadGatewayOnCoordinateCountMismatch(t *testing.T) {
 }
 
 func TestWeatherReturnsBadGatewayWhenAPointsSeriesHasNoHours(t *testing.T) {
+	t.Parallel()
+
 	handler := newHandlerWithWeather(t, &fakeWeather{
 		ForecastFunc: func(_ context.Context, latitudes, _ []float64, _, _ time.Time) ([]WeatherSeries, error) {
 			return make([]WeatherSeries, len(latitudes)), nil
@@ -190,6 +208,8 @@ func TestWeatherReturnsBadGatewayWhenAPointsSeriesHasNoHours(t *testing.T) {
 // A Weather implementation could return a series whose fields disagree in
 // length — this must become a 502, not an index panic.
 func TestWeatherReturnsBadGatewayOnAnInconsistentSeries(t *testing.T) {
+	t.Parallel()
+
 	handler := newHandlerWithWeather(t, &fakeWeather{
 		ForecastFunc: func(_ context.Context, latitudes, _ []float64, from, _ time.Time) ([]WeatherSeries, error) {
 			series := make([]WeatherSeries, len(latitudes))
@@ -213,6 +233,8 @@ func TestWeatherReturnsBadGatewayOnAnInconsistentSeries(t *testing.T) {
 // A cloud cover slice shorter than the rest of the series must be caught by
 // the same guard as any other mismatched field, not just the original ones.
 func TestWeatherReturnsBadGatewayOnAMismatchedCloudCoverLength(t *testing.T) {
+	t.Parallel()
+
 	handler := newHandlerWithWeather(t, &fakeWeather{
 		ForecastFunc: func(_ context.Context, latitudes, _ []float64, from, _ time.Time) ([]WeatherSeries, error) {
 			series := make([]WeatherSeries, len(latitudes))
@@ -243,6 +265,8 @@ func TestWeatherReturnsBadGatewayOnAMismatchedCloudCoverLength(t *testing.T) {
 // A later point naming an earlier time than an already-seen one must still
 // widen the window backwards, not just forwards.
 func TestWeatherDerivesFromAsTheEarliestPointEvenOutOfOrder(t *testing.T) {
+	t.Parallel()
+
 	var gotFrom time.Time
 	weather := &fakeWeather{
 		ForecastFunc: func(_ context.Context, latitudes, _ []float64, from, _ time.Time) ([]WeatherSeries, error) {
@@ -264,6 +288,8 @@ func TestWeatherDerivesFromAsTheEarliestPointEvenOutOfOrder(t *testing.T) {
 }
 
 func TestWeatherIsNotSameOriginWrapped(t *testing.T) {
+	t.Parallel()
+
 	handler := newHandlerWithWeather(t, &fakeWeather{})
 
 	request := httptest.NewRequestWithContext(t.Context(), http.MethodGet,
@@ -278,6 +304,8 @@ func TestWeatherIsNotSameOriginWrapped(t *testing.T) {
 }
 
 func TestParseWeatherPointCapsCoordinateRange(t *testing.T) {
+	t.Parallel()
+
 	_, ok := parseWeatherPoint("90.0000001,0,2026-08-24T06:00:00Z")
 	assert.False(t, ok)
 	point, ok := parseWeatherPoint("90,-180,2026-08-24T06:00:00Z")
@@ -287,6 +315,8 @@ func TestParseWeatherPointCapsCoordinateRange(t *testing.T) {
 }
 
 func TestWeatherFuncAdaptsToWeather(t *testing.T) {
+	t.Parallel()
+
 	var gotFrom time.Time
 	fn := WeatherFunc(func(_ context.Context, _, _ []float64, from, _ time.Time) ([]WeatherSeries, error) {
 		gotFrom = from
@@ -302,6 +332,8 @@ func TestWeatherFuncAdaptsToWeather(t *testing.T) {
 }
 
 func TestNearestHourIndexPicksClosestSample(t *testing.T) {
+	t.Parallel()
+
 	hours := []time.Time{
 		time.Date(2026, 8, 24, 6, 0, 0, 0, time.UTC),
 		time.Date(2026, 8, 24, 7, 0, 0, 0, time.UTC),

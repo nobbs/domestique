@@ -55,7 +55,7 @@ func newWebhookHandler(t *testing.T) (*Handler, *fakeTasks, *fakeWebhookTokens, 
 	}
 	handler, err := New(
 		&Options{
-			schemaCache:      testSchemaCache,
+			contract:         testContract,
 			Alerts:           &fakeAlerts{},
 			Tasks:            tasks,
 			Settings:         settings,
@@ -106,6 +106,8 @@ func webhookBody(t *testing.T, token, eventType, userID string) string {
 // wrote, so an assertion can be made about what a refusal did not record.
 func captureLogs(t *testing.T) *bytes.Buffer {
 	t.Helper()
+	// Setenv panics in a parallel test, which would see other tests' log lines.
+	t.Setenv("DOMESTIQUE_TEST_CAPTURES_LOG", "1")
 
 	var recorded bytes.Buffer
 	previous := slog.Default()
@@ -119,6 +121,8 @@ func captureLogs(t *testing.T) *bytes.Buffer {
 // deployment knows, and that rider's notified workout handed off to be read
 // from Wahoo. No session cookie is carried, because Wahoo has none.
 func TestWahooWebhookRecordsTheNotifiedWorkout(t *testing.T) {
+	t.Parallel()
+
 	handler, tasks, _, _ := newWebhookHandler(t)
 
 	response := httptest.NewRecorder()
@@ -136,6 +140,8 @@ func TestWahooWebhookRecordsTheNotifiedWorkout(t *testing.T) {
 // Wahoo's documented sample, with the summary and its nested workout, decodes
 // to the three fields read: the rest is carried without being looked at.
 func TestWahooWebhookAcceptsWahoosDocumentedShape(t *testing.T) {
+	t.Parallel()
+
 	handler, tasks, _, _ := newWebhookHandler(t)
 	body := fmt.Sprintf(`{
   "event_type": "workout_summary",
@@ -167,6 +173,8 @@ func TestWahooWebhookAcceptsWahoosDocumentedShape(t *testing.T) {
 // so it is still a 200: answering otherwise buys four Wahoo retries of work
 // that is already happening.
 func TestWahooWebhookAnswersOKWhenTheRunWasRefused(t *testing.T) {
+	t.Parallel()
+
 	handler, tasks, _, _ := newWebhookHandler(t)
 	tasks.refuse = true
 
@@ -199,6 +207,8 @@ func TestWahooWebhookRefusesAWrongTokenWithoutRecordingIt(t *testing.T) {
 
 // A body with no token at all is the same refusal: the receiver has one way in.
 func TestWahooWebhookRefusesAMissingToken(t *testing.T) {
+	t.Parallel()
+
 	handler, tasks, _, _ := newWebhookHandler(t)
 
 	response := httptest.NewRecorder()
@@ -212,6 +222,8 @@ func TestWahooWebhookRefusesAMissingToken(t *testing.T) {
 // A Wahoo user nobody has connected is answered exactly like one who has, so
 // the receiver cannot be used to enumerate which riders this deployment holds.
 func TestWahooWebhookIgnoresAnUnknownUser(t *testing.T) {
+	t.Parallel()
+
 	handler, tasks, _, _ := newWebhookHandler(t)
 
 	response := httptest.NewRecorder()
@@ -226,6 +238,8 @@ func TestWahooWebhookIgnoresAnUnknownUser(t *testing.T) {
 // A notification naming no workout buys nothing to verify, and a poll of the
 // whole account is not what it paid for, so it is accepted and ignored.
 func TestWahooWebhookIgnoresANotificationWithNoWorkout(t *testing.T) {
+	t.Parallel()
+
 	handler, tasks, _, _ := newWebhookHandler(t)
 	body := `{"event_type":"workout_summary","webhook_token":"` + testWebhookToken +
 		`","user":{"id":` + testWahooUserID + `},"workout_summary":{"id":1}}`
@@ -241,6 +255,8 @@ func TestWahooWebhookIgnoresANotificationWithNoWorkout(t *testing.T) {
 // Wahoo may add event kinds. One this service does not act on is accepted and
 // ignored rather than refused into four retries.
 func TestWahooWebhookIgnoresAnotherEventType(t *testing.T) {
+	t.Parallel()
+
 	handler, tasks, _, _ := newWebhookHandler(t)
 
 	response := httptest.NewRecorder()
@@ -254,6 +270,8 @@ func TestWahooWebhookIgnoresAnotherEventType(t *testing.T) {
 // The body is read before the token can be, so a body that is not a
 // notification is refused before anything else is decided about it.
 func TestWahooWebhookRefusesAMalformedBody(t *testing.T) {
+	t.Parallel()
+
 	handler, tasks, verifier, _ := newWebhookHandler(t)
 
 	response := httptest.NewRecorder()
@@ -268,6 +286,8 @@ func TestWahooWebhookRefusesAMalformedBody(t *testing.T) {
 // A verifier that cannot answer leaves the delivery unhandled, so it is refused
 // rather than silently accepted — Wahoo's retries are the recovery.
 func TestWahooWebhookRefusesWhenTheVerifierFails(t *testing.T) {
+	t.Parallel()
+
 	handler, tasks, verifier, _ := newWebhookHandler(t)
 	verifier.err = errors.New("the settings could not be read")
 
@@ -282,6 +302,8 @@ func TestWahooWebhookRefusesWhenTheVerifierFails(t *testing.T) {
 // A state read that fails is the same: the rider may well be known, so the
 // delivery is refused and retried rather than dropped as an unknown user.
 func TestWahooWebhookRefusesWhenTheTargetLookupFails(t *testing.T) {
+	t.Parallel()
+
 	handler, tasks, _, state := newWebhookHandler(t)
 	state.wahooUserErr = errors.New("the state database is unavailable")
 
@@ -297,6 +319,8 @@ func TestWahooWebhookRefusesWhenTheTargetLookupFails(t *testing.T) {
 // answer this service gives any path it does not serve, and never reaches the
 // receiver.
 func TestWahooWebhookRefusesEveryOtherMethod(t *testing.T) {
+	t.Parallel()
+
 	handler, tasks, _, _ := newWebhookHandler(t)
 
 	for _, method := range []string{http.MethodGet, http.MethodPut, http.MethodDelete} {
@@ -314,6 +338,8 @@ func TestWahooWebhookRefusesEveryOtherMethod(t *testing.T) {
 // A deployment that has registered no webhook has no receiver: the route is
 // answered not found rather than refusing every caller and inviting a guess.
 func TestWahooWebhookIsNotFoundWithoutAVerifier(t *testing.T) {
+	t.Parallel()
+
 	handler := newTestHandler(t)
 
 	response := httptest.NewRecorder()
@@ -325,6 +351,8 @@ func TestWahooWebhookIsNotFoundWithoutAVerifier(t *testing.T) {
 
 // A body is one notification and nothing after it.
 func TestWahooWebhookRefusesTrailingData(t *testing.T) {
+	t.Parallel()
+
 	handler, tasks, _, _ := newWebhookHandler(t)
 	body := webhookBody(t, testWebhookToken, eventWorkoutSummary, testWahooUserID)
 
@@ -337,6 +365,8 @@ func TestWahooWebhookRefusesTrailingData(t *testing.T) {
 
 // A user id that names nobody is answered like a stranger, before any state is read.
 func TestWahooWebhookIgnoresANonPositiveUser(t *testing.T) {
+	t.Parallel()
+
 	handler, tasks, _, state := newWebhookHandler(t)
 
 	response := httptest.NewRecorder()
@@ -351,6 +381,8 @@ func TestWahooWebhookIgnoresANonPositiveUser(t *testing.T) {
 // Until an operator stores the token there is nothing to verify against, so
 // there is no receiver either: not found, never a 401 that invites a guess.
 func TestWahooWebhookIsNotFoundUntilATokenIsStored(t *testing.T) {
+	t.Parallel()
+
 	handler, tasks, verifier, _ := newWebhookHandler(t)
 	settings, ok := handler.settings.(*staticSettings)
 	require.True(t, ok, "settings double")
@@ -368,6 +400,8 @@ func TestWahooWebhookIsNotFoundUntilATokenIsStored(t *testing.T) {
 // The receiver reads a bounded body like every other route, so a delivery that
 // is not a workout summary at all cannot be used to make this service read.
 func TestWahooWebhookBoundsTheBody(t *testing.T) {
+	t.Parallel()
+
 	handler, tasks, _, _ := newWebhookHandler(t)
 
 	response := httptest.NewRecorder()
@@ -382,6 +416,8 @@ func TestWahooWebhookBoundsTheBody(t *testing.T) {
 // describes the session-gated API, and this route is neither gated nor under
 // /v1/.
 func TestWahooWebhookIsNotInTheContract(t *testing.T) {
+	t.Parallel()
+
 	document := loadOpenAPIContract(t)
 
 	assert.NotContains(t, document.Paths, "/webhooks/wahoo")

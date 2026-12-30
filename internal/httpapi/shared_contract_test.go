@@ -5,20 +5,33 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/pb33f/libopenapi-validator/cache"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-// testSchemaCache is the one compiled contract every test handler shares:
-// compiling it once per New() dominated the package under the race detector.
+// testContract is the one parsed and compiled contract every test handler
+// shares: building it once per New() dominated the package.
 //
-//nolint:gochecknoglobals // a per-binary cache is the point; New() reads it only
-var testSchemaCache = cache.NewDefaultCache()
+//nolint:gochecknoglobals // one per binary is the point; New() reads it only
+var testContract = func() *servedContract {
+	contract, err := newServedContract()
+	if err != nil {
+		panic(err)
+	}
+	// Compiling a schema writes to the document it came from. Doing all of them
+	// here leaves the parallel tests nothing to compile, only to read.
+	if err := new(Handler).useContractValidation(contract); err != nil {
+		panic(err)
+	}
 
-// A handler built without a shared cache compiles its own and still holds
+	return contract
+}()
+
+// A handler built without a shared contract compiles its own and still holds
 // requests to the contract, which is how the composition root builds one.
-func TestNewWithoutASharedSchemaCacheStillValidates(t *testing.T) {
+func TestNewWithoutASharedContractStillValidates(t *testing.T) {
+	t.Parallel()
+
 	handler, err := New(
 		&Options{
 			Alerts:           &fakeAlerts{},

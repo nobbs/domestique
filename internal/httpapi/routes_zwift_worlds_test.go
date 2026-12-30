@@ -42,6 +42,8 @@ func worldMapHandler(t *testing.T, maps ZwiftWorldMaps) *Handler {
 }
 
 func TestGetZwiftWorldMapServesTheArtwork(t *testing.T) {
+	t.Parallel()
+
 	maps := &fakeWorldMaps{data: []byte("png-bytes")}
 	handler := worldMapHandler(t, maps)
 
@@ -57,6 +59,8 @@ func TestGetZwiftWorldMapServesTheArtwork(t *testing.T) {
 }
 
 func TestGetZwiftWorldMapAnswersACurrentCopyWithoutTheBytes(t *testing.T) {
+	t.Parallel()
+
 	handler := worldMapHandler(t, &fakeWorldMaps{data: []byte("png-bytes")})
 
 	first := httptest.NewRecorder()
@@ -73,6 +77,8 @@ func TestGetZwiftWorldMapAnswersACurrentCopyWithoutTheBytes(t *testing.T) {
 }
 
 func TestGetZwiftWorldMapIsNotFoundForAWorldThatDoesNotExist(t *testing.T) {
+	t.Parallel()
+
 	handler := worldMapHandler(t, &fakeWorldMaps{notFound: true})
 
 	response := httptest.NewRecorder()
@@ -84,6 +90,8 @@ func TestGetZwiftWorldMapIsNotFoundForAWorldThatDoesNotExist(t *testing.T) {
 // A build with no Zwift source wired serves no artwork rather than panicking on
 // a port nobody supplied.
 func TestGetZwiftWorldMapIsNotFoundWithoutTheRelay(t *testing.T) {
+	t.Parallel()
+
 	handler := newTestHandler(t)
 
 	response := httptest.NewRecorder()
@@ -93,6 +101,8 @@ func TestGetZwiftWorldMapIsNotFoundWithoutTheRelay(t *testing.T) {
 }
 
 func TestGetZwiftWorldMapReportsAnUnreachableCDN(t *testing.T) {
+	t.Parallel()
+
 	handler := worldMapHandler(t, &fakeWorldMaps{err: errors.New("cdn refused")})
 
 	response := httptest.NewRecorder()
@@ -103,6 +113,8 @@ func TestGetZwiftWorldMapReportsAnUnreachableCDN(t *testing.T) {
 }
 
 func TestGetZwiftWorldMapNeedsASession(t *testing.T) {
+	t.Parallel()
+
 	handler := worldMapHandler(t, &fakeWorldMaps{data: []byte("png-bytes")})
 
 	response := httptest.NewRecorder()

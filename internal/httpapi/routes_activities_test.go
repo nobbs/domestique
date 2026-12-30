@@ -73,6 +73,8 @@ func getActivities(t *testing.T, handler *Handler, target string) (int, openapi.
 // volume page both work from the one read. Each part is omitted where the ride
 // or the profile did not allow it, rather than sent as a zero.
 func TestGetActivitiesCarriesTheDerivedMetricsOfEachRide(t *testing.T) {
+	t.Parallel()
+
 	state := activityState("rider-a", time.Hour, 2*time.Hour)
 	state.activityMetrics = map[string]map[int64]activities.RideMetrics{
 		"rider-a": {1: {
@@ -131,6 +133,8 @@ func TestGetActivitiesCarriesTheDerivedMetricsOfEachRide(t *testing.T) {
 // not the figure cleared the withhold threshold — the reader is owed the
 // share a served figure held, not just the pass/fail.
 func TestGetActivitiesCarriesEachSeriesCoverage(t *testing.T) {
+	t.Parallel()
+
 	state := activityState("rider-a", time.Hour)
 	state.activityMetrics = map[string]map[int64]activities.RideMetrics{
 		"rider-a": {1: {
@@ -162,6 +166,8 @@ func TestGetActivitiesCarriesEachSeriesCoverage(t *testing.T) {
 // A ride with a measured average power carries no estimate, and so no
 // pedalling share about one either.
 func TestGetActivitiesCarriesNoPedallingShareWithoutAnEstimate(t *testing.T) {
+	t.Parallel()
+
 	state := activityState("rider-a", time.Hour, 2*time.Hour)
 	state.activityMetrics = map[string]map[int64]activities.RideMetrics{
 		"rider-a": {1: {
@@ -184,6 +190,8 @@ func TestGetActivitiesCarriesNoPedallingShareWithoutAnEstimate(t *testing.T) {
 // A row written before migration 057 holds an estimate but no share, and must
 // be served without the field rather than a false zero.
 func TestGetActivitiesCarriesNoPedallingShareForAPreMigrationRow(t *testing.T) {
+	t.Parallel()
+
 	state := activityState("rider-a", time.Hour, 2*time.Hour)
 	state.activityMetrics = map[string]map[int64]activities.RideMetrics{
 		"rider-a": {1: {
@@ -205,6 +213,8 @@ func TestGetActivitiesCarriesNoPedallingShareForAPreMigrationRow(t *testing.T) {
 // A ride that measured its own power gets its calorie comparison figure from
 // that, even where an estimate also happens to be stored.
 func TestGetActivitiesEstimatesCaloriesFromMeasuredPowerOverAnEstimate(t *testing.T) {
+	t.Parallel()
+
 	state := activityState("rider-a", time.Hour, 2*time.Hour)
 	state.activityMetrics = map[string]map[int64]activities.RideMetrics{
 		"rider-a": {1: {
@@ -227,6 +237,8 @@ func TestGetActivitiesEstimatesCaloriesFromMeasuredPowerOverAnEstimate(t *testin
 // figure, scaled by the estimate's own pedalling share: the estimate is a
 // mean over the pedalling samples only, not over the whole moving time.
 func TestGetActivitiesEstimatesCaloriesFromEstimatedPowerWithoutAMeter(t *testing.T) {
+	t.Parallel()
+
 	state := activityState("rider-a", time.Hour, 2*time.Hour)
 	state.activityMetrics = map[string]map[int64]activities.RideMetrics{
 		"rider-a": {1: {
@@ -250,6 +262,8 @@ func TestGetActivitiesEstimatesCaloriesFromEstimatedPowerWithoutAMeter(t *testin
 // nothing to scale the moving time by: the comparison figure is withheld
 // rather than overstated against the whole moving time.
 func TestGetActivitiesCarriesNoEstimatedCaloriesForAnEstimateWithNoShare(t *testing.T) {
+	t.Parallel()
+
 	state := activityState("rider-a", time.Hour, 2*time.Hour)
 	state.activityMetrics = map[string]map[int64]activities.RideMetrics{
 		"rider-a": {1: {
@@ -269,6 +283,8 @@ func TestGetActivitiesCarriesNoEstimatedCaloriesForAnEstimateWithNoShare(t *test
 // A share of exactly zero is still no share to speak of: scaling by it would
 // serve a false zero rather than withholding the figure.
 func TestGetActivitiesCarriesNoEstimatedCaloriesForAZeroShare(t *testing.T) {
+	t.Parallel()
+
 	state := activityState("rider-a", time.Hour, 2*time.Hour)
 	state.activityMetrics = map[string]map[int64]activities.RideMetrics{
 		"rider-a": {1: {
@@ -290,6 +306,8 @@ func TestGetActivitiesCarriesNoEstimatedCaloriesForAZeroShare(t *testing.T) {
 // A ride with neither a meter nor an estimate carries no calorie comparison
 // figure at all.
 func TestGetActivitiesCarriesNoEstimatedCaloriesWithoutEitherPowerFigure(t *testing.T) {
+	t.Parallel()
+
 	state := activityState("rider-a", time.Hour, 2*time.Hour)
 	state.activityMetrics = map[string]map[int64]activities.RideMetrics{
 		"rider-a": {1: {
@@ -310,6 +328,8 @@ func TestGetActivitiesCarriesNoEstimatedCaloriesWithoutEitherPowerFigure(t *test
 // nothing meaningful, not a rider who burned nothing: the figure falls back
 // to the estimate rather than serving a false zero.
 func TestGetActivitiesEstimatesCaloriesFromTheEstimateWhenDeviceAveragePowerIsZero(t *testing.T) {
+	t.Parallel()
+
 	state := activityState("rider-a", time.Hour, 2*time.Hour)
 	state.activityMetrics = map[string]map[int64]activities.RideMetrics{
 		"rider-a": {1: {
@@ -335,6 +355,8 @@ func TestGetActivitiesEstimatesCaloriesFromTheEstimateWhenDeviceAveragePowerIsZe
 // A ride with no moving time to speak of carries no calorie comparison
 // figure, whatever its power figures say.
 func TestGetActivitiesCarriesNoEstimatedCaloriesWithNoMovingTime(t *testing.T) {
+	t.Parallel()
+
 	state := activityState("rider-a", time.Hour, 2*time.Hour)
 	state.activities["rider-a"][0].MovingSeconds = 0
 	state.activityMetrics = map[string]map[int64]activities.RideMetrics{
@@ -355,6 +377,8 @@ func TestGetActivitiesCarriesNoEstimatedCaloriesWithNoMovingTime(t *testing.T) {
 // The listing card gets one line about the ride: the range the temperature
 // moved over, the wind, and the whole of what fell.
 func TestGetActivitiesSummarisesTheWeatherEachRideWasRiddenThrough(t *testing.T) {
+	t.Parallel()
+
 	state := activityState("rider-a", time.Hour, 2*time.Hour)
 	state.activityWeather = map[string]map[int64][]activities.WeatherStep{
 		"rider-a": {1: {
@@ -383,6 +407,8 @@ func TestGetActivitiesSummarisesTheWeatherEachRideWasRiddenThrough(t *testing.T)
 // The ride page's strip is one row per step, on the endpoint the page already
 // fetches for the track.
 func TestGetActivityTrackCarriesTheStepsTheRideWasRiddenThrough(t *testing.T) {
+	t.Parallel()
+
 	state := trackState("rider-a")
 	state.activityWeather = map[string]map[int64][]activities.WeatherStep{
 		"rider-a": {1: {{
@@ -404,6 +430,8 @@ func TestGetActivityTrackCarriesTheStepsTheRideWasRiddenThrough(t *testing.T) {
 // A recent ride is answered by the quarter hour rather than the hour, and
 // carries a chance of rain the reanalysis does not.
 func TestGetActivityTrackCarriesAQuarterHourStepWithItsChanceOfRain(t *testing.T) {
+	t.Parallel()
+
 	state := trackState("rider-a")
 	state.activityWeather = map[string]map[int64][]activities.WeatherStep{
 		"rider-a": {1: {{
@@ -422,6 +450,8 @@ func TestGetActivityTrackCarriesAQuarterHourStepWithItsChanceOfRain(t *testing.T
 }
 
 func TestGetActivityTrackOmitsTheWeatherOfARideNobodyAskedAbout(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, trackState("rider-a"), nonAdminSessions("rider-a"))
 
 	code, view := getTrack(t, handler, "/v1/activities/1/track")
@@ -430,6 +460,8 @@ func TestGetActivityTrackOmitsTheWeatherOfARideNobodyAskedAbout(t *testing.T) {
 }
 
 func TestGetActivitiesReportsAnUnreadableWeatherStore(t *testing.T) {
+	t.Parallel()
+
 	state := activityState("rider-a", time.Hour)
 	state.activityWeatherErr = errors.New("unreadable")
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
@@ -447,6 +479,8 @@ func TestGetActivitiesReportsAnUnreadableWeatherStore(t *testing.T) {
 }
 
 func TestGetActivitiesReportsAnUnreadableMetricsStore(t *testing.T) {
+	t.Parallel()
+
 	state := activityState("rider-a", time.Hour)
 	state.activityMetricsErr = errors.New("unreadable")
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
@@ -458,6 +492,8 @@ func TestGetActivitiesReportsAnUnreadableMetricsStore(t *testing.T) {
 // With no from, the whole history is served: the account's first recorded
 // activity onward, newest first, and never another rider's.
 func TestGetActivitiesServesTheCallersWholeHistoryByDefault(t *testing.T) {
+	t.Parallel()
+
 	state := activityState("rider-a", time.Hour, 48*time.Hour, 3*365*24*time.Hour)
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
 
@@ -476,6 +512,8 @@ func TestGetActivitiesServesTheCallersWholeHistoryByDefault(t *testing.T) {
 
 // An explicit window is half-open on the start time.
 func TestGetActivitiesHonoursAnExplicitWindow(t *testing.T) {
+	t.Parallel()
+
 	state := activityState("rider-a", time.Hour, 48*time.Hour)
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
 
@@ -487,6 +525,8 @@ func TestGetActivitiesHonoursAnExplicitWindow(t *testing.T) {
 }
 
 func TestGetActivitiesReadsAWindowToWholeSeconds(t *testing.T) {
+	t.Parallel()
+
 	state := activityState("rider-a", time.Hour, 48*time.Hour)
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
 
@@ -501,6 +541,8 @@ func TestGetActivitiesReadsAWindowToWholeSeconds(t *testing.T) {
 // Naming another rider's target is not found rather than forbidden, so the
 // surface never confirms which targets exist.
 func TestGetActivitiesRefusesATargetTheCallerDoesNotOwn(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, activityState("rider-a", time.Hour), nonAdminSessions("rider-a"))
 
 	code, _ := getActivities(t, handler, "/v1/activities?target=rider-b")
@@ -508,6 +550,8 @@ func TestGetActivitiesRefusesATargetTheCallerDoesNotOwn(t *testing.T) {
 }
 
 func TestGetActivitiesServesAnyTargetToAnAdmin(t *testing.T) {
+	t.Parallel()
+
 	state := activityState(testSubject, time.Hour)
 	handler := activityHandler(t, state, newFakeSessions())
 
@@ -522,6 +566,8 @@ func TestGetActivitiesServesAnyTargetToAnAdmin(t *testing.T) {
 // a track request by that same string must resolve the stored ride rather than
 // the double-rounded id a JSON number would have produced.
 func TestGetActivitiesCarriesAnIDBeyondJavaScriptsSafeIntegerRange(t *testing.T) {
+	t.Parallel()
+
 	const zwiftID int64 = 1972687436517507104
 	state := &fakeState{
 		targets: []fakeTarget{{id: "rider-a", authorization: "authorized", owner: "rider-a"}},
@@ -557,6 +603,8 @@ func TestGetActivitiesCarriesAnIDBeyondJavaScriptsSafeIntegerRange(t *testing.T)
 // A rider who has not connected Wahoo yet has no target at all, and reads an
 // empty history rather than a missing page.
 func TestGetActivitiesIsEmptyForARiderWithNoTarget(t *testing.T) {
+	t.Parallel()
+
 	state := &fakeState{targets: []fakeTarget{{id: "rider-b", authorization: "authorized", owner: "rider-b"}}}
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
 
@@ -566,6 +614,8 @@ func TestGetActivitiesIsEmptyForARiderWithNoTarget(t *testing.T) {
 }
 
 func TestGetActivitiesRefusesAnInvertedOrMalformedWindow(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, activityState("rider-a"), nonAdminSessions("rider-a"))
 
 	for name, query := range map[string]string{
@@ -583,6 +633,8 @@ func TestGetActivitiesRefusesAnInvertedOrMalformedWindow(t *testing.T) {
 // A from more than two years back is no longer refused: there is no maximum
 // span, only from <= to.
 func TestGetActivitiesAcceptsAFromMoreThanTwoYearsBack(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, activityState("rider-a"), nonAdminSessions("rider-a"))
 
 	code, _ := getActivities(t, handler, "/v1/activities?from=2020-01-01T00:00:00Z&to=2026-08-24T00:00:00Z")
@@ -591,6 +643,8 @@ func TestGetActivitiesAcceptsAFromMoreThanTwoYearsBack(t *testing.T) {
 
 // The 5000-activity cap is unaffected by the unbounded window.
 func TestGetActivitiesCapsAtFiveThousand(t *testing.T) {
+	t.Parallel()
+
 	ages := make([]time.Duration, 5001)
 	for i := range ages {
 		ages[i] = time.Duration(i+1) * time.Hour
@@ -603,6 +657,8 @@ func TestGetActivitiesCapsAtFiveThousand(t *testing.T) {
 }
 
 func TestGetActivitiesReportsAnUnreadableTargetList(t *testing.T) {
+	t.Parallel()
+
 	state := activityState("rider-a", time.Hour)
 	state.targetErr = errors.New("unreadable")
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
@@ -612,6 +668,8 @@ func TestGetActivitiesReportsAnUnreadableTargetList(t *testing.T) {
 }
 
 func TestGetActivitiesReportsAnUnreadableStore(t *testing.T) {
+	t.Parallel()
+
 	state := activityState("rider-a", time.Hour)
 	state.activitiesErr = errors.New("unreadable")
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
@@ -642,6 +700,8 @@ func trackState(subject string) *fakeState {
 // null where none was made. A chart must be able to draw it as an estimate and
 // never mistake it for a measurement.
 func TestGetActivityTrackServesTheEstimatedPowerUnderItsOwnName(t *testing.T) {
+	t.Parallel()
+
 	state := trackState("rider-a")
 	track := state.tracks["rider-a/1"]
 	track[1].EstimatedPowerWatts, track[1].HasEstimatedPower = 214, true
@@ -658,6 +718,8 @@ func TestGetActivityTrackServesTheEstimatedPowerUnderItsOwnName(t *testing.T) {
 // A ride nothing estimated carries no such array at all, rather than one of
 // nulls the chart would have to look through to find nothing.
 func TestGetActivityTrackOmitsTheEstimateEntirelyWhenNoneWasMade(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, trackState("rider-a"), nonAdminSessions("rider-a"))
 
 	code, view := getTrack(t, handler, "/v1/activities/1/track")
@@ -680,6 +742,8 @@ func getTrack(t *testing.T, handler *Handler, target string) (int, activityTrack
 }
 
 func TestGetActivityTrackServesTheCallersOwnRide(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, trackState("rider-a"), nonAdminSessions("rider-a"))
 
 	code, view := getTrack(t, handler, "/v1/activities/1/track")
@@ -696,6 +760,8 @@ func TestGetActivityTrackServesTheCallersOwnRide(t *testing.T) {
 // The track is scoped to the caller's own target exactly as the list is, so
 // another rider's activity id reads as a ride that is not there.
 func TestGetActivityTrackRefusesAnotherRidersActivity(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, trackState("rider-a"), nonAdminSessions("rider-a"))
 
 	code, _ := getTrack(t, handler, "/v1/activities/1/track?target=rider-b")
@@ -703,6 +769,8 @@ func TestGetActivityTrackRefusesAnotherRidersActivity(t *testing.T) {
 }
 
 func TestGetActivityTrackServesAnyTargetToAnAdmin(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, trackState(testSubject), newFakeSessions())
 
 	code, view := getTrack(t, handler, "/v1/activities/1/track?target=rider-b")
@@ -715,6 +783,8 @@ func TestGetActivityTrackServesAnyTargetToAnAdmin(t *testing.T) {
 // point, since "not downloaded yet" and "too few positions" are answers a
 // rider acts on differently.
 func TestGetActivityTrackNamesWhyItHasNoLine(t *testing.T) {
+	t.Parallel()
+
 	for name, expected := range map[string]struct {
 		state activities.RecordsState
 		want  string
@@ -743,6 +813,8 @@ func TestGetActivityTrackNamesWhyItHasNoLine(t *testing.T) {
 // its coordinates, if any, belong to a virtual world and a map of them would
 // be false.
 func TestGetActivityTrackServesNoGeometryForAnIndoorRide(t *testing.T) {
+	t.Parallel()
+
 	state := trackState("rider-a")
 	state.recordsStateTypes = map[string]int{"rider-a/1": 68}
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
@@ -758,6 +830,8 @@ func TestGetActivityTrackServesNoGeometryForAnIndoorRide(t *testing.T) {
 // it was ridden over no ground — but carries its line and the world to draw it
 // over.
 func TestGetActivityTrackServesTheWorldOfAZwiftRide(t *testing.T) {
+	t.Parallel()
+
 	state := trackState("rider-a")
 	state.recordsStateTypes = map[string]int{"rider-a/1": 68}
 	state.providerSummaries = map[string]fakeProviderSummary{
@@ -784,6 +858,8 @@ func TestGetActivityTrackServesTheWorldOfAZwiftRide(t *testing.T) {
 // A world ride whose samples are not stored yet has no line, so it names no
 // world either: the page would have nothing to draw over the artwork.
 func TestGetActivityTrackNamesNoWorldWithoutALine(t *testing.T) {
+	t.Parallel()
+
 	state := trackState("rider-a")
 	state.tracks["rider-a/1"] = state.tracks["rider-a/1"][:1]
 	state.recordsStateTypes = map[string]int{"rider-a/1": 68}
@@ -804,6 +880,8 @@ func TestGetActivityTrackNamesNoWorldWithoutALine(t *testing.T) {
 // An indoor ride in no world this service knows is served as it was before
 // there were any: no line, and nothing to draw it over.
 func TestGetActivityTrackServesNoWorldForAnUnknownOne(t *testing.T) {
+	t.Parallel()
+
 	for name, summary := range map[string]fakeProviderSummary{
 		"another provider": {provider: "wahoo", summary: []byte(`{"worldId":9}`)},
 		"unknown world":    {provider: activities.ProviderZwift, summary: []byte(`{"worldId":99}`)},
@@ -828,6 +906,8 @@ func TestGetActivityTrackServesNoWorldForAnUnknownOne(t *testing.T) {
 // A store that cannot say which provider recorded the ride is a failure, not a
 // ride without a world.
 func TestGetActivityTrackReportsAFailedWorldRead(t *testing.T) {
+	t.Parallel()
+
 	state := trackState("rider-a")
 	state.recordsStateTypes = map[string]int{"rider-a/1": 68}
 	state.providerSummaryErr = assert.AnError
@@ -855,6 +935,8 @@ func testWorldOf(summary []byte) (ZwiftWorld, bool) {
 
 // An outdoor ride of the same shape is unaffected by the indoor type list.
 func TestGetActivityTrackDrawsAnOutdoorRideDespiteAnIndoorTypeList(t *testing.T) {
+	t.Parallel()
+
 	state := trackState("rider-a")
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
 	handler.indoorTypes = []int{68}
@@ -867,6 +949,8 @@ func TestGetActivityTrackDrawsAnOutdoorRideDespiteAnIndoorTypeList(t *testing.T)
 // A single positioned sample draws no line either, and the ride that recorded
 // it is stored, not pending.
 func TestGetActivityTrackReportsASingleSampleAsEmpty(t *testing.T) {
+	t.Parallel()
+
 	state := trackState("rider-a")
 	state.tracks["rider-a/1"] = state.tracks["rider-a/1"][:1]
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
@@ -879,6 +963,8 @@ func TestGetActivityTrackReportsASingleSampleAsEmpty(t *testing.T) {
 
 // Only a ride this target has no summary for is missing.
 func TestGetActivityTrackIsNotFoundForAnUnknownRide(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, trackState("rider-a"), nonAdminSessions("rider-a"))
 
 	code, _ := getTrack(t, handler, "/v1/activities/7/track")
@@ -899,6 +985,8 @@ func TestGetActivityTrackIsNotFoundForAnUnknownRide(t *testing.T) {
 // The state read is a store read like any other, so a store that cannot answer
 // it is unavailable rather than a ride that does not exist.
 func TestGetActivityTrackReportsAnUnreadableRecordsState(t *testing.T) {
+	t.Parallel()
+
 	state := trackState("rider-a")
 	state.recordsStateErr = errors.New("unreadable")
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
@@ -910,6 +998,8 @@ func TestGetActivityTrackReportsAnUnreadableRecordsState(t *testing.T) {
 // Altitude is served for every positioned sample, null where that one recorded
 // none: a barometer commonly needs a leading run of the ride to warm up.
 func TestGetActivityTrackServesNullsForALeadingAltitudeGap(t *testing.T) {
+	t.Parallel()
+
 	state := trackState("rider-a")
 	state.tracks["rider-a/1"] = append([]activities.TrackPoint{
 		{Time: activityClock().Add(-time.Minute), Latitude: 48.9, Longitude: 8.3},
@@ -924,6 +1014,8 @@ func TestGetActivityTrackServesNullsForALeadingAltitudeGap(t *testing.T) {
 // The same holds for a gap in the middle of the ride: a sibling series can
 // drop out for a run of samples with a complete series either side of it.
 func TestGetActivityTrackServesANullForAnInteriorAltitudeGap(t *testing.T) {
+	t.Parallel()
+
 	state := trackState("rider-a")
 	state.tracks["rider-a/1"][1].HasAltitude = false
 	state.tracks["rider-a/1"][1].AltitudeMetres = 0
@@ -941,6 +1033,8 @@ func TestGetActivityTrackServesANullForAnInteriorAltitudeGap(t *testing.T) {
 // Only when nothing in the ride recorded an altitude does the property
 // disappear rather than travel as an array of nothing but nulls.
 func TestGetActivityTrackOmitsAltitudeWhenNoSampleRecordedOne(t *testing.T) {
+	t.Parallel()
+
 	state := trackState("rider-a")
 	for i := range state.tracks["rider-a/1"] {
 		state.tracks["rider-a/1"][i].HasAltitude = false
@@ -953,6 +1047,8 @@ func TestGetActivityTrackOmitsAltitudeWhenNoSampleRecordedOne(t *testing.T) {
 }
 
 func TestGetActivityTrackReportsAnUnreadableStore(t *testing.T) {
+	t.Parallel()
+
 	state := trackState("rider-a")
 	state.trackErr = errors.New("unreadable")
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
@@ -969,6 +1065,8 @@ func TestGetActivityTrackReportsAnUnreadableStore(t *testing.T) {
 // The two drift readings are served as the ride carries them: decoupling as a
 // bare percentage, the heat-drift reading as the pair it only means anything as.
 func TestGetActivitiesCarriesTheDriftReadingsOfEachRide(t *testing.T) {
+	t.Parallel()
+
 	state := activityState("rider-a", time.Hour, 2*time.Hour)
 	state.activityMetrics = map[string]map[int64]activities.RideMetrics{
 		"rider-a": {1: {
@@ -999,6 +1097,8 @@ func TestGetActivitiesCarriesTheDriftReadingsOfEachRide(t *testing.T) {
 // A ride the derivation found neither reading for sends neither, rather than
 // sending a decoupling of nought and a reading at nought degrees.
 func TestGetActivitiesOmitTheDriftReadingsARideDidNotYield(t *testing.T) {
+	t.Parallel()
+
 	state := activityState("rider-a", time.Hour, 2*time.Hour)
 	state.activityMetrics = map[string]map[int64]activities.RideMetrics{
 		"rider-a": {1: {
@@ -1046,6 +1146,8 @@ func deviceSession() activities.Session {
 // no equivalent for, and the device's own zone bounds without the sentinel —
 // all beside the profile-cut zoneSeconds, which the session leaves untouched.
 func TestGetActivitiesPrefersTheDevicesOwnSessionFigures(t *testing.T) {
+	t.Parallel()
+
 	state := activityState("rider-a", time.Hour)
 	state.activityMetrics = map[string]map[int64]activities.RideMetrics{
 		"rider-a": {1: {
@@ -1111,6 +1213,8 @@ func TestGetActivitiesPrefersTheDevicesOwnSessionFigures(t *testing.T) {
 // A ride with a derived row and no session serves exactly what it did before
 // this session data existed.
 func TestGetActivitiesLeavesARideWithNoSessionUnchanged(t *testing.T) {
+	t.Parallel()
+
 	state := activityState("rider-a", time.Hour)
 	state.activityMetrics = map[string]map[int64]activities.RideMetrics{
 		"rider-a": {1: {
@@ -1135,6 +1239,8 @@ func TestGetActivitiesLeavesARideWithNoSessionUnchanged(t *testing.T) {
 // A ride with a session but no derived row still carries metrics, holding
 // only what the session declared.
 func TestGetActivitiesServesASessionWithNoDerivedRow(t *testing.T) {
+	t.Parallel()
+
 	state := activityState("rider-a", time.Hour)
 	state.activitySessions = map[string]map[int64]activities.Session{
 		"rider-a": {1: deviceSession()},
@@ -1155,6 +1261,8 @@ func TestGetActivitiesServesASessionWithNoDerivedRow(t *testing.T) {
 // descentMetres and caloriesKcal ride with the activity, not the metrics, and
 // only appear where the session declared them.
 func TestGetActivitiesCarriesDescentAndCaloriesOnlyWhenKnown(t *testing.T) {
+	t.Parallel()
+
 	state := activityState("rider-a", time.Hour, 2*time.Hour)
 	state.activitySessions = map[string]map[int64]activities.Session{
 		"rider-a": {1: {DescentMetres: aKnownReading(400)}},
@@ -1174,6 +1282,8 @@ func TestGetActivitiesCarriesDescentAndCaloriesOnlyWhenKnown(t *testing.T) {
 // What Zwift lists a ride as is served alongside it; a ride with none stored
 // carries no workout fields at all.
 func TestGetActivitiesCarriesTheWorkoutOnlyWhenPresent(t *testing.T) {
+	t.Parallel()
+
 	state := activityState("rider-a", time.Hour, 2*time.Hour)
 	state.activities["rider-a"][0].HasWorkout = true
 	state.activities["rider-a"][0].WorkoutName = "Sweet Spot Progression"
@@ -1198,6 +1308,8 @@ func TestGetActivitiesCarriesTheWorkoutOnlyWhenPresent(t *testing.T) {
 // A store that cannot read sessions fails the whole list, the same as one
 // that cannot read metrics.
 func TestGetActivitiesReportsAnUnreadableSessionsStore(t *testing.T) {
+	t.Parallel()
+
 	state := activityState("rider-a", time.Hour)
 	state.activitySessionsErr = errors.New("unreadable")
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
@@ -1207,6 +1319,8 @@ func TestGetActivitiesReportsAnUnreadableSessionsStore(t *testing.T) {
 }
 
 func TestGetActivitiesWithholdsDeviceZoneBoundsWithoutTheirTimes(t *testing.T) {
+	t.Parallel()
+
 	state := activityState("rider-a", time.Hour)
 	session := deviceSession()
 	session.HeartRateZoneSeconds = nil
@@ -1224,6 +1338,8 @@ func TestGetActivitiesWithholdsDeviceZoneBoundsWithoutTheirTimes(t *testing.T) {
 // What was said about a ride rides along with it; a ride nobody asked about, and
 // another rider's ride, carry nothing.
 func TestGetActivitiesCarriesEachRidesAnalysis(t *testing.T) {
+	t.Parallel()
+
 	state := activityState("rider-a", time.Hour, 2*time.Hour)
 	analysedAt := activityClock().Add(-30 * time.Minute)
 	state.analyses = map[string]map[int64]activities.Analysis{
@@ -1246,6 +1362,8 @@ func TestGetActivitiesCarriesEachRidesAnalysis(t *testing.T) {
 // The structured document rides along only from prompt revision 3 on; an
 // older row still serves its text with no document.
 func TestGetActivitiesCarriesTheDocumentFromPromptRevisionThreeOnly(t *testing.T) {
+	t.Parallel()
+
 	state := activityState("rider-a", time.Hour, 2*time.Hour)
 	document := activities.AnalysisDocument{RideType: "endurance", Headline: "Solid endurance ride", Summary: "Steady effort throughout."}
 	document.NextSession.Advice = "Recover easy tomorrow."
@@ -1272,6 +1390,8 @@ func TestGetActivitiesCarriesTheDocumentFromPromptRevisionThreeOnly(t *testing.T
 }
 
 func TestGetActivitiesReportsAnUnreadableAnalysisStore(t *testing.T) {
+	t.Parallel()
+
 	state := activityState("rider-a", time.Hour)
 	state.analysesErr = errors.New("unreadable")
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
@@ -1304,6 +1424,8 @@ func reanalyseTasks() *fakeTasks {
 // An admin asks again about one ride of the target the list would serve, and the
 // task is started over exactly that ride.
 func TestReanalyseActivityStartsTheTaskOverOneRide(t *testing.T) {
+	t.Parallel()
+
 	tasks := reanalyseTasks()
 	code := postReanalyse(t, newFakeSessions(), derivedRideState(), tasks,
 		"/v1/activities/1/reanalyse?target=rider-a")
@@ -1313,6 +1435,8 @@ func TestReanalyseActivityStartsTheTaskOverOneRide(t *testing.T) {
 }
 
 func TestReanalyseActivityRefusesANonAdminSession(t *testing.T) {
+	t.Parallel()
+
 	tasks := reanalyseTasks()
 	code := postReanalyse(t, nonAdminSessions("rider-a"), derivedRideState(), tasks,
 		"/v1/activities/1/reanalyse")
@@ -1322,6 +1446,8 @@ func TestReanalyseActivityRefusesANonAdminSession(t *testing.T) {
 }
 
 func TestReanalyseActivityAnswersNotFound(t *testing.T) {
+	t.Parallel()
+
 	tests := map[string]struct {
 		tasks  *fakeTasks
 		target string
@@ -1342,6 +1468,8 @@ func TestReanalyseActivityAnswersNotFound(t *testing.T) {
 }
 
 func TestReanalyseActivityRefusesAnIDThatIsNotNumeric(t *testing.T) {
+	t.Parallel()
+
 	tasks := reanalyseTasks()
 	code := postReanalyse(t, newFakeSessions(), derivedRideState(), tasks,
 		"/v1/activities/x/reanalyse?target=rider-a")
@@ -1351,6 +1479,8 @@ func TestReanalyseActivityRefusesAnIDThatIsNotNumeric(t *testing.T) {
 }
 
 func TestReanalyseActivityReportsARefusedStartAndAnUnreadableStore(t *testing.T) {
+	t.Parallel()
+
 	busy := reanalyseTasks()
 	busy.refuse = true
 	assert.Equal(t, http.StatusConflict,
@@ -1369,6 +1499,8 @@ func TestReanalyseActivityReportsARefusedStartAndAnUnreadableStore(t *testing.T)
 
 // Indoor follows the workout type alone, whichever upstream read the ride.
 func TestGetActivitiesMarksIndoorRidesByWorkoutType(t *testing.T) {
+	t.Parallel()
+
 	state := activityState("rider-a", time.Hour, 48*time.Hour)
 	state.activities["rider-a"][1].TypeID = 68
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))

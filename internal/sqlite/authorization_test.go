@@ -3,7 +3,6 @@ package sqlite
 import (
 	"bytes"
 	"errors"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -60,7 +59,7 @@ func TestStoreBindsTokenToTarget(t *testing.T) {
 
 func TestStoreRejectsDifferentEncryptionKey(t *testing.T) {
 	t.Parallel()
-	databasePath := filepath.Join(t.TempDir(), "state.db")
+	databasePath := migratedStateFile(t)
 	store, openErr := Open(t.Context(), databasePath, testKey(1))
 	require.NoError(t, openErr, "Open()")
 	require.NoError(t, store.EnsureTargetOwner(t.Context(), "rider-a"), "EnsureTargetOwner()")

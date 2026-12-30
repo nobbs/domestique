@@ -73,7 +73,7 @@ func settingsHandler(t *testing.T) (*Handler, *staticSettings) {
 	settings := settingsWith(testBasemaps())
 	handler, err := New(
 		&Options{
-			schemaCache:      testSchemaCache,
+			contract:         testContract,
 			Alerts:           &fakeAlerts{},
 			Tasks:            &fakeTasks{},
 			Settings:         settings,
@@ -95,7 +95,7 @@ func settingsHandlerWithTasks(t *testing.T) (*Handler, *fakeTasks) {
 	tasks := &fakeTasks{}
 	handler, err := New(
 		&Options{
-			schemaCache:      testSchemaCache,
+			contract:         testContract,
 			Alerts:           &fakeAlerts{},
 			Tasks:            tasks,
 			Settings:         settingsWith(testBasemaps()),
@@ -129,6 +129,8 @@ func saveSection(t *testing.T, handler *Handler, path, body string) openapi.Sett
 }
 
 func TestGetSettingsServesWhatIsInForce(t *testing.T) {
+	t.Parallel()
+
 	handler, _ := settingsHandler(t)
 
 	view := settingsOf(t, handler, authenticatedRequest(http.MethodGet, settingsPath))
@@ -142,6 +144,8 @@ func TestGetSettingsServesWhatIsInForce(t *testing.T) {
 // The ride model is reported, not edited: a handler with no port reports the
 // built-in source rather than refusing the whole settings document.
 func TestGetSettingsReportsTheRideModelWithoutAPort(t *testing.T) {
+	t.Parallel()
+
 	handler, _ := settingsHandler(t)
 
 	view := settingsOf(t, handler, authenticatedRequest(http.MethodGet, settingsPath))
@@ -150,9 +154,11 @@ func TestGetSettingsReportsTheRideModelWithoutAPort(t *testing.T) {
 }
 
 func TestGetSettingsReportsACalibratedRideModel(t *testing.T) {
+	t.Parallel()
+
 	handler, err := New(
 		&Options{
-			schemaCache:      testSchemaCache,
+			contract:         testContract,
 			Alerts:           &fakeAlerts{},
 			Tasks:            &fakeTasks{},
 			Settings:         settingsWith(testBasemaps()),
@@ -180,6 +186,8 @@ func TestGetSettingsReportsACalibratedRideModel(t *testing.T) {
 
 // Each section is written whole by the endpoint that names it.
 func TestEachSectionIsStoredByItsOwnEndpoint(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		stored func(t *testing.T, values runtimeconfig.Values)
 		name   string
@@ -273,6 +281,8 @@ func TestEachSectionIsStoredByItsOwnEndpoint(t *testing.T) {
 // A section replaces itself and nothing else, which is what lets one page hold
 // a save button per section.
 func TestASectionLeavesEveryOtherSectionAsItWas(t *testing.T) {
+	t.Parallel()
+
 	handler, settings := settingsHandler(t)
 	want := settingsWith(testBasemaps()).Values()
 	want.Surface = runtimeconfig.Surface{Regions: []string{"europe/germany"}, RebuildInterval: 7 * 24 * time.Hour}
@@ -284,6 +294,8 @@ func TestASectionLeavesEveryOtherSectionAsItWas(t *testing.T) {
 // The answer is every setting in force rather than the section just written, so
 // the page's copy is the service's copy without a second read.
 func TestASavedSectionIsAnsweredWithEverySetting(t *testing.T) {
+	t.Parallel()
+
 	handler, _ := settingsHandler(t)
 
 	view := saveSection(t, handler, settingsSurfacePath, surfaceSubmission)
@@ -294,6 +306,8 @@ func TestASavedSectionIsAnsweredWithEverySetting(t *testing.T) {
 // Turning a library on puts it in the order a run reads the libraries in,
 // whatever order they were turned on in.
 func TestLibrariesAreReadInTheirOwnOrderHoweverTheyAreTurnedOn(t *testing.T) {
+	t.Parallel()
+
 	handler, settings := settingsHandler(t)
 
 	saveSection(t, handler, settingsKomootPath, komootSubmission)
@@ -305,6 +319,8 @@ func TestLibrariesAreReadInTheirOwnOrderHoweverTheyAreTurnedOn(t *testing.T) {
 }
 
 func TestALibraryKeptOffWahooIsServedAsSuch(t *testing.T) {
+	t.Parallel()
+
 	handler, _ := settingsHandler(t)
 
 	view := saveSection(t, handler, settingsKomootPath, komootSubmission)
@@ -315,6 +331,8 @@ func TestALibraryKeptOffWahooIsServedAsSuch(t *testing.T) {
 // A library turned off is not read, and the account it was read with stays
 // stored, so turning it back on does not ask for the credentials again.
 func TestALibraryTurnedOffKeepsItsAccount(t *testing.T) {
+	t.Parallel()
+
 	handler, settings := settingsHandler(t)
 	saveSection(t, handler, settingsKomootPath, komootSubmission)
 
@@ -326,6 +344,8 @@ func TestALibraryTurnedOffKeepsItsAccount(t *testing.T) {
 // A credential is written but never read back: the response says it is set, and
 // says nothing else about it.
 func TestASectionStoresItsCredentialsWithoutEverServingThem(t *testing.T) {
+	t.Parallel()
+
 	handler, settings := settingsHandler(t)
 
 	response := httptest.NewRecorder()
@@ -344,6 +364,8 @@ func TestASectionStoresItsCredentialsWithoutEverServingThem(t *testing.T) {
 // The webhook token is a credential like the client secret beside it: written
 // through the Wahoo section, reported only as set, and never served back.
 func TestTheWahooWebhookTokenIsWriteOnly(t *testing.T) {
+	t.Parallel()
+
 	handler, settings := settingsHandler(t)
 
 	response := httptest.NewRecorder()
@@ -371,6 +393,8 @@ func TestTheWahooWebhookTokenIsWriteOnly(t *testing.T) {
 // one left out of an edit keeps its stored value, and one sent empty is the
 // credential being removed.
 func TestOnlyTheCredentialsAnEditCarriesAreWritten(t *testing.T) {
+	t.Parallel()
+
 	handler, settings := settingsHandler(t)
 	saveSection(t, handler, settingsKomootPath, komootSubmission)
 
@@ -386,6 +410,8 @@ func TestOnlyTheCredentialsAnEditCarriesAreWritten(t *testing.T) {
 // The page is told what is still needed, so an operator reads it there rather
 // than finding out from a run that did nothing.
 func TestGetSettingsNamesWhatIsStillNeeded(t *testing.T) {
+	t.Parallel()
+
 	handler, settings := settingsHandler(t)
 	settings.missing = []string{"wahoo.client_id"}
 
@@ -397,6 +423,8 @@ func TestGetSettingsNamesWhatIsStillNeeded(t *testing.T) {
 // merge would let a page that had gone stale write back a field its reader
 // never looked at.
 func TestASectionRejectsAnythingButOneWholeSection(t *testing.T) {
+	t.Parallel()
+
 	bodies := map[string]string{
 		"a missing field":  `{"regions": ["europe/germany"]}`,
 		"an unknown field": `{"regions": ["europe/germany"], "rebuildIntervalSeconds": 604800, "other": 1}`,
@@ -418,6 +446,8 @@ func TestASectionRejectsAnythingButOneWholeSection(t *testing.T) {
 // A stored surface edit starts the index rebuild the new regions or cadence
 // feed.
 func TestSetSurfaceStartsTheIndexRebuild(t *testing.T) {
+	t.Parallel()
+
 	handler, tasks := settingsHandlerWithTasks(t)
 
 	saveSection(t, handler, settingsSurfacePath, surfaceSubmission)
@@ -427,6 +457,8 @@ func TestSetSurfaceStartsTheIndexRebuild(t *testing.T) {
 // A refused edit changed nothing for either pass to consume, so it starts no
 // run.
 func TestARefusedSurfaceEditStartsNoRun(t *testing.T) {
+	t.Parallel()
+
 	handler, tasks := settingsHandlerWithTasks(t)
 
 	response := httptest.NewRecorder()
@@ -440,6 +472,8 @@ func TestARefusedSurfaceEditStartsNoRun(t *testing.T) {
 // that does not read it is refused where it is entered rather than stored
 // somewhere nothing would look for it.
 func TestASectionRefusesACredentialItDoesNotOwn(t *testing.T) {
+	t.Parallel()
+
 	handler, settings := settingsHandler(t)
 	body := `{"regions": ["europe/germany"], "rebuildIntervalSeconds": 604800, "password": "opensesame"}`
 
@@ -453,6 +487,8 @@ func TestASectionRefusesACredentialItDoesNotOwn(t *testing.T) {
 // anything else is refused before a handler is reached and cannot store a
 // library nothing reads or an account nothing owns.
 func TestASourceThatIsNotALibraryIsRefused(t *testing.T) {
+	t.Parallel()
+
 	handler, settings := settingsHandler(t)
 
 	response := httptest.NewRecorder()
@@ -467,6 +503,8 @@ func TestASourceThatIsNotALibraryIsRefused(t *testing.T) {
 // leaves the account it carried unwritten: the page shows the failure and there
 // is nothing stored behind it.
 func TestARefusedSectionStoresNoCredential(t *testing.T) {
+	t.Parallel()
+
 	handler, settings := settingsHandler(t)
 	body := strings.Replace(komootSubmission, `"https://komoot.example.test"`,
 		`"https://komoot.example.test/library"`, 1)
@@ -482,6 +520,8 @@ func TestARefusedSectionStoresNoCredential(t *testing.T) {
 // setting — the same rules, and the same message, the stored values are read
 // back through at startup.
 func TestASectionRefusesASettingThatFailsItsRules(t *testing.T) {
+	t.Parallel()
+
 	handler, settings := settingsHandler(t)
 	body := strings.Replace(notificationsSubmission,
 		`"pushoverBaseUrl": "https://pushover.example.test"`,
@@ -496,6 +536,8 @@ func TestASectionRefusesASettingThatFailsItsRules(t *testing.T) {
 }
 
 func TestASectionReportsAStoreThatCannotBeWritten(t *testing.T) {
+	t.Parallel()
+
 	handler, settings := settingsHandler(t)
 	settings.storeFail = errors.New("disk gone")
 
@@ -507,6 +549,8 @@ func TestASectionReportsAStoreThatCannotBeWritten(t *testing.T) {
 // The basemaps are the one body larger than the cap every other route carries.
 // A list of a dozen basemaps is an ordinary edit and is well past 1 KiB.
 func TestSetBasemapsAcceptsABodyPastTheDefaultCap(t *testing.T) {
+	t.Parallel()
+
 	handler, _ := settingsHandler(t)
 	entries := make([]string, 0, 12)
 	for index := range 12 {
@@ -525,10 +569,12 @@ func TestSetBasemapsAcceptsABodyPastTheDefaultCap(t *testing.T) {
 // the policy on the responses that follow already admits whatever hosts the new
 // style names for its glyphs, sprite, or tiles.
 func TestSetBasemapsReadsTheSavedStyles(t *testing.T) {
+	t.Parallel()
+
 	styleOrigins := &fakeStyleOrigins{}
 	handler, err := New(
 		&Options{
-			schemaCache:      testSchemaCache,
+			contract:         testContract,
 			Alerts:           &fakeAlerts{},
 			Tasks:            &fakeTasks{},
 			Settings:         settingsWith(testBasemaps()),
@@ -552,6 +598,8 @@ func TestSetBasemapsReadsTheSavedStyles(t *testing.T) {
 
 // Every other route keeps the cap it is right to have.
 func TestOnlyTheBasemapsPathCarriesTheLargerBody(t *testing.T) {
+	t.Parallel()
+
 	assert.Equal(t, int64(maximumSettingsBytes), requestLimit(basemapsPath), "the basemaps path")
 	assert.Equal(t, int64(maximumRequestBytes), requestLimit(settingsSurfacePath), "every other path")
 }
@@ -559,6 +607,8 @@ func TestOnlyTheBasemapsPathCarriesTheLargerBody(t *testing.T) {
 // The basemap list the page reads and the origins the policy names both come
 // off the live settings, so an edit reaches them without a restart.
 func TestEditedBasemapsReachTheConfigAndThePolicy(t *testing.T) {
+	t.Parallel()
+
 	handler, _ := settingsHandler(t)
 	saveSection(t, handler, basemapsPath, basemapsSubmission)
 
@@ -576,7 +626,7 @@ func alertsHandler(t *testing.T, catalogue ...AlertSetting) (*Handler, *fakeAler
 	alerts := &fakeAlerts{catalogue: catalogue}
 	handler, err := New(
 		&Options{
-			schemaCache:      testSchemaCache,
+			contract:         testContract,
 			Settings:         settingsWith(testBasemaps()),
 			Alerts:           alerts,
 			Tasks:            &fakeTasks{},
@@ -593,6 +643,8 @@ func alertsHandler(t *testing.T, catalogue ...AlertSetting) (*Handler, *fakeAler
 // The page draws the matrix from what the settings carry, so every alert the
 // service can raise has to be in there whether or not anyone has ruled on it.
 func TestGetSettingsCarriesEveryAlertTheServiceCanRaise(t *testing.T) {
+	t.Parallel()
+
 	handler, _ := alertsHandler(t,
 		AlertSetting{Task: "sync", Alert: "failed", Enabled: true},
 		AlertSetting{Task: "surface:index", Alert: "failed", Decided: true},
@@ -606,6 +658,8 @@ func TestGetSettingsCarriesEveryAlertTheServiceCanRaise(t *testing.T) {
 }
 
 func TestGetSettingsSendsAnEmptyAlertMatrixAsAList(t *testing.T) {
+	t.Parallel()
+
 	handler, _ := alertsHandler(t)
 
 	view := settingsOf(t, handler, authenticatedRequest(http.MethodGet, settingsPath))
@@ -614,6 +668,8 @@ func TestGetSettingsSendsAnEmptyAlertMatrixAsAList(t *testing.T) {
 }
 
 func TestSetAlertsRecordsWhatWasDecided(t *testing.T) {
+	t.Parallel()
+
 	handler, alerts := alertsHandler(t,
 		AlertSetting{Task: "sync", Alert: "failed", Enabled: true},
 		AlertSetting{Task: "surface:index", Alert: "failed", Enabled: true},
@@ -634,6 +690,8 @@ func TestSetAlertsRecordsWhatWasDecided(t *testing.T) {
 // A decision about an alert nothing raises would store a row nobody reads and
 // draw a switch on the page that does nothing.
 func TestSetAlertsRefusesAnAlertNothingRaises(t *testing.T) {
+	t.Parallel()
+
 	handler, alerts := alertsHandler(t, AlertSetting{Task: "sync", Alert: "failed"})
 
 	response := httptest.NewRecorder()
@@ -648,6 +706,8 @@ func TestSetAlertsRefusesAnAlertNothingRaises(t *testing.T) {
 }
 
 func TestSetAlertsReportsAStoreThatCannotBeWritten(t *testing.T) {
+	t.Parallel()
+
 	handler, alerts := alertsHandler(t, AlertSetting{Task: "sync", Alert: "failed"})
 	alerts.err = errors.New("disk gone")
 
@@ -659,6 +719,8 @@ func TestSetAlertsReportsAStoreThatCannotBeWritten(t *testing.T) {
 }
 
 func TestSetTimezoneStoresTheZoneAndAnswersWithIt(t *testing.T) {
+	t.Parallel()
+
 	handler, settings := settingsHandler(t)
 
 	view := saveSection(t, handler, settingsTimezonePath, `{"timezone": "Europe/Lisbon"}`)
@@ -670,6 +732,8 @@ func TestSetTimezoneStoresTheZoneAndAnswersWithIt(t *testing.T) {
 // A zone this service cannot load has no local time, so a schedule reading it
 // would have no time to run at. It is refused where it is entered.
 func TestSetTimezoneRefusesAZoneItCannotLoad(t *testing.T) {
+	t.Parallel()
+
 	handler, settings := settingsHandler(t)
 
 	response := httptest.NewRecorder()
@@ -711,6 +775,8 @@ func settingsRequest(method, path, body string) *http.Request {
 // The settings are the whole service's, not one rider's: they carry the Wahoo
 // application, the source accounts, and what every run is held to.
 func TestSettingsRefuseANonAdminSession(t *testing.T) {
+	t.Parallel()
+
 	for _, operation := range adminOnlySettingsOperations() {
 		t.Run(operation.name, func(t *testing.T) {
 			handler := handlerFor(t, nonAdminSessions("rider-a"), &fakeOAuth{}, &fakeState{}, nil)
@@ -725,6 +791,8 @@ func TestSettingsRefuseANonAdminSession(t *testing.T) {
 }
 
 func TestSettingsStillAnswerAnAdminSession(t *testing.T) {
+	t.Parallel()
+
 	for _, operation := range adminOnlySettingsOperations() {
 		t.Run(operation.name, func(t *testing.T) {
 			// The alert matrix refuses an alert no task raises, so this one

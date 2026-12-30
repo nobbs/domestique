@@ -30,11 +30,19 @@ const readinessTag = "readiness"
 // refused it describes the check it has to defeat.
 var errForeignOrigin = errors.New("request origin is not permitted")
 
-// servedSpec is the contract this listener enforces: the source document minus
-// the operations the readiness listener owns. The generated router is produced
-// with exclude-tags and never registers /readyz, so a validator built from the
-// unfiltered document would accept a request the router could not answer.
-func servedSpec() (*v3.Document, error) {
+// servedContract is the parsed document and its compiled schemas. Neither
+// depends on a handler, so any number of handlers may share one.
+type servedContract struct {
+	spec    *v3.Document
+	schemas cache.SchemaCache
+}
+
+// newServedContract reads the contract this listener enforces: the source
+// document minus the operations the readiness listener owns. The generated
+// router is produced with exclude-tags and never registers /readyz, so a
+// validator built from the unfiltered document would accept a request the
+// router could not answer.
+func newServedContract() (*servedContract, error) {
 	document, err := libopenapi.NewDocument(api.OpenAPISpec())
 	if err != nil {
 		return nil, fmt.Errorf("reading the source contract: %w", err)
@@ -58,7 +66,7 @@ func servedSpec() (*v3.Document, error) {
 		}
 	}
 
-	return &model.Model, nil
+	return &servedContract{spec: &model.Model, schemas: cache.NewDefaultCache()}, nil
 }
 
 func removeReadinessOperation(operation **v3.Operation) {
@@ -71,17 +79,17 @@ func removeReadinessOperation(operation **v3.Operation) {
 // requests to the document: path and header bounds, request bodies, and the
 // provenance requirement that used to be a hand-written table of paths. The
 // handlers validate query parameters.
-func (h *Handler) useContractValidation(schemaCache cache.SchemaCache) error {
-	spec, err := servedSpec()
+func (h *Handler) useContractValidation(contract *servedContract) error {
+	var err error
+	if contract == nil {
+		contract, err = newServedContract()
+	}
 	if err != nil {
 		return err
 	}
-	if schemaCache == nil {
-		schemaCache = cache.NewDefaultCache()
-	}
 	contractValidator := validator.NewValidatorFromV3Model(
-		spec,
-		config.WithSchemaCache(schemaCache),
+		contract.spec,
+		config.WithSchemaCache(contract.schemas),
 		config.WithAuthenticationFunc(h.authenticateScheme),
 		// Weather points are repeated query parameters whose values contain commas,
 		// which libopenapi-validator treats as array delimiters even when exploded.

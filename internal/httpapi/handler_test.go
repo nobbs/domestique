@@ -158,6 +158,8 @@ func testBasemapsWithDark() []runtimeconfig.Basemap {
 }
 
 func TestHandlerGatesStateAndKeepsHealthLocal(t *testing.T) {
+	t.Parallel()
+
 	handler := newTestHandler(t)
 	health := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/healthz", http.NoBody)
 	healthResponse := httptest.NewRecorder()
@@ -183,6 +185,8 @@ func TestHandlerGatesStateAndKeepsHealthLocal(t *testing.T) {
 // sign-in and the public build artefacts, and it authenticates with the Wahoo
 // application's own shared token instead — see routes_webhooks_test.go.
 func TestHandlerGatesEveryNonHealthRoute(t *testing.T) {
+	t.Parallel()
+
 	handler := newTestHandler(t)
 	// A session the service no longer admits — revoked, expired, or for a
 	// subject taken off the allowlist — must be refused everywhere too.
@@ -230,6 +234,8 @@ func TestHandlerGatesEveryNonHealthRoute(t *testing.T) {
 // document that started it, so a worker served to anyone is handed a policy
 // naming no tile origin — and MapLibre fetches every tile inside it.
 func TestTheMapWorkerIsServedOnlyToAnIdentityAndNamesTheTileOrigins(t *testing.T) {
+	t.Parallel()
+
 	handler := newTestHandler(t)
 	const worker = "/worker/maplibre-gl-worker-abc123.js"
 
@@ -256,6 +262,8 @@ func TestTheMapWorkerIsServedOnlyToAnIdentityAndNamesTheTileOrigins(t *testing.T
 // a build artefact is: the header travels with it, and naming the configured map
 // there hands the origins to whoever asked rather than to a reader.
 func TestARefusedRequestIsNotToldWhichMapIsConfigured(t *testing.T) {
+	t.Parallel()
+
 	handler := newTestHandler(t)
 
 	for _, path := range []string{"/", "/settings", "/v1/status", "/worker/maplibre-gl-worker-abc123.js"} {
@@ -273,6 +281,8 @@ func TestARefusedRequestIsNotToldWhichMapIsConfigured(t *testing.T) {
 // The sign-in page is the application bundle, so what it names is fetched
 // before any identity exists. These carry build output and no state.
 func TestBuildArtefactsAreServedWithoutASession(t *testing.T) {
+	t.Parallel()
+
 	handler := newTestHandler(t)
 
 	for _, path := range []string{
@@ -304,6 +314,8 @@ func TestBuildArtefactsAreServedWithoutASession(t *testing.T) {
 }
 
 func TestBrowserUIRoutesAreRegistered(t *testing.T) {
+	t.Parallel()
+
 	handler := newTestHandler(t)
 	paths := []string{
 		"/assets/app.js",
@@ -333,6 +345,8 @@ func TestBrowserUIRoutesAreRegistered(t *testing.T) {
 }
 
 func TestHandlerServesStageGeometryAsGeoJSON(t *testing.T) {
+	t.Parallel()
+
 	state := &fakeState{
 		summaries: []route.Summary{{
 			Provider:      route.ProviderVeloPlanner,
@@ -363,6 +377,8 @@ func TestHandlerServesStageGeometryAsGeoJSON(t *testing.T) {
 // geometry it was measured against, passed through verbatim exactly as the
 // coordinates already are.
 func TestHandlerServesCumulativeSecondsWithGeometry(t *testing.T) {
+	t.Parallel()
+
 	state := &fakeState{
 		summaries: []route.Summary{{
 			Provider:      route.ProviderVeloPlanner,
@@ -388,6 +404,8 @@ func TestHandlerServesCumulativeSecondsWithGeometry(t *testing.T) {
 // series, on the same terms an unpredicted stage omits movingSeconds on
 // /v1/routes.
 func TestHandlerOmitsCumulativeSecondsWhenNothingHasPredictedThem(t *testing.T) {
+	t.Parallel()
+
 	state := &fakeState{
 		summaries: []route.Summary{{
 			Provider:      route.ProviderVeloPlanner,
@@ -406,6 +424,8 @@ func TestHandlerOmitsCumulativeSecondsWhenNothingHasPredictedThem(t *testing.T) 
 }
 
 func TestHandlerServesTheStoredSurfaceWithGeometry(t *testing.T) {
+	t.Parallel()
+
 	state := surfaceState()
 	handler := newHandler(t, &fakeOAuth{}, state)
 
@@ -425,6 +445,8 @@ func TestHandlerServesTheStoredSurfaceWithGeometry(t *testing.T) {
 // whose matched length is zero, because that is what tells a client the question
 // was answered — an absent surface would say it never was.
 func TestHandlerServesAnUnsurveyedSurfaceAsClassified(t *testing.T) {
+	t.Parallel()
+
 	state := surfaceState()
 	state.surfaceRanges = json.RawMessage(`[{"kind":"unknown","startIndex":0,"endIndex":1}]`)
 	state.surfaceMetres = 0
@@ -445,6 +467,8 @@ func TestHandlerServesAnUnsurveyedSurfaceAsClassified(t *testing.T) {
 // measured against an earlier plan of the same stage must not be served against
 // the current line.
 func TestHandlerOmitsASurfaceMeasuredAgainstOtherGeometry(t *testing.T) {
+	t.Parallel()
+
 	state := surfaceState()
 	state.surfaceHash = "earlier-hash"
 	handler := newHandler(t, &fakeOAuth{}, state)
@@ -456,6 +480,8 @@ func TestHandlerOmitsASurfaceMeasuredAgainstOtherGeometry(t *testing.T) {
 }
 
 func TestHandlerReportsUnreadableSurfaceStateAsUnavailable(t *testing.T) {
+	t.Parallel()
+
 	state := surfaceState()
 	state.surfaceErr = errors.New("state unavailable")
 	handler := newHandler(t, &fakeOAuth{}, state)
@@ -483,6 +509,8 @@ func surfaceState() *fakeState {
 }
 
 func TestHandlerReportsMissingGeometryAsNotFound(t *testing.T) {
+	t.Parallel()
+
 	handler := newHandler(t, &fakeOAuth{}, &fakeState{})
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, authenticatedRequest(http.MethodGet, "/v1/providers/veloplanner/sourceRoutes/99/routes/1/geometry"))
@@ -494,6 +522,8 @@ func TestHandlerReportsMissingGeometryAsNotFound(t *testing.T) {
 // stage stored under a different provider is found rather than refused for
 // naming one the handler has not special-cased.
 func TestHandlerServesAStageStoredUnderAnyProvider(t *testing.T) {
+	t.Parallel()
+
 	state := &fakeState{summaries: []route.Summary{{
 		Provider:      route.ProviderKomoot,
 		SourceRouteID: 7, StageOrder: 1, SourceRouteName: "Trail", PointCount: 2,
@@ -511,6 +541,8 @@ func TestHandlerServesAStageStoredUnderAnyProvider(t *testing.T) {
 // "abc", "0" and "-1" are all malformed requests rather than missing stages;
 // only a well-formed identifier naming nothing stored is a 404.
 func TestHandlerRejectsMalformedStageIdentifiers(t *testing.T) {
+	t.Parallel()
+
 	handler := newTestHandler(t)
 	for path, want := range map[string]int{
 		"/v1/providers/veloplanner/sourceRoutes/0/routes/1":           http.StatusBadRequest,
@@ -529,6 +561,8 @@ func TestHandlerRejectsMalformedStageIdentifiers(t *testing.T) {
 }
 
 func TestHandlerListsStagesWithoutGeometry(t *testing.T) {
+	t.Parallel()
+
 	state := &fakeState{summaries: []route.Summary{{
 		SourceRouteID: 3, StageOrder: 1, SourceRouteName: "Sunday", PointCount: 2, DistanceMetres: 900,
 	}}}
@@ -546,6 +580,8 @@ func TestHandlerListsStagesWithoutGeometry(t *testing.T) {
 // aggregate geometry facts, but only once something has actually predicted it
 // — a stage nothing has predicted must not read as a zero-second ride.
 func TestHandlerServesPredictedMovingTimeWhenPresent(t *testing.T) {
+	t.Parallel()
+
 	movingSeconds := 1234.5
 	state := &fakeState{summaries: []route.Summary{{
 		SourceRouteID: 3, StageOrder: 1, SourceRouteName: "Sunday", PointCount: 2, DistanceMetres: 900,
@@ -560,6 +596,8 @@ func TestHandlerServesPredictedMovingTimeWhenPresent(t *testing.T) {
 }
 
 func TestHandlerOmitsMovingTimeWhenNothingHasPredictedIt(t *testing.T) {
+	t.Parallel()
+
 	state := &fakeState{summaries: []route.Summary{{
 		SourceRouteID: 3, StageOrder: 1, SourceRouteName: "Sunday", PointCount: 2, DistanceMetres: 900,
 	}}}
@@ -575,6 +613,8 @@ func TestHandlerOmitsMovingTimeWhenNothingHasPredictedIt(t *testing.T) {
 // it describes the profile, not any one stage, so every stage that has a
 // prediction carries the same validation object.
 func TestHandlerServesValidationAlongsideAPredictedStage(t *testing.T) {
+	t.Parallel()
+
 	movingSeconds := 1234.5
 	state := &fakeState{summaries: []route.Summary{{
 		SourceRouteID: 3, StageOrder: 1, SourceRouteName: "Sunday", PointCount: 2, DistanceMetres: 900,
@@ -599,6 +639,8 @@ func TestHandlerServesValidationAlongsideAPredictedStage(t *testing.T) {
 // A stage nothing has predicted has no number for the validation to qualify,
 // even when the loaded profile carries one.
 func TestHandlerOmitsValidationWhenTheStageHasNoPrediction(t *testing.T) {
+	t.Parallel()
+
 	state := &fakeState{summaries: []route.Summary{{
 		SourceRouteID: 3, StageOrder: 1, SourceRouteName: "Sunday", PointCount: 2, DistanceMetres: 900,
 	}}}
@@ -615,6 +657,8 @@ func TestHandlerOmitsValidationWhenTheStageHasNoPrediction(t *testing.T) {
 // The mirror case: no configured profile, or one with no measured benchmark
 // result, must not fabricate a validation object even for a predicted stage.
 func TestHandlerOmitsValidationWhenNoneIsConfigured(t *testing.T) {
+	t.Parallel()
+
 	movingSeconds := 1234.5
 	state := &fakeState{summaries: []route.Summary{{
 		SourceRouteID: 3, StageOrder: 1, SourceRouteName: "Sunday", PointCount: 2, DistanceMetres: 900,
@@ -633,6 +677,8 @@ func TestHandlerOmitsValidationWhenNoneIsConfigured(t *testing.T) {
 // model reloaded after that edit qualifies the very next response, without a
 // restart in between.
 func TestHandlerServesTheProfileLoadedNow(t *testing.T) {
+	t.Parallel()
+
 	movingSeconds := 1234.5
 	state := &fakeState{summaries: []route.Summary{{
 		SourceRouteID: 3, StageOrder: 1, SourceRouteName: "Sunday", PointCount: 2, DistanceMetres: 900,
@@ -650,6 +696,8 @@ func TestHandlerServesTheProfileLoadedNow(t *testing.T) {
 }
 
 func TestHandlerServesTileStyleConfiguration(t *testing.T) {
+	t.Parallel()
+
 	handler := newTestHandler(t)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, authenticatedRequest(http.MethodGet, "/v1/webui/config"))
@@ -664,6 +712,8 @@ func TestHandlerServesTileStyleConfiguration(t *testing.T) {
 }
 
 func TestHandlerNamesTheIdentityTheGateLetThrough(t *testing.T) {
+	t.Parallel()
+
 	handler := newTestHandler(t)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, authenticatedRequest(http.MethodGet, "/v1/webui/config"))
@@ -686,6 +736,8 @@ func TestHandlerNamesTheIdentityTheGateLetThrough(t *testing.T) {
 // shared settings that carry it, so the page can bucket in the zone the
 // service itself reads local time in.
 func TestWebUIConfigNamesTheServiceTimezone(t *testing.T) {
+	t.Parallel()
+
 	handler := newTestHandler(t)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, authenticatedRequest(http.MethodGet, "/v1/webui/config"))
@@ -701,6 +753,8 @@ func TestWebUIConfigNamesTheServiceTimezone(t *testing.T) {
 // The admin claim reaches the browser too, so the UI can tell a rider from an
 // admin without a second request.
 func TestWebUIConfigReflectsTheAdminClaim(t *testing.T) {
+	t.Parallel()
+
 	for name, admin := range map[string]bool{"admin": true, "non-admin": false} {
 		t.Run(name, func(t *testing.T) {
 			sessions := newFakeSessions()
@@ -723,9 +777,11 @@ func TestWebUIConfigReflectsTheAdminClaim(t *testing.T) {
 }
 
 func TestHandlerServesEveryConfiguredBasemapInOrder(t *testing.T) {
+	t.Parallel()
+
 	handler, err := New(
 		&Options{
-			schemaCache:      testSchemaCache,
+			contract:         testContract,
 			Alerts:           &fakeAlerts{},
 			Tasks:            &fakeTasks{},
 			Settings:         settingsWith(twoProviderBasemaps()),
@@ -760,9 +816,11 @@ func TestHandlerServesEveryConfiguredBasemapInOrder(t *testing.T) {
 }
 
 func TestHandlerOmitsAnUnconfiguredDarkTileStyle(t *testing.T) {
+	t.Parallel()
+
 	handler, err := New(
 		&Options{
-			schemaCache:      testSchemaCache,
+			contract:         testContract,
 			Alerts:           &fakeAlerts{},
 			Tasks:            &fakeTasks{},
 			Settings:         settingsWith(testBasemaps()),
@@ -781,9 +839,11 @@ func TestHandlerOmitsAnUnconfiguredDarkTileStyle(t *testing.T) {
 }
 
 func TestHandlerOmitsAnUnconfiguredSourceBaseURL(t *testing.T) {
+	t.Parallel()
+
 	handler, err := New(
 		&Options{
-			schemaCache:      testSchemaCache,
+			contract:         testContract,
 			Alerts:           &fakeAlerts{},
 			Tasks:            &fakeTasks{},
 			Settings:         settingsWith(testBasemaps()),
@@ -802,11 +862,13 @@ func TestHandlerOmitsAnUnconfiguredSourceBaseURL(t *testing.T) {
 }
 
 func TestHandlerServesEveryConfiguredSourceKeyedByProvider(t *testing.T) {
+	t.Parallel()
+
 	handler, err := New(
 		&Options{
-			schemaCache: testSchemaCache,
-			Alerts:      &fakeAlerts{},
-			Tasks:       &fakeTasks{},
+			contract: testContract,
+			Alerts:   &fakeAlerts{},
+			Tasks:    &fakeTasks{},
 			Settings: withSources(settingsWith(testBasemaps()),
 				runtimeconfig.Source{Provider: route.ProviderVeloPlanner, BaseURL: testSourceBaseURL},
 				runtimeconfig.Source{Provider: route.ProviderKomoot, BaseURL: testKomootBaseURL},
@@ -829,6 +891,8 @@ func TestHandlerServesEveryConfiguredSourceKeyedByProvider(t *testing.T) {
 }
 
 func TestHandlerNamesTheBuildItIsRunning(t *testing.T) {
+	t.Parallel()
+
 	revision := strings.Repeat("ab", 20)
 	digest := "sha256:" + strings.Repeat("cd", 32)
 	handler := newHandlerWithBuild(t, revision, digest)
@@ -848,6 +912,8 @@ func TestHandlerNamesTheBuildItIsRunning(t *testing.T) {
 }
 
 func TestHandlerSaysNothingAboutAnUninjectedBuild(t *testing.T) {
+	t.Parallel()
+
 	handler := newHandlerWithBuild(t, "", "")
 
 	response := httptest.NewRecorder()
@@ -859,6 +925,8 @@ func TestHandlerSaysNothingAboutAnUninjectedBuild(t *testing.T) {
 }
 
 func TestHandlerRefusesToPublishABuildStampThatIsNotOne(t *testing.T) {
+	t.Parallel()
+
 	digest := "sha256:" + strings.Repeat("cd", 32)
 
 	// Dropped rather than served: a truncated or wrong revision becomes a link
@@ -898,7 +966,7 @@ func newHandlerWithBuild(t *testing.T, revision, imageDigest string) *Handler {
 
 	handler, err := New(
 		&Options{
-			schemaCache:      testSchemaCache,
+			contract:         testContract,
 			Alerts:           &fakeAlerts{},
 			Tasks:            &fakeTasks{},
 			Settings:         settingsWith(testBasemaps()),
@@ -918,9 +986,11 @@ func newHandlerWithBuild(t *testing.T, revision, imageDigest string) *Handler {
 // single-origin assertion above: the policy has to admit each provider offered,
 // or a reader who switches gets a blank map and a console full of refusals.
 func TestHandlerNamesEveryBasemapOriginInThePolicy(t *testing.T) {
+	t.Parallel()
+
 	handler, err := New(
 		&Options{
-			schemaCache:      testSchemaCache,
+			contract:         testContract,
 			Alerts:           &fakeAlerts{},
 			Tasks:            &fakeTasks{},
 			Settings:         settingsWith(twoProviderBasemaps()),
@@ -966,12 +1036,14 @@ func (f *fakeStyleOrigins) Refresh(context.Context) { f.refreshes++ }
 // policy naming only the configured origin leaves the reader a map with no
 // labels and no streets.
 func TestHandlerNamesTheHostsAStyleReachesBeyondItsOwn(t *testing.T) {
+	t.Parallel()
+
 	handler, err := New(
 		&Options{
-			schemaCache: testSchemaCache,
-			Alerts:      &fakeAlerts{},
-			Tasks:       &fakeTasks{},
-			Settings:    settingsWith([]runtimeconfig.Basemap{{Name: "Streets", StyleURL: testTileStyleURL}}),
+			contract: testContract,
+			Alerts:   &fakeAlerts{},
+			Tasks:    &fakeTasks{},
+			Settings: settingsWith([]runtimeconfig.Basemap{{Name: "Streets", StyleURL: testTileStyleURL}}),
 			StyleOrigins: &fakeStyleOrigins{origins: []string{
 				"https://fonts.example.test",
 				// Already the configured entry's own origin, so it must not be
@@ -1003,9 +1075,11 @@ func TestHandlerNamesTheHostsAStyleReachesBeyondItsOwn(t *testing.T) {
 // A style's hosts are configuration too, and are held to the same rule the
 // configured origins are: nothing served before an identity exists names one.
 func TestHandlerWithholdsAStylesFurtherHostsBeforeAnIdentityExists(t *testing.T) {
+	t.Parallel()
+
 	handler, err := New(
 		&Options{
-			schemaCache:      testSchemaCache,
+			contract:         testContract,
 			Alerts:           &fakeAlerts{},
 			Tasks:            &fakeTasks{},
 			Settings:         settingsWith([]runtimeconfig.Basemap{{Name: "Streets", StyleURL: testTileStyleURL}}),
@@ -1026,11 +1100,13 @@ func TestHandlerWithholdsAStylesFurtherHostsBeforeAnIdentityExists(t *testing.T)
 }
 
 func TestHandlerNamesOneOriginOnceForTwoBasemapsSharingIt(t *testing.T) {
+	t.Parallel()
+
 	handler, err := New(
 		&Options{
-			schemaCache: testSchemaCache,
-			Alerts:      &fakeAlerts{},
-			Tasks:       &fakeTasks{},
+			contract: testContract,
+			Alerts:   &fakeAlerts{},
+			Tasks:    &fakeTasks{},
 			Settings: settingsWith([]runtimeconfig.Basemap{
 				{Name: "Streets", StyleURL: testTileStyleURL},
 				{Name: "Outdoors", StyleURL: "https://tiles.example.test/styles/outdoors"},
@@ -1053,11 +1129,13 @@ func TestHandlerNamesOneOriginOnceForTwoBasemapsSharingIt(t *testing.T) {
 // insignificant. A dark style differing only by host case is on the origin a
 // browser would use, and must not fail startup after passing that check.
 func TestHandlerAcceptsADarkStyleOnItsOriginRegardlessOfHostCase(t *testing.T) {
+	t.Parallel()
+
 	handler, err := New(
 		&Options{
-			schemaCache: testSchemaCache,
-			Alerts:      &fakeAlerts{},
-			Tasks:       &fakeTasks{},
+			contract: testContract,
+			Alerts:   &fakeAlerts{},
+			Tasks:    &fakeTasks{},
 			Settings: settingsWith([]runtimeconfig.Basemap{{
 				Name:         "Streets",
 				StyleURL:     testTileStyleURL,
@@ -1078,6 +1156,8 @@ func TestHandlerAcceptsADarkStyleOnItsOriginRegardlessOfHostCase(t *testing.T) {
 }
 
 func TestHandlerSetsPolicyAndCacheHeaders(t *testing.T) {
+	t.Parallel()
+
 	handler := newTestHandler(t)
 
 	api := httptest.NewRecorder()
@@ -1126,6 +1206,8 @@ func TestHandlerSetsPolicyAndCacheHeaders(t *testing.T) {
 }
 
 func TestHandlerServesTheApplicationDocumentForDeepLinks(t *testing.T) {
+	t.Parallel()
+
 	handler := newTestHandler(t)
 	for _, path := range []string{
 		"/", "/routes/veloplanner/12/1", "/catalogue", "/account", "/account/sync",
@@ -1141,6 +1223,8 @@ func TestHandlerServesTheApplicationDocumentForDeepLinks(t *testing.T) {
 }
 
 func TestHandlerRunsCallerBoundOAuthFlow(t *testing.T) {
+	t.Parallel()
+
 	oauthService := &fakeOAuth{location: "https://wahoo.example.test/oauth/authorize"}
 	handler := newHandler(t, oauthService, &fakeState{})
 	startResponse := httptest.NewRecorder()
@@ -1161,6 +1245,8 @@ func TestHandlerRunsCallerBoundOAuthFlow(t *testing.T) {
 // the mark. Both halves, because the stage has to be read again before it can be
 // written again.
 func TestHandlerReprocessesOneStageAndStartsARun(t *testing.T) {
+	t.Parallel()
+
 	state := surfaceState()
 	handler := newHandlerWithSync(t, &fakeOAuth{}, state, &fakeSync{accepted: true})
 	tasks, ok := handler.tasks.(*fakeTasks)
@@ -1178,6 +1264,8 @@ func TestHandlerReprocessesOneStageAndStartsARun(t *testing.T) {
 // A run already in flight may be past this stage or may not include it, so the
 // request waits for a pass that will honour it rather than being lost.
 func TestHandlerKeepsAReprocessRequestWhenARunIsAlreadyActive(t *testing.T) {
+	t.Parallel()
+
 	state := surfaceState()
 	handler := newHandlerWithSync(t, &fakeOAuth{}, state, &fakeSync{})
 
@@ -1188,6 +1276,8 @@ func TestHandlerKeepsAReprocessRequestWhenARunIsAlreadyActive(t *testing.T) {
 }
 
 func TestHandlerReportsAnUnknownStageForReprocessingAsNotFound(t *testing.T) {
+	t.Parallel()
+
 	trigger := &fakeSync{accepted: true}
 	handler := newHandlerWithSync(t, &fakeOAuth{}, &fakeState{}, trigger)
 
@@ -1201,6 +1291,8 @@ func TestHandlerReportsAnUnknownStageForReprocessingAsNotFound(t *testing.T) {
 // budget on a route every rider reads, so it is the operator's to ask for.
 // Both legacy redirect paths reach the same guard as the canonical path.
 func TestReprocessRefusesANonAdminSession(t *testing.T) {
+	t.Parallel()
+
 	for _, target := range []string{
 		"/v1/providers/veloplanner/sourceRoutes/12/routes/1/reprocess",
 		"/v1/providers/veloplanner/routes/12/stages/1/reprocess",
@@ -1222,6 +1314,8 @@ func TestReprocessRefusesANonAdminSession(t *testing.T) {
 // The admin documents are not served to a rider at all: not found rather than
 // forbidden, since a document is not one of the contract's operations.
 func TestAdminDocumentsAnswerNotFoundToANonAdmin(t *testing.T) {
+	t.Parallel()
+
 	for _, path := range []string{"/admin", "/admin/tasks", "/admin/service"} {
 		t.Run(path, func(t *testing.T) {
 			handler := handlerFor(t, nonAdminSessions("rider-a"), &fakeOAuth{}, &fakeState{}, nil)
@@ -1235,6 +1329,8 @@ func TestAdminDocumentsAnswerNotFoundToANonAdmin(t *testing.T) {
 }
 
 func TestAdminDocumentsAreServedToAnAdmin(t *testing.T) {
+	t.Parallel()
+
 	for _, path := range []string{"/admin", "/admin/tasks", "/admin/service"} {
 		t.Run(path, func(t *testing.T) {
 			handler := newTestHandler(t)
@@ -1252,6 +1348,8 @@ func TestAdminDocumentsAreServedToAnAdmin(t *testing.T) {
 // to the same stage under veloplanner, preserving suffix and method.
 // The pages Account replaced are gone, not redirected.
 func TestRemovedSyncAndSettingsDocumentsAnswerNotFound(t *testing.T) {
+	t.Parallel()
+
 	handler := newTestHandler(t)
 	for _, path := range []string{"/sync", "/settings", "/settings/tasks", "/volume"} {
 		t.Run(path, func(t *testing.T) {
@@ -1264,6 +1362,8 @@ func TestRemovedSyncAndSettingsDocumentsAnswerNotFound(t *testing.T) {
 }
 
 func TestHandlerRedirectsLegacyStagePaths(t *testing.T) {
+	t.Parallel()
+
 	trigger := &fakeSync{accepted: true}
 	handler := newHandlerWithSync(t, &fakeOAuth{}, &fakeState{}, trigger)
 
@@ -1313,6 +1413,8 @@ func TestHandlerRedirectsLegacyStagePaths(t *testing.T) {
 // The legacy browser address redirects the same way, to the address a link
 // shared after a second provider existed would have used.
 func TestHandlerRedirectsLegacyBrowserRoute(t *testing.T) {
+	t.Parallel()
+
 	handler := newTestHandler(t)
 
 	response := httptest.NewRecorder()
@@ -1325,6 +1427,8 @@ func TestHandlerRedirectsLegacyBrowserRoute(t *testing.T) {
 // could never resolve. API paths return a contract validation error; browser
 // navigation treats the malformed address as not found.
 func TestHandlerRejectsMalformedLegacyStagePaths(t *testing.T) {
+	t.Parallel()
+
 	handler := newTestHandler(t)
 
 	for _, test := range []struct {
@@ -1347,6 +1451,8 @@ func TestHandlerRejectsMalformedLegacyStagePaths(t *testing.T) {
 // configured is accepted here and does no work in the service. The guard that
 // matters is there; see TestServiceClearTargetSkipsAnUnconfiguredTarget.
 func TestHandlerPassesAnUnconfiguredTargetThroughToTheTask(t *testing.T) {
+	t.Parallel()
+
 	handler := newHandlerWithSync(t, &fakeOAuth{}, &fakeState{}, &fakeSync{accepted: true})
 	tasks, ok := handler.tasks.(*fakeTasks)
 	require.True(t, ok, "the handler was not built over a fake task list")
@@ -1360,6 +1466,8 @@ func TestHandlerPassesAnUnconfiguredTargetThroughToTheTask(t *testing.T) {
 }
 
 func TestSetTaskScheduleSwitchesOneTask(t *testing.T) {
+	t.Parallel()
+
 	handler, _ := tasksHandler(t,
 		RegisteredTask{Name: "sync:source", Scheduled: true, Enabled: true},
 		RegisteredTask{Name: "sync:target", Scheduled: true, Enabled: true},
@@ -1375,6 +1483,8 @@ func TestSetTaskScheduleSwitchesOneTask(t *testing.T) {
 }
 
 func TestSetTaskScheduleRefusesANameThisBuildDoesNotRegister(t *testing.T) {
+	t.Parallel()
+
 	handler, _ := tasksHandler(t, RegisteredTask{Name: "sync:source"})
 
 	response := httptest.NewRecorder()
@@ -1389,6 +1499,8 @@ func TestSetTaskScheduleRefusesANameThisBuildDoesNotRegister(t *testing.T) {
 // request validator; without that, a missing bool would decode as false and
 // switch the task off.
 func TestSetTaskScheduleRefusesAnythingButOneWholeSwitch(t *testing.T) {
+	t.Parallel()
+
 	for _, body := range []string{`{}`, `{"enabled": true, "other": 1}`, "not json", `{"enabled":true}{"enabled":false}`} {
 		handler, _ := tasksHandler(t, RegisteredTask{Name: "sync:source"})
 		response := httptest.NewRecorder()
@@ -1400,6 +1512,8 @@ func TestSetTaskScheduleRefusesAnythingButOneWholeSwitch(t *testing.T) {
 }
 
 func TestSetTaskScheduleReportsAStoreThatCannotBeWritten(t *testing.T) {
+	t.Parallel()
+
 	handler, tasks := tasksHandler(t, RegisteredTask{Name: "sync:source"})
 	tasks.scheduleErr = errors.New("disk gone")
 
@@ -1412,6 +1526,8 @@ func TestSetTaskScheduleReportsAStoreThatCannotBeWritten(t *testing.T) {
 }
 
 func TestHandlerReportsEachPhaseInStatus(t *testing.T) {
+	t.Parallel()
+
 	completedAt := time.Date(2026, time.August, 18, 6, 30, 0, 0, time.UTC)
 	state := &fakeState{
 		phaseRuns: []phaseRun{
@@ -1468,6 +1584,8 @@ func historyPage(t *testing.T, handler http.Handler, query string) openapi.SyncR
 // The history is bounded on the way out as well as in storage: a caller reads
 // it a page at a time, following the cursor the page before it ended with.
 func TestHandlerServesTheRecordedHistoryOnePageAtATime(t *testing.T) {
+	t.Parallel()
+
 	handler := newHandler(t, &fakeOAuth{}, historyStateFixture())
 
 	first := historyPage(t, handler, "?limit=2")
@@ -1491,6 +1609,8 @@ func TestHandlerServesTheRecordedHistoryOnePageAtATime(t *testing.T) {
 // touched — the routes it moved, their geometry, the identifiers the provider
 // knows them by, whatever it said when it refused — stays out of it.
 func TestHandlerServesNothingAboutWhatARunTouched(t *testing.T) {
+	t.Parallel()
+
 	handler := newHandler(t, &fakeOAuth{}, historyStateFixture())
 
 	response := httptest.NewRecorder()
@@ -1514,6 +1634,8 @@ func TestHandlerServesNothingAboutWhatARunTouched(t *testing.T) {
 // State this service cannot read is its own fault, and it says so as one rather
 // than serving an empty history that would read as "nothing has run".
 func TestHandlerReportsAHistoryItCannotRead(t *testing.T) {
+	t.Parallel()
+
 	state := historyStateFixture()
 	state.historyErr = errors.New("state is unavailable")
 	handler := newHandler(t, &fakeOAuth{}, state)
@@ -1526,6 +1648,8 @@ func TestHandlerReportsAHistoryItCannotRead(t *testing.T) {
 // A cursor this service did not issue is the caller's mistake, and answering it
 // with the newest page would silently restart a walk through the history.
 func TestHandlerRefusesAHistoryCursorItDidNotIssue(t *testing.T) {
+	t.Parallel()
+
 	handler := newHandler(t, &fakeOAuth{}, historyStateFixture())
 
 	response := httptest.NewRecorder()
@@ -1536,6 +1660,8 @@ func TestHandlerRefusesAHistoryCursorItDidNotIssue(t *testing.T) {
 
 // The page size is bounded so one request cannot read the whole retained window.
 func TestHandlerRefusesAPageSizeItWillNotServe(t *testing.T) {
+	t.Parallel()
+
 	handler := newHandler(t, &fakeOAuth{}, historyStateFixture())
 
 	for _, limit := range []string{"0", "-1", "1000", "all"} {
@@ -1548,6 +1674,8 @@ func TestHandlerRefusesAPageSizeItWillNotServe(t *testing.T) {
 // An empty history is a page with nothing in it, not a missing list: a caller
 // reading runs out of the response must not have to guard against null.
 func TestHandlerServesAnEmptyHistoryAsAnEmptyPage(t *testing.T) {
+	t.Parallel()
+
 	handler := newHandler(t, &fakeOAuth{}, &fakeState{})
 
 	response := httptest.NewRecorder()
@@ -1559,6 +1687,8 @@ func TestHandlerServesAnEmptyHistoryAsAnEmptyPage(t *testing.T) {
 // A stage waiting its turn and a stage that fails every pass look identical on
 // the map. The counts are what tell them apart.
 func TestHandlerReportsHowMuchOfTheLibraryIsClassified(t *testing.T) {
+	t.Parallel()
+
 	state := &fakeState{surfaceClassified: 1, surfaceTotal: 3}
 	handler := newHandler(t, &fakeOAuth{}, state)
 
@@ -1576,6 +1706,8 @@ func TestHandlerReportsHowMuchOfTheLibraryIsClassified(t *testing.T) {
 // A stage that keeps failing classification otherwise looks exactly like one
 // nobody has asked about yet — the difference incomplete exists to draw.
 func TestHandlerReportsHowMuchOfTheLibraryCouldNotBeClassified(t *testing.T) {
+	t.Parallel()
+
 	state := &fakeState{surfaceClassified: 1, surfaceTotal: 3}
 	trigger := &fakeSync{surfaceIncomplete: 1}
 	handler := newHandlerWithSync(t, &fakeOAuth{}, state, trigger)
@@ -1591,6 +1723,8 @@ func TestHandlerReportsHowMuchOfTheLibraryCouldNotBeClassified(t *testing.T) {
 // A stage a pass keeps failing on is otherwise write-only: nothing but a test
 // ever reads the count back without this on the status surface.
 func TestHandlerReportsHowManyStagesHaveAnEnrichmentFailure(t *testing.T) {
+	t.Parallel()
+
 	state := &fakeState{surfaceClassified: 1, surfaceTotal: 3, enrichmentFailed: 2}
 	handler := newHandler(t, &fakeOAuth{}, state)
 
@@ -1606,6 +1740,8 @@ func TestHandlerReportsHowManyStagesHaveAnEnrichmentFailure(t *testing.T) {
 // running total of, so it is absent until a request has actually reached
 // Wahoo and reported one.
 func TestHandlerOmitsWahooRateLimitUntilOneIsObserved(t *testing.T) {
+	t.Parallel()
+
 	handler := newHandlerWithSync(t, &fakeOAuth{}, &fakeState{}, &fakeSync{})
 
 	response := httptest.NewRecorder()
@@ -1617,6 +1753,8 @@ func TestHandlerOmitsWahooRateLimitUntilOneIsObserved(t *testing.T) {
 }
 
 func TestHandlerReportsTheObservedWahooRateLimit(t *testing.T) {
+	t.Parallel()
+
 	resetAt := time.Date(2026, time.August, 23, 12, 0, 0, 0, time.UTC)
 	observedAt := resetAt.Add(-5 * time.Minute)
 	trigger := &fakeSync{
@@ -1642,6 +1780,8 @@ func TestHandlerReportsTheObservedWahooRateLimit(t *testing.T) {
 // quota is still worth reporting; the instant is simply absent, rather than
 // served as an epoch a reader would take for a real one.
 func TestHandlerReportsAQuotaThatNamesNoResetInstant(t *testing.T) {
+	t.Parallel()
+
 	trigger := &fakeSync{rateLimitKnown: true, rateLimitRemaining: 42}
 	handler := newHandlerWithSync(t, &fakeOAuth{}, &fakeState{}, trigger)
 
@@ -1659,6 +1799,8 @@ func TestHandlerReportsAQuotaThatNamesNoResetInstant(t *testing.T) {
 // from this week or from last spring. The generation is what makes a rebuild that
 // has silently stopped happening visible.
 func TestHandlerNamesTheMapBuildTheClassificationsCameFrom(t *testing.T) {
+	t.Parallel()
+
 	builtAt := time.Date(2026, time.August, 17, 3, 41, 0, 0, time.UTC)
 	handler := newHandlerWithSurfaceIndex(t, func() (string, time.Time, bool) {
 		return "9f2c41ab77de", builtAt, true
@@ -1673,6 +1815,8 @@ func TestHandlerNamesTheMapBuildTheClassificationsCameFrom(t *testing.T) {
 // exactly the case worth seeing, so the status reports what is loaded rather than
 // what was last recorded.
 func TestHandlerNamesNoMapBuildBeforeOneIsLoaded(t *testing.T) {
+	t.Parallel()
+
 	handler := newHandlerWithSurfaceIndex(t, func() (string, time.Time, bool) {
 		return "", time.Time{}, false
 	})
@@ -1685,6 +1829,8 @@ func TestHandlerNamesNoMapBuildBeforeOneIsLoaded(t *testing.T) {
 // A deployment that names no staleness bound gets no freshness claim at all,
 // rather than one derived from a bound nobody configured.
 func TestHandlerOmitsTrustedInventoryFreshnessWithNoConfiguredBound(t *testing.T) {
+	t.Parallel()
+
 	handler := newHandlerWithStaleAfter(t, &fakeState{}, 0, time.Date(2026, time.August, 17, 8, 0, 0, 0, time.UTC))
 
 	view := statusOf(t, handler)
@@ -1694,6 +1840,8 @@ func TestHandlerOmitsTrustedInventoryFreshnessWithNoConfiguredBound(t *testing.T
 // A service that has never completed a source run has no trusted inventory
 // yet, which is not the same claim as a stale one.
 func TestHandlerReportsFreshBeforeAnySuccessfulSourceRun(t *testing.T) {
+	t.Parallel()
+
 	now := time.Date(2026, time.August, 17, 8, 0, 0, 0, time.UTC)
 	handler := newHandlerWithStaleAfter(t, &fakeState{}, 24*time.Hour, now)
 
@@ -1706,6 +1854,8 @@ func TestHandlerReportsFreshBeforeAnySuccessfulSourceRun(t *testing.T) {
 // An unreadable trusted-inventory record must fail the whole status request
 // rather than silently omitting freshness or guessing it.
 func TestHandlerReportsUnavailableWhenTrustedInventoryStateCannotBeRead(t *testing.T) {
+	t.Parallel()
+
 	state := &fakeState{lastSuccessErr: errors.New("state unavailable")}
 	handler := newHandlerWithStaleAfter(t, state, 24*time.Hour, time.Now())
 
@@ -1717,6 +1867,8 @@ func TestHandlerReportsUnavailableWhenTrustedInventoryStateCannotBeRead(t *testi
 // The reported age and freshness are read from local state alone, against the
 // configured bound.
 func TestHandlerReportsTrustedInventoryAgeAndFreshness(t *testing.T) {
+	t.Parallel()
+
 	lastSuccess := time.Date(2026, time.August, 16, 8, 0, 0, 0, time.UTC)
 	now := time.Date(2026, time.August, 17, 8, 30, 0, 0, time.UTC)
 	state := &fakeState{lastSuccessAt: map[string]time.Time{"source": lastSuccess}}
@@ -1733,6 +1885,8 @@ func TestHandlerReportsTrustedInventoryAgeAndFreshness(t *testing.T) {
 // An age of exactly zero, read immediately after a successful refresh, is
 // still reported rather than omitted alongside an omitempty int's zero value.
 func TestHandlerReportsAZeroAgeRatherThanOmittingIt(t *testing.T) {
+	t.Parallel()
+
 	now := time.Date(2026, time.August, 17, 8, 30, 0, 0, time.UTC)
 	state := &fakeState{lastSuccessAt: map[string]time.Time{"source": now}}
 	handler := newHandlerWithStaleAfter(t, state, 24*time.Hour, now)
@@ -1745,6 +1899,8 @@ func TestHandlerReportsAZeroAgeRatherThanOmittingIt(t *testing.T) {
 // A recorded success later than now — a clock that has moved backwards, or a
 // success that races ahead of it — must never be reported as a negative age.
 func TestHandlerClampsANegativeAgeToZero(t *testing.T) {
+	t.Parallel()
+
 	now := time.Date(2026, time.August, 17, 8, 30, 0, 0, time.UTC)
 	state := &fakeState{lastSuccessAt: map[string]time.Time{"source": now.Add(time.Hour)}}
 	handler := newHandlerWithStaleAfter(t, state, 24*time.Hour, now)
@@ -1759,6 +1915,8 @@ func TestHandlerClampsANegativeAgeToZero(t *testing.T) {
 // sync.stale_after carries sub-second precision: both are derived from the
 // same truncated seconds rather than fresh comparing the untruncated duration.
 func TestHandlerKeepsFreshConsistentWithASubSecondStaleAfter(t *testing.T) {
+	t.Parallel()
+
 	lastSuccess := time.Date(2026, time.August, 17, 8, 29, 58, 600_000_000, time.UTC)
 	now := time.Date(2026, time.August, 17, 8, 30, 0, 0, time.UTC)
 	state := &fakeState{lastSuccessAt: map[string]time.Time{"source": lastSuccess}}
@@ -1779,6 +1937,8 @@ func TestHandlerKeepsFreshConsistentWithASubSecondStaleAfter(t *testing.T) {
 // An operator who has just pressed a button would read "succeeded" as their
 // answer, and nothing in the response would say otherwise.
 func TestHandlerReportsARunInFlightRatherThanTheLastResult(t *testing.T) {
+	t.Parallel()
+
 	state := convergenceStateFixture()
 	state.lastRun = &phaseRun{
 		phase:       "targets",
@@ -1805,6 +1965,8 @@ func TestHandlerReportsARunInFlightRatherThanTheLastResult(t *testing.T) {
 // A run is accepted before its first half starts. That window is short, and it
 // is exactly when an operator is looking at the page.
 func TestHandlerReportsAnAcceptedRunBeforeItsFirstHalfStarts(t *testing.T) {
+	t.Parallel()
+
 	view := statusOf(t, newHandlerWithLiveSync(t, convergenceStateFixture(), SyncActivityState{Running: true}))
 
 	assert.Equal(t, queuedState, view.Sync.State, "sync state")
@@ -1815,6 +1977,8 @@ func TestHandlerReportsAnAcceptedRunBeforeItsFirstHalfStarts(t *testing.T) {
 // Startup holds the first run back deliberately. Reporting that as "idle" would
 // describe a service with nothing to do.
 func TestHandlerReportsAFirstRunHeldBackByTheInitialDelay(t *testing.T) {
+	t.Parallel()
+
 	startsAt := time.Date(2026, time.August, 18, 6, 5, 0, 0, time.UTC)
 	view := statusOf(t, newHandlerWithLiveSync(t, convergenceStateFixture(), SyncActivityState{StartsAt: startsAt}))
 
@@ -1827,6 +1991,8 @@ func TestHandlerReportsAFirstRunHeldBackByTheInitialDelay(t *testing.T) {
 // A manual trigger during that startup delay is work happening now, and the
 // instant the held-back run is still due at belongs to a different run.
 func TestHandlerOmitsTheHeldBackInstantFromARunAlreadyUnderWay(t *testing.T) {
+	t.Parallel()
+
 	activity := SyncActivityState{
 		StartsAt: time.Date(2026, time.August, 18, 6, 5, 0, 0, time.UTC),
 		Phase:    SyncPhaseSource,
@@ -1842,6 +2008,8 @@ func TestHandlerOmitsTheHeldBackInstantFromARunAlreadyUnderWay(t *testing.T) {
 // Nothing under way is the absence of a state rather than one more state to
 // report, so the group is absent too.
 func TestHandlerOmitsWorkUnderWayWhenNothingIsRunning(t *testing.T) {
+	t.Parallel()
+
 	view := statusOf(t, newHandlerWithLiveSync(t, convergenceStateFixture(), SyncActivityState{}))
 
 	assert.Equal(t, "idle", view.Sync.State, "sync state")
@@ -1851,6 +2019,8 @@ func TestHandlerOmitsWorkUnderWayWhenNothingIsRunning(t *testing.T) {
 // A refused trigger is a conflict and nothing else. It must not leave the
 // status describing a second run that was never started.
 func TestHandlerRefusesADuplicateTriggerWithoutManufacturingASecondRun(t *testing.T) {
+	t.Parallel()
+
 	syncRuns := &fakeSync{activity: SyncActivityState{Phase: SyncPhaseSource, Running: true}}
 	handler := newHandlerWithSync(t, &fakeOAuth{}, &fakeState{}, syncRuns)
 	tasks, ok := handler.tasks.(*fakeTasks)
@@ -1868,6 +2038,8 @@ func TestHandlerRefusesADuplicateTriggerWithoutManufacturingASecondRun(t *testin
 }
 
 func TestSyncFuncsAdaptWhatOnlyTheReporterAnswers(t *testing.T) {
+	t.Parallel()
+
 	activity := SyncActivityState{Phase: SyncPhaseSource, Running: true}
 	funcs := SyncFuncs{
 		ActivityFunc:          func() SyncActivityState { return activity },
@@ -1881,18 +2053,24 @@ func TestSyncFuncsAdaptWhatOnlyTheReporterAnswers(t *testing.T) {
 // A process whose runs begin and end inside the request that asked for one has
 // no in-flight window to describe, so it wires no ActivityFunc at all.
 func TestSyncFuncsReportNothingUnderWayWithoutAnActivityFunc(t *testing.T) {
+	t.Parallel()
+
 	assert.Equal(t, SyncActivityState{}, SyncFuncs{}.Activity(), "activity")
 }
 
 // A process that tracks no incomplete count wires no SurfaceIncompleteFunc,
 // and zero is the honest answer for one that tracks none.
 func TestSyncFuncsReportNoIncompleteCountWithoutAFunc(t *testing.T) {
+	t.Parallel()
+
 	assert.Zero(t, SyncFuncs{}.SurfaceIncomplete(), "SurfaceIncomplete()")
 }
 
 // A wiring with no Wahoo client behind it has observed no quota, which is a
 // different answer from an observed quota of zero.
 func TestSyncFuncsReportNoQuotaWithoutARateLimitFunc(t *testing.T) {
+	t.Parallel()
+
 	remaining, resetAt, observedAt, ok := SyncFuncs{}.RateLimit()
 
 	assert.False(t, ok, "a quota was reported with nothing behind it")
@@ -1905,6 +2083,8 @@ func TestSyncFuncsReportNoQuotaWithoutARateLimitFunc(t *testing.T) {
 // state the targets table cannot hold, and it matters: told "not connected",
 // they would start the flow a second time and invalidate the first.
 func TestHandlerReportsAnInFlightAuthorizationAsPending(t *testing.T) {
+	t.Parallel()
+
 	state := &fakeState{
 		targets: []fakeTarget{
 			{id: "rider-a", authorization: "not_authorized"},
@@ -1929,6 +2109,8 @@ func TestHandlerReportsAnInFlightAuthorizationAsPending(t *testing.T) {
 // A slot that already holds a working refresh token keeps it until a fresh flow
 // replaces it, so starting one must not report the account as unconnectable.
 func TestHandlerKeepsAnAuthorizedTargetAuthorizedDuringAFreshFlow(t *testing.T) {
+	t.Parallel()
+
 	state := &fakeState{
 		targets:     []fakeTarget{{id: "rider-a", authorization: "authorized"}},
 		pendingAuth: []string{"rider-a"},
@@ -1943,6 +2125,8 @@ func TestHandlerKeepsAnAuthorizedTargetAuthorizedDuringAFreshFlow(t *testing.T) 
 }
 
 func TestHandlerReportsUnreadablePendingAuthorizationsAsUnavailable(t *testing.T) {
+	t.Parallel()
+
 	state := &fakeState{pendingAuthErr: errors.New("state unavailable")}
 	handler := newHandler(t, &fakeOAuth{}, state)
 
@@ -1952,6 +2136,8 @@ func TestHandlerReportsUnreadablePendingAuthorizationsAsUnavailable(t *testing.T
 }
 
 func TestHandlerRejectsInactiveTarget(t *testing.T) {
+	t.Parallel()
+
 	oauthService := &fakeOAuth{location: "https://wahoo.example.test/oauth/authorize"}
 	handler := newHandler(t, oauthService, &fakeState{})
 	response := httptest.NewRecorder()
@@ -1965,6 +2151,8 @@ func TestHandlerRejectsInactiveTarget(t *testing.T) {
 // code at all. Consuming the pending state over an empty code would spend it on
 // a callback that never carried an authorization.
 func TestHandlerRefusesCallbackWahooItselfRejected(t *testing.T) {
+	t.Parallel()
+
 	for name, query := range map[string]string{
 		"scope not registered": "?error=invalid_scope&state=state",
 		"rider declined":       "?error=access_denied&state=state",
@@ -1984,6 +2172,8 @@ func TestHandlerRefusesCallbackWahooItselfRejected(t *testing.T) {
 }
 
 func TestHandlerRefusesAStartItCannotBegin(t *testing.T) {
+	t.Parallel()
+
 	handler := newHandler(t, &fakeOAuth{startErr: errors.New("private-token")}, &fakeState{})
 
 	response := httptest.NewRecorder()
@@ -1995,6 +2185,8 @@ func TestHandlerRefusesAStartItCannotBegin(t *testing.T) {
 // The callback URL is reachable by any signed-in caller, so whatever arrives in
 // `error` is theirs to choose and never reaches a log line as it came.
 func TestCallbackRefusalIsAFixedCategory(t *testing.T) {
+	t.Parallel()
+
 	for errorCode, reason := range map[string]string{
 		"invalid_scope":     "scope_not_registered",
 		"access_denied":     "rider_declined",
@@ -2006,6 +2198,8 @@ func TestCallbackRefusalIsAFixedCategory(t *testing.T) {
 }
 
 func TestHandlerHidesOAuthFailure(t *testing.T) {
+	t.Parallel()
+
 	handler := newHandler(t, &fakeOAuth{completeErr: errors.New("private-token")}, &fakeState{})
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, authenticatedRequest(http.MethodGet, "/oauth/wahoo/callback?state=state&code=code"))
@@ -2014,6 +2208,8 @@ func TestHandlerHidesOAuthFailure(t *testing.T) {
 }
 
 func TestNewRejectsIncompleteOptions(t *testing.T) {
+	t.Parallel()
+
 	tests := []struct {
 		options *Options
 		name    string
@@ -2046,7 +2242,7 @@ func newHandlerWithSessions(t *testing.T, sessions Sessions) *Handler {
 	t.Helper()
 	handler, err := New(
 		&Options{
-			schemaCache:      testSchemaCache,
+			contract:         testContract,
 			Alerts:           &fakeAlerts{},
 			Tasks:            &fakeTasks{},
 			Settings:         settingsWith(testBasemaps()),
@@ -2066,7 +2262,7 @@ func newHandlerWithSurfaceIndex(t *testing.T, index func() (string, time.Time, b
 	t.Helper()
 	handler, err := New(
 		&Options{
-			schemaCache:      testSchemaCache,
+			contract:         testContract,
 			Alerts:           &fakeAlerts{},
 			Tasks:            &fakeTasks{},
 			Settings:         settingsWith(testBasemaps()),
@@ -2088,7 +2284,7 @@ func newHandlerWithWeather(t *testing.T, weather Weather) *Handler {
 	t.Helper()
 	handler, err := New(
 		&Options{
-			schemaCache:      testSchemaCache,
+			contract:         testContract,
 			Alerts:           &fakeAlerts{},
 			Tasks:            &fakeTasks{},
 			Settings:         settingsWith(testBasemaps()),
@@ -2110,7 +2306,7 @@ func newHandlerWithWeatherGrid(t *testing.T, weatherGrid WeatherGrid) *Handler {
 	t.Helper()
 	handler, err := New(
 		&Options{
-			schemaCache:      testSchemaCache,
+			contract:         testContract,
 			Alerts:           &fakeAlerts{},
 			Tasks:            &fakeTasks{},
 			Settings:         settingsWith(testBasemaps()),
@@ -2136,7 +2332,7 @@ func newHandlerWithStaleAfter(t *testing.T, state State, staleAfter time.Duratio
 	settings.values.Sync.StaleAfter = staleAfter
 	handler, err := New(
 		&Options{
-			schemaCache:      testSchemaCache,
+			contract:         testContract,
 			Alerts:           &fakeAlerts{},
 			Tasks:            &fakeTasks{},
 			Settings:         settings,
@@ -2159,7 +2355,7 @@ func newHandlerWithTargets(t *testing.T, state State, _ ...string) *Handler {
 	t.Helper()
 	handler, err := New(
 		&Options{
-			schemaCache:      testSchemaCache,
+			contract:         testContract,
 			Alerts:           &fakeAlerts{},
 			Tasks:            &fakeTasks{},
 			Settings:         settingsWith(testBasemaps()),
@@ -2179,7 +2375,7 @@ func newHandlerWithLiveSync(t *testing.T, state State, activity SyncActivityStat
 	t.Helper()
 	handler, err := New(
 		&Options{
-			schemaCache:      testSchemaCache,
+			contract:         testContract,
 			Alerts:           &fakeAlerts{},
 			Tasks:            &fakeTasks{},
 			Settings:         settingsWith(testBasemaps()),
@@ -2200,7 +2396,7 @@ func newHandlerWithRideModelValidation(t *testing.T, state State, validation *Ri
 	t.Helper()
 	handler, err := New(
 		&Options{
-			schemaCache:             testSchemaCache,
+			contract:                testContract,
 			Alerts:                  &fakeAlerts{},
 			Tasks:                   &fakeTasks{},
 			Settings:                settingsWith(testBasemaps()),
@@ -2219,8 +2415,8 @@ func newHandlerWithSync(t *testing.T, oauthService OAuth, state State, syncRuns 
 	t.Helper()
 	handler, err := New(
 		&Options{
-			schemaCache: testSchemaCache,
-			Alerts:      &fakeAlerts{catalogue: []AlertSetting{{Task: "sync", Alert: "source", Enabled: true}}},
+			contract: testContract,
+			Alerts:   &fakeAlerts{catalogue: []AlertSetting{{Task: "sync", Alert: "source", Enabled: true}}},
 			Tasks: &fakeTasks{registered: []RegisteredTask{
 				{Name: "sync:source", Scheduled: true, Enabled: true},
 				{Name: "sync:target", Scheduled: true, Enabled: true},
@@ -3388,6 +3584,8 @@ func convergenceStateFixture() *fakeState {
 // The operator's core question: is every stored stage, at the revision it is
 // stored at, on every configured Wahoo account.
 func TestHandlerReportsPerTargetConvergence(t *testing.T) {
+	t.Parallel()
+
 	state := convergenceStateFixture()
 	state.targetRuns = []fakeTargetRun{
 		{id: "rider-a", completedAt: time.Date(2026, time.August, 18, 6, 0, 0, 0, time.UTC), outcome: "succeeded"},
@@ -3413,6 +3611,8 @@ func TestHandlerReportsPerTargetConvergence(t *testing.T) {
 // Overall convergence is the conjunction, and is true only when every stored
 // stage is current on every configured target.
 func TestHandlerReportsOverallConvergenceOnlyWhenEveryTargetIsCurrent(t *testing.T) {
+	t.Parallel()
+
 	state := convergenceStateFixture()
 	state.targetStages["rider-b"] = state.targetStages["rider-a"]
 	view := statusOf(t, newHandlerWithTargets(t, state, "rider-a", "rider-b"))
@@ -3427,6 +3627,8 @@ func TestHandlerReportsOverallConvergenceOnlyWhenEveryTargetIsCurrent(t *testing
 // A run that wrote one account and could not write the other is recorded once as
 // failed. Convergence has to say which account that was.
 func TestHandlerReportsPartialTargetFailurePerTarget(t *testing.T) {
+	t.Parallel()
+
 	state := convergenceStateFixture()
 	state.targetStages["rider-b"] = state.targetStages["rider-a"]
 	completedAt := time.Date(2026, time.August, 18, 6, 30, 0, 0, time.UTC)
@@ -3447,6 +3649,8 @@ func TestHandlerReportsPartialTargetFailurePerTarget(t *testing.T) {
 // A stage that has left the library is still on the target until a run removes
 // it, so that removal is outstanding work rather than a stage nobody counts.
 func TestHandlerCountsARouteTheLibraryNoLongerHasAsPending(t *testing.T) {
+	t.Parallel()
+
 	state := convergenceStateFixture()
 	state.sourceStages = []storedStage{{routeID: 12, stageOrder: 1, revision: "r2"}}
 	state.targetStages["rider-a"] = []storedStage{
@@ -3467,6 +3671,8 @@ func TestHandlerCountsARouteTheLibraryNoLongerHasAsPending(t *testing.T) {
 // An empty library is nothing owed, not something unknown. It must not read as
 // lagging, and it must not fail the status request.
 func TestHandlerReportsAnEmptyLibraryAsCurrentEverywhere(t *testing.T) {
+	t.Parallel()
+
 	state := &fakeState{
 		targets:      []fakeTarget{{id: "rider-a", authorization: "authorized"}},
 		targetStages: map[string][]storedStage{},
@@ -3482,6 +3688,8 @@ func TestHandlerReportsAnEmptyLibraryAsCurrentEverywhere(t *testing.T) {
 // Nothing can be written to a slot waiting for its one-time browser visit, and
 // saying it is merely "lagging" would suggest the next run will fix it.
 func TestHandlerReportsAnUnauthorizedTargetAsUnconverged(t *testing.T) {
+	t.Parallel()
+
 	state := convergenceStateFixture()
 	state.targets[1].authorization = "not_authorized"
 	view := statusOf(t, newHandlerWithTargets(t, state, "rider-a", "rider-b"))
@@ -3494,6 +3702,8 @@ func TestHandlerReportsAnUnauthorizedTargetAsUnconverged(t *testing.T) {
 // Convergence is derived from local state, so an unreadable table is an
 // unavailable status rather than a status that quietly says everything is fine.
 func TestHandlerReportsUnreadableConvergenceStateAsUnavailable(t *testing.T) {
+	t.Parallel()
+
 	for name, state := range map[string]*fakeState{
 		"source stages": {sourceStageErr: errors.New("state unavailable")},
 		"target stages": {targetStageErr: errors.New("state unavailable")},
@@ -3512,6 +3722,8 @@ func TestHandlerReportsUnreadableConvergenceStateAsUnavailable(t *testing.T) {
 // or a revision would put the library's contents on a document that exists to be
 // safe to look at.
 func TestHandlerReportsConvergenceWithoutNamingAnything(t *testing.T) {
+	t.Parallel()
+
 	state := convergenceStateFixture()
 	state.summaries = []route.Summary{{
 		SourceRouteID: 12, StageOrder: 1, SourceRouteName: "Alpine loop", RouteName: "Descent",
@@ -3552,6 +3764,8 @@ func wireInstant(at time.Time) string {
 // a value this package did not parse. Reached here by calling the handler with
 // the path values a router would have set.
 func TestStageHandlersRefuseAnIdentifierTheyCannotParse(t *testing.T) {
+	t.Parallel()
+
 	handler := newTestHandler(t)
 
 	legacy := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/routes/12/stages/1", http.NoBody)

@@ -35,6 +35,8 @@ func webUIConfigOf(t *testing.T, handler *Handler) openapi.WebUIConfig {
 }
 
 func TestRidesSwitchedOffAreNotFound(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, climbState("rider-a"), nonAdminSessions("rider-a"))
 	withFeatures(t, handler, runtimeconfig.Features{RidesOff: true})
 
@@ -59,6 +61,8 @@ func TestRidesSwitchedOffAreNotFound(t *testing.T) {
 
 // The climbs belong to the route, so they outlive the rides over them.
 func TestRidesSwitchedOffLeaveTheRoutesClimbsWithoutAttempts(t *testing.T) {
+	t.Parallel()
+
 	state := climbState("rider-a")
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
 	withFeatures(t, handler, runtimeconfig.Features{RidesOff: true})
@@ -72,6 +76,8 @@ func TestRidesSwitchedOffLeaveTheRoutesClimbsWithoutAttempts(t *testing.T) {
 }
 
 func TestAPlannerSwitchedOffIsNotFoundAndNotOffered(t *testing.T) {
+	t.Parallel()
+
 	handler := plansHandler(t, newFakeSessions(), &fakePlans{})
 	require.NotNil(t, webUIConfigOf(t, handler).Planning, "the planner was not offered to begin with")
 
@@ -93,6 +99,8 @@ func TestAPlannerSwitchedOffIsNotFoundAndNotOffered(t *testing.T) {
 }
 
 func TestThePageIsToldRidesAreSwitchedOff(t *testing.T) {
+	t.Parallel()
+
 	handler := withFeatures(t, newTestHandler(t), runtimeconfig.Features{RidesOff: true})
 
 	view := webUIConfigOf(t, handler)
@@ -102,6 +110,8 @@ func TestThePageIsToldRidesAreSwitchedOff(t *testing.T) {
 }
 
 func TestTheRouteListServesTheApplicationDocument(t *testing.T) {
+	t.Parallel()
+
 	response := httptest.NewRecorder()
 	newTestHandler(t).ServeHTTP(response, authenticatedRequest(http.MethodGet, "/routes"))
 

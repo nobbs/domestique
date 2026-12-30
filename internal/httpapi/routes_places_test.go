@@ -67,7 +67,7 @@ func snapHandler(t *testing.T, sessions Sessions, snapper Snapper) *Handler {
 	t.Helper()
 	handler, err := New(
 		&Options{
-			schemaCache:      testSchemaCache,
+			contract:         testContract,
 			Alerts:           &fakeAlerts{},
 			Tasks:            &fakeTasks{},
 			Settings:         settingsWith(testBasemaps()),
@@ -86,6 +86,8 @@ func snapHandler(t *testing.T, sessions Sessions, snapper Snapper) *Handler {
 const snapPath = "/v1/places/snap?latitude=49.0094&longitude=8.4044"
 
 func TestSnapPlaceMovesTheWaypointOntoAWay(t *testing.T) {
+	t.Parallel()
+
 	handler := snapHandler(t, newFakeSessions(), &fakeSnapper{moved: true, to: [2]float64{49.0096, 8.4045}})
 
 	recorder := httptest.NewRecorder()
@@ -96,6 +98,8 @@ func TestSnapPlaceMovesTheWaypointOntoAWay(t *testing.T) {
 }
 
 func TestSnapPlaceAnswersAWaypointWithNoWayUnmoved(t *testing.T) {
+	t.Parallel()
+
 	handler := snapHandler(t, newFakeSessions(), &fakeSnapper{})
 
 	recorder := httptest.NewRecorder()
@@ -106,6 +110,8 @@ func TestSnapPlaceAnswersAWaypointWithNoWayUnmoved(t *testing.T) {
 }
 
 func TestSnapPlaceAnswersAnUnreadableMapAsUnavailable(t *testing.T) {
+	t.Parallel()
+
 	handler := snapHandler(t, newFakeSessions(), &fakeSnapper{err: errors.New("disk")})
 
 	recorder := httptest.NewRecorder()
@@ -115,6 +121,8 @@ func TestSnapPlaceAnswersAnUnreadableMapAsUnavailable(t *testing.T) {
 }
 
 func TestSnapPlaceIsAdminOnly(t *testing.T) {
+	t.Parallel()
+
 	handler := snapHandler(t, nonAdminSessions("rider-a"), &fakeSnapper{})
 
 	recorder := httptest.NewRecorder()
@@ -124,6 +132,8 @@ func TestSnapPlaceIsAdminOnly(t *testing.T) {
 }
 
 func TestSnapPlaceIsUnregisteredWithNoPlanner(t *testing.T) {
+	t.Parallel()
+
 	handler := snapHandler(t, newFakeSessions(), nil)
 
 	recorder := httptest.NewRecorder()
@@ -138,7 +148,7 @@ func placesHandler(t *testing.T, sessions Sessions, places Places) *Handler {
 	t.Helper()
 	handler, err := New(
 		&Options{
-			schemaCache:      testSchemaCache,
+			contract:         testContract,
 			Alerts:           &fakeAlerts{},
 			Tasks:            &fakeTasks{},
 			Settings:         settingsWith(testBasemaps()),
@@ -155,6 +165,8 @@ func placesHandler(t *testing.T, sessions Sessions, places Places) *Handler {
 }
 
 func TestReversePlaceNamesTheCoordinate(t *testing.T) {
+	t.Parallel()
+
 	places := &fakePlaces{name: "Kaiserstraße 12, Karlsruhe"}
 	handler := placesHandler(t, newFakeSessions(), places)
 
@@ -168,6 +180,8 @@ func TestReversePlaceNamesTheCoordinate(t *testing.T) {
 }
 
 func TestReversePlaceOmitsANameThereIsNone(t *testing.T) {
+	t.Parallel()
+
 	handler := placesHandler(t, newFakeSessions(), &fakePlaces{})
 
 	recorder := httptest.NewRecorder()
@@ -178,6 +192,8 @@ func TestReversePlaceOmitsANameThereIsNone(t *testing.T) {
 }
 
 func TestReversePlaceRefusesACoordinateItCannotRead(t *testing.T) {
+	t.Parallel()
+
 	handler := placesHandler(t, newFakeSessions(), &fakePlaces{name: "Somewhere"})
 
 	for name, target := range map[string]string{
@@ -199,6 +215,8 @@ func TestReversePlaceRefusesACoordinateItCannotRead(t *testing.T) {
 }
 
 func TestReversePlaceAnswersAGeocoderFailureAsBadGateway(t *testing.T) {
+	t.Parallel()
+
 	handler := placesHandler(t, newFakeSessions(), &fakePlaces{err: errors.New("unreachable")})
 
 	recorder := httptest.NewRecorder()
@@ -210,6 +228,8 @@ func TestReversePlaceAnswersAGeocoderFailureAsBadGateway(t *testing.T) {
 }
 
 func TestReversePlaceIsAdminOnly(t *testing.T) {
+	t.Parallel()
+
 	handler := placesHandler(t, nonAdminSessions("rider-a"), &fakePlaces{name: "Somewhere"})
 
 	recorder := httptest.NewRecorder()
@@ -219,6 +239,8 @@ func TestReversePlaceIsAdminOnly(t *testing.T) {
 }
 
 func TestReversePlaceIsUnregisteredWithNoGeocoder(t *testing.T) {
+	t.Parallel()
+
 	handler := placesHandler(t, newFakeSessions(), nil)
 
 	recorder := httptest.NewRecorder()
@@ -230,6 +252,8 @@ func TestReversePlaceIsUnregisteredWithNoGeocoder(t *testing.T) {
 const searchPath = "/v1/places/search?query=Turmberg&latitude=49&longitude=8.4"
 
 func TestSearchPlacesAnswersWhatTheGeocoderFound(t *testing.T) {
+	t.Parallel()
+
 	places := &fakePlaces{matches: []PlaceMatch{
 		{Name: "Turmberg", Context: "Durlach, Karlsruhe", Kind: "peak", Latitude: 49.0006, Longitude: 8.4868},
 		{Name: "Turmbergbahn", Kind: "place", Latitude: 48.9992, Longitude: 8.4781},
@@ -250,6 +274,8 @@ func TestSearchPlacesAnswersWhatTheGeocoderFound(t *testing.T) {
 }
 
 func TestSearchPlacesAnswersNoMatchAsAnEmptyList(t *testing.T) {
+	t.Parallel()
+
 	handler := placesHandler(t, newFakeSessions(), &fakePlaces{})
 
 	recorder := httptest.NewRecorder()
@@ -260,6 +286,8 @@ func TestSearchPlacesAnswersNoMatchAsAnEmptyList(t *testing.T) {
 }
 
 func TestSearchPlacesAsksUnbiasedWithoutAPoint(t *testing.T) {
+	t.Parallel()
+
 	places := &fakePlaces{}
 	handler := placesHandler(t, newFakeSessions(), places)
 
@@ -272,6 +300,8 @@ func TestSearchPlacesAsksUnbiasedWithoutAPoint(t *testing.T) {
 }
 
 func TestSearchPlacesRefusesWhatItCannotAsk(t *testing.T) {
+	t.Parallel()
+
 	handler := placesHandler(t, newFakeSessions(), &fakePlaces{})
 
 	for name, target := range map[string]string{
@@ -293,6 +323,8 @@ func TestSearchPlacesRefusesWhatItCannotAsk(t *testing.T) {
 }
 
 func TestSearchPlacesCountsCharactersNotBytes(t *testing.T) {
+	t.Parallel()
+
 	handler := placesHandler(t, newFakeSessions(), &fakePlaces{})
 
 	recorder := httptest.NewRecorder()
@@ -302,6 +334,8 @@ func TestSearchPlacesCountsCharactersNotBytes(t *testing.T) {
 }
 
 func TestSearchPlacesAnswersAGeocoderFailureAsBadGateway(t *testing.T) {
+	t.Parallel()
+
 	handler := placesHandler(t, newFakeSessions(), &fakePlaces{err: errors.New("unreachable")})
 
 	recorder := httptest.NewRecorder()
@@ -313,6 +347,8 @@ func TestSearchPlacesAnswersAGeocoderFailureAsBadGateway(t *testing.T) {
 }
 
 func TestSearchPlacesIsAdminOnly(t *testing.T) {
+	t.Parallel()
+
 	handler := placesHandler(t, nonAdminSessions("rider-a"), &fakePlaces{})
 
 	recorder := httptest.NewRecorder()
@@ -322,6 +358,8 @@ func TestSearchPlacesIsAdminOnly(t *testing.T) {
 }
 
 func TestSearchPlacesIsUnregisteredWithNoGeocoder(t *testing.T) {
+	t.Parallel()
+
 	handler := placesHandler(t, newFakeSessions(), nil)
 
 	recorder := httptest.NewRecorder()

@@ -80,6 +80,8 @@ func getRouteClimbs(t *testing.T, handler *Handler, path string) (int, openapi.R
 }
 
 func TestGetRouteClimbsServesTheClimbsAndTheCallersAttemptsQuickestFirst(t *testing.T) {
+	t.Parallel()
+
 	state := climbState("rider-a")
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
 
@@ -105,6 +107,8 @@ func TestGetRouteClimbsServesTheClimbsAndTheCallersAttemptsQuickestFirst(t *test
 // A route the library does not hold is not found, as it is on every other
 // address under a route.
 func TestGetRouteClimbsIsNotFoundForARouteTheLibraryLacks(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, climbState("rider-a"), nonAdminSessions("rider-a"))
 
 	code, _ := getRouteClimbs(t, handler,
@@ -115,6 +119,8 @@ func TestGetRouteClimbsIsNotFoundForARouteTheLibraryLacks(t *testing.T) {
 // A route whose stored geometry carries no height has no climbs to serve, which
 // is an empty list rather than a missing page.
 func TestGetRouteClimbsIsEmptyForARouteWithNoHeight(t *testing.T) {
+	t.Parallel()
+
 	state := climbState("rider-a")
 	line, _ := climbingLine()
 	state.stageProfiles[testRouteKey()] = fakeStageProfile{line: line}
@@ -128,6 +134,8 @@ func TestGetRouteClimbsIsEmptyForARouteWithNoHeight(t *testing.T) {
 // A climb the caller has never ridden is served with no attempts rather than
 // left out: the climb is the route's whoever has ridden it.
 func TestGetRouteClimbsServeAClimbNobodyRode(t *testing.T) {
+	t.Parallel()
+
 	state := climbState("rider-a")
 	state.climbAttempts = nil
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
@@ -139,6 +147,8 @@ func TestGetRouteClimbsServeAClimbNobodyRode(t *testing.T) {
 }
 
 func TestGetRouteClimbsReportsAnUnreadableStore(t *testing.T) {
+	t.Parallel()
+
 	state := climbState("rider-a")
 	state.climbAttemptErr = errors.New("the state is unreadable")
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
@@ -150,6 +160,8 @@ func TestGetRouteClimbsReportsAnUnreadableStore(t *testing.T) {
 // A route whose profile cannot be read costs the page the whole answer: without
 // the route's own geometry there is nothing to attach an attempt to.
 func TestGetRouteClimbsReportsAProfileItCannotRead(t *testing.T) {
+	t.Parallel()
+
 	state := climbState("rider-a")
 	state.stageProfileErr = errors.New("the geometry is unreadable")
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
@@ -161,6 +173,8 @@ func TestGetRouteClimbsReportsAProfileItCannotRead(t *testing.T) {
 // A named target the caller may not read is answered not found, so an address
 // says nothing about whose it is.
 func TestGetRouteClimbsAreNotFoundForATargetTheCallerDoesNotOwn(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, climbState("rider-a"), nonAdminSessions("rider-a"))
 
 	code, _ := getRouteClimbs(t, handler, routeClimbsPath+"?target=rider-b")
@@ -170,6 +184,8 @@ func TestGetRouteClimbsAreNotFoundForATargetTheCallerDoesNotOwn(t *testing.T) {
 // A caller with no target of their own has ridden nothing, which is the route's
 // climbs with no attempts rather than a missing page.
 func TestGetRouteClimbsServeTheClimbsToACallerWithNoTarget(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, climbState("rider-a"), nonAdminSessions("rider-c"))
 
 	code, list := getRouteClimbs(t, handler, routeClimbsPath)
@@ -182,6 +198,8 @@ func TestGetRouteClimbsServeTheClimbsToACallerWithNoTarget(t *testing.T) {
 // contract holds it at the door, as it does on every other address under a
 // route.
 func TestGetRouteClimbsRefuseAnAddressThatIsNoRoute(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, climbState("rider-a"), nonAdminSessions("rider-a"))
 
 	code, _ := getRouteClimbs(t, handler,

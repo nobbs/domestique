@@ -13,6 +13,8 @@ import (
 )
 
 func TestWeatherGridLatestRequiresASession(t *testing.T) {
+	t.Parallel()
+
 	handler := newHandlerWithWeatherGrid(t, &fakeWeatherGrid{})
 
 	response := httptest.NewRecorder()
@@ -24,6 +26,8 @@ func TestWeatherGridLatestRequiresASession(t *testing.T) {
 }
 
 func TestWeatherGridLatestRelaysTheUpstreamBodyAndHeaders(t *testing.T) {
+	t.Parallel()
+
 	weatherGrid := &fakeWeatherGrid{
 		LatestFunc: func(context.Context, http.Header) (*http.Response, error) {
 			recorder := httptest.NewRecorder()
@@ -48,6 +52,8 @@ func TestWeatherGridLatestRelaysTheUpstreamBodyAndHeaders(t *testing.T) {
 }
 
 func TestWeatherGridLatestReturnsBadGatewayOnProviderFailure(t *testing.T) {
+	t.Parallel()
+
 	handler := newHandlerWithWeatherGrid(t, &fakeWeatherGrid{
 		LatestFunc: func(context.Context, http.Header) (*http.Response, error) {
 			return nil, errors.New("provider says private things")
@@ -62,6 +68,8 @@ func TestWeatherGridLatestReturnsBadGatewayOnProviderFailure(t *testing.T) {
 }
 
 func TestWeatherGridObjectRequiresBothTimestamps(t *testing.T) {
+	t.Parallel()
+
 	handler := newHandlerWithWeatherGrid(t, &fakeWeatherGrid{})
 
 	for name, query := range map[string]string{
@@ -79,6 +87,8 @@ func TestWeatherGridObjectRequiresBothTimestamps(t *testing.T) {
 }
 
 func TestWeatherGridObjectForwardsTheParsedTimestampsAndTheRangeHeader(t *testing.T) {
+	t.Parallel()
+
 	var gotReference, gotValid time.Time
 	var gotMethod string
 	var gotConditional http.Header
@@ -114,6 +124,8 @@ func TestWeatherGridObjectForwardsTheParsedTimestampsAndTheRangeHeader(t *testin
 }
 
 func TestWeatherGridObjectAnswersHeadWithNoBody(t *testing.T) {
+	t.Parallel()
+
 	weatherGrid := &fakeWeatherGrid{
 		ObjectFunc: func(
 			_ context.Context, _, _ time.Time, method string, _ http.Header,
@@ -139,6 +151,8 @@ func TestWeatherGridObjectAnswersHeadWithNoBody(t *testing.T) {
 }
 
 func TestWeatherGridObjectRefusesAResponseLargerThanTheLimit(t *testing.T) {
+	t.Parallel()
+
 	weatherGrid := &fakeWeatherGrid{
 		ObjectFunc: func(context.Context, time.Time, time.Time, string, http.Header) (*http.Response, error) {
 			recorder := httptest.NewRecorder()
@@ -163,6 +177,8 @@ func TestWeatherGridObjectRefusesAResponseLargerThanTheLimit(t *testing.T) {
 }
 
 func TestWeatherGridObjectAllowsAHeadWithALargeContentLength(t *testing.T) {
+	t.Parallel()
+
 	// HEAD carries no body to truncate, so the same Content-Length that a GET
 	// must refuse is exactly what a HEAD exists to report.
 	weatherGrid := &fakeWeatherGrid{
@@ -185,6 +201,8 @@ func TestWeatherGridObjectAllowsAHeadWithALargeContentLength(t *testing.T) {
 }
 
 func TestWeatherGridObjectMapsAnUnsatisfiableRangeToABadRequest(t *testing.T) {
+	t.Parallel()
+
 	weatherGrid := &fakeWeatherGrid{
 		ObjectFunc: func(context.Context, time.Time, time.Time, string, http.Header) (*http.Response, error) {
 			recorder := httptest.NewRecorder()
@@ -208,6 +226,8 @@ func TestWeatherGridObjectMapsAnUnsatisfiableRangeToABadRequest(t *testing.T) {
 }
 
 func TestWeatherGridObjectMapsANonSuccessUpstreamStatusToACleanError(t *testing.T) {
+	t.Parallel()
+
 	weatherGrid := &fakeWeatherGrid{
 		ObjectFunc: func(context.Context, time.Time, time.Time, string, http.Header) (*http.Response, error) {
 			recorder := httptest.NewRecorder()
@@ -231,6 +251,8 @@ func TestWeatherGridObjectMapsANonSuccessUpstreamStatusToACleanError(t *testing.
 }
 
 func TestWeatherGridObjectReturnsBadGatewayOnProviderFailure(t *testing.T) {
+	t.Parallel()
+
 	handler := newHandlerWithWeatherGrid(t, &fakeWeatherGrid{
 		ObjectFunc: func(context.Context, time.Time, time.Time, string, http.Header) (*http.Response, error) {
 			return nil, errors.New("provider says private things")
@@ -246,6 +268,8 @@ func TestWeatherGridObjectReturnsBadGatewayOnProviderFailure(t *testing.T) {
 }
 
 func TestWeatherGridObjectCarriesTheImmutableCacheHeader(t *testing.T) {
+	t.Parallel()
+
 	for name, method := range map[string]string{"GET": http.MethodGet, "HEAD": http.MethodHead} {
 		t.Run(name, func(t *testing.T) {
 			handler := newHandlerWithWeatherGrid(t, &fakeWeatherGrid{
@@ -268,6 +292,8 @@ func TestWeatherGridObjectCarriesTheImmutableCacheHeader(t *testing.T) {
 }
 
 func TestWeatherGridObjectPartialContentCarriesTheImmutableCacheHeader(t *testing.T) {
+	t.Parallel()
+
 	handler := newHandlerWithWeatherGrid(t, &fakeWeatherGrid{
 		ObjectFunc: func(context.Context, time.Time, time.Time, string, http.Header) (*http.Response, error) {
 			recorder := httptest.NewRecorder()
@@ -291,6 +317,8 @@ func TestWeatherGridObjectPartialContentCarriesTheImmutableCacheHeader(t *testin
 }
 
 func TestWeatherGridObjectRelaysAnUpstreamNotModified(t *testing.T) {
+	t.Parallel()
+
 	var gotIfNoneMatch string
 	handler := newHandlerWithWeatherGrid(t, &fakeWeatherGrid{
 		ObjectFunc: func(
@@ -326,6 +354,8 @@ func TestWeatherGridObjectRelaysAnUpstreamNotModified(t *testing.T) {
 }
 
 func TestWeatherGridObjectForwardsRangeAndIfRangeAndStillAnswersPartialContent(t *testing.T) {
+	t.Parallel()
+
 	var gotConditional http.Header
 	handler := newHandlerWithWeatherGrid(t, &fakeWeatherGrid{
 		ObjectFunc: func(
@@ -355,6 +385,8 @@ func TestWeatherGridObjectForwardsRangeAndIfRangeAndStillAnswersPartialContent(t
 }
 
 func TestWeatherGridObjectUnsatisfiableRangeStillCarriesNoStore(t *testing.T) {
+	t.Parallel()
+
 	handler := newHandlerWithWeatherGrid(t, &fakeWeatherGrid{
 		ObjectFunc: func(context.Context, time.Time, time.Time, string, http.Header) (*http.Response, error) {
 			recorder := httptest.NewRecorder()
@@ -376,6 +408,8 @@ func TestWeatherGridObjectUnsatisfiableRangeStillCarriesNoStore(t *testing.T) {
 }
 
 func TestWeatherGridObjectBadGatewayStillCarriesNoStore(t *testing.T) {
+	t.Parallel()
+
 	handler := newHandlerWithWeatherGrid(t, &fakeWeatherGrid{
 		ObjectFunc: func(context.Context, time.Time, time.Time, string, http.Header) (*http.Response, error) {
 			recorder := httptest.NewRecorder()
@@ -394,6 +428,8 @@ func TestWeatherGridObjectBadGatewayStillCarriesNoStore(t *testing.T) {
 }
 
 func TestWeatherGridLatestCarriesTheShortLivedCacheHeader(t *testing.T) {
+	t.Parallel()
+
 	handler := newHandlerWithWeatherGrid(t, &fakeWeatherGrid{
 		LatestFunc: func(context.Context, http.Header) (*http.Response, error) {
 			recorder := httptest.NewRecorder()
@@ -411,6 +447,8 @@ func TestWeatherGridLatestCarriesTheShortLivedCacheHeader(t *testing.T) {
 }
 
 func TestWeatherGridLatestRelaysAnUpstreamNotModified(t *testing.T) {
+	t.Parallel()
+
 	var gotConditional http.Header
 	handler := newHandlerWithWeatherGrid(t, &fakeWeatherGrid{
 		LatestFunc: func(_ context.Context, conditional http.Header) (*http.Response, error) {

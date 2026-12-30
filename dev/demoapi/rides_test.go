@@ -1,7 +1,6 @@
 package main
 
 import (
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -9,20 +8,13 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/nobbs/domestique/internal/sqlite"
+	"github.com/nobbs/domestique/internal/sqlite/sqlitetest"
 )
 
 func demoStore(t *testing.T) *sqlite.Store {
 	t.Helper()
 
-	var key [32]byte
-	for index := range key {
-		key[index] = byte(index)
-	}
-	store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "state.db"), key)
-	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, store.Close()) })
-
-	return store
+	return sqlitetest.Open(t, t.TempDir())
 }
 
 // Every per-rider view resolves its target from the signed-in subject, so a

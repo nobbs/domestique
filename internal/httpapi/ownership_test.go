@@ -35,7 +35,7 @@ func handlerFor(t *testing.T, sessions Sessions, oauthService OAuth, state State
 	}
 	handler, err := New(
 		&Options{
-			schemaCache:      testSchemaCache,
+			contract:         testContract,
 			Alerts:           &fakeAlerts{},
 			Tasks:            tasks,
 			Settings:         settingsWith(testBasemaps()),
@@ -52,6 +52,8 @@ func handlerFor(t *testing.T, sessions Sessions, oauthService OAuth, state State
 // A non-admin's own status view names only their own target: another rider's
 // is neither counted nor named, and owner is never sent to a non-admin at all.
 func TestGetStatusScopesTargetsToTheCallersOwnSubjectForNonAdmin(t *testing.T) {
+	t.Parallel()
+
 	state := &fakeState{targets: []fakeTarget{
 		{id: "rider-a", authorization: "authorized", owner: "rider-a"},
 		{id: "rider-b", authorization: "authorized", owner: "rider-b"},
@@ -76,6 +78,8 @@ func TestGetStatusScopesTargetsToTheCallersOwnSubjectForNonAdmin(t *testing.T) {
 
 // An admin's status view names every target, each carrying who owns it.
 func TestGetStatusNamesEveryTargetsOwnerForAdmin(t *testing.T) {
+	t.Parallel()
+
 	state := &fakeState{targets: []fakeTarget{
 		{id: "rider-a", authorization: "authorized", owner: "rider-a"},
 		{id: "rider-b", authorization: "authorized", owner: "rider-b"},
@@ -97,6 +101,8 @@ func TestGetStatusNamesEveryTargetsOwnerForAdmin(t *testing.T) {
 // when a session ever recorded one, and omits it when none did — the
 // ownership comparison itself stays keyed on subject regardless.
 func TestGetStatusNamesTheOwnersNicknameWhenKnown(t *testing.T) {
+	t.Parallel()
+
 	state := &fakeState{
 		targets: []fakeTarget{
 			{id: "rider-a", authorization: "authorized", owner: "rider-a"},
@@ -121,6 +127,8 @@ func TestGetStatusNamesTheOwnersNicknameWhenKnown(t *testing.T) {
 // A non-admin's status view never carries an owner's nickname either, the
 // same way it never carries the owner subject itself.
 func TestGetStatusOmitsOwnerNicknameForNonAdmin(t *testing.T) {
+	t.Parallel()
+
 	state := &fakeState{
 		targets:   []fakeTarget{{id: "rider-a", authorization: "authorized", owner: "rider-a"}},
 		nicknames: map[string]string{"rider-a": "Rider A"},
@@ -145,6 +153,8 @@ func TestGetStatusOmitsOwnerNicknameForNonAdmin(t *testing.T) {
 // no `own` field on anyone else's; a non-admin's view carries no `own` field
 // at all, since a status view scoped to one target has nothing to compare.
 func TestGetStatusMarksOnlyTheAdminsOwnTargetAsOwn(t *testing.T) {
+	t.Parallel()
+
 	state := &fakeState{targets: []fakeTarget{
 		{id: "target-1", authorization: "authorized", owner: "rider-b"},
 		{id: "target-2", authorization: "authorized", owner: testSubject},
@@ -176,6 +186,8 @@ func TestGetStatusMarksOnlyTheAdminsOwnTargetAsOwn(t *testing.T) {
 // A rider's own "Connect" click is always allowed, and creates their target
 // the first time — the one self-service creation point.
 func TestStartOAuthCreatesAndAllowsTheCallersOwnTarget(t *testing.T) {
+	t.Parallel()
+
 	state := &fakeState{}
 	oauthService := &fakeOAuth{location: "https://wahoo.example.test/oauth/authorize"}
 	handler := handlerFor(t, nonAdminSessions("rider-a"), oauthService, state, nil)
@@ -191,6 +203,8 @@ func TestStartOAuthCreatesAndAllowsTheCallersOwnTarget(t *testing.T) {
 // owner is someone else — reachable only by an operator editing state by
 // hand — must not let self-service quietly start writing to it anyway.
 func TestStartOAuthRefusesTheCallersOwnSlotWhenItIsOwnedBySomeoneElse(t *testing.T) {
+	t.Parallel()
+
 	state := &fakeState{targets: []fakeTarget{{id: "rider-a", authorization: "authorized", owner: "rider-b"}}}
 	oauthService := &fakeOAuth{location: "https://wahoo.example.test/oauth/authorize"}
 	handler := handlerFor(t, nonAdminSessions("rider-a"), oauthService, state, nil)
@@ -205,6 +219,8 @@ func TestStartOAuthRefusesTheCallersOwnSlotWhenItIsOwnedBySomeoneElse(t *testing
 // target: refused as not found, the same as a target that does not exist,
 // so a rider cannot probe which other targets are configured.
 func TestStartOAuthRefusesAnotherSubjectsTargetForNonAdmin(t *testing.T) {
+	t.Parallel()
+
 	state := &fakeState{targets: []fakeTarget{{id: "rider-b", authorization: "authorized", owner: "rider-b"}}}
 	oauthService := &fakeOAuth{location: "https://wahoo.example.test/oauth/authorize"}
 	handler := handlerFor(t, nonAdminSessions("rider-a"), oauthService, state, nil)
@@ -218,6 +234,8 @@ func TestStartOAuthRefusesAnotherSubjectsTargetForNonAdmin(t *testing.T) {
 // An admin may start an existing target that is not their own — the shared
 // operator right this build otherwise scopes away.
 func TestStartOAuthAllowsAdminToStartAnotherExistingTarget(t *testing.T) {
+	t.Parallel()
+
 	state := &fakeState{targets: []fakeTarget{{id: "rider-b", authorization: "not_authorized", owner: "rider-b"}}}
 	oauthService := &fakeOAuth{location: "https://wahoo.example.test/oauth/authorize"}
 	handler := handlerFor(t, newFakeSessions(), oauthService, state, nil)
@@ -231,6 +249,8 @@ func TestStartOAuthAllowsAdminToStartAnotherExistingTarget(t *testing.T) {
 // A non-admin's own target sync and activity polls are accepted: they are the
 // only tasks they may start at all.
 func TestRunTaskAllowsNonAdminToRunTheirOwnTarget(t *testing.T) {
+	t.Parallel()
+
 	for _, name := range []string{TaskSyncTarget, TaskActivityPoll, TaskZwiftPoll} {
 		t.Run(name, func(t *testing.T) {
 			tasks := &fakeTasks{registered: []RegisteredTask{{Name: name}}}
@@ -248,6 +268,8 @@ func TestRunTaskAllowsNonAdminToRunTheirOwnTarget(t *testing.T) {
 // A registered task the receiver alone starts is not found for anybody: its
 // argument names a workout, and an admin has no more business naming one.
 func TestRunTaskRefusesActivityRecordForEveryCaller(t *testing.T) {
+	t.Parallel()
+
 	for _, name := range []string{TaskActivityRecord, TaskActivityReanalyse} {
 		for _, sessions := range map[string]*fakeSessions{
 			"admin": newFakeSessions(), "rider": nonAdminSessions("rider-a"),
@@ -267,6 +289,8 @@ func TestRunTaskRefusesActivityRecordForEveryCaller(t *testing.T) {
 // Clearing a target is service administration, so a non-admin is refused even
 // over their own subject.
 func TestRunTaskRefusesSyncClearOverTheOwnTargetForNonAdmin(t *testing.T) {
+	t.Parallel()
+
 	tasks := &fakeTasks{registered: []RegisteredTask{{Name: TaskSyncClear}}}
 	handler := handlerFor(t, nonAdminSessions("rider-a"), &fakeOAuth{}, &fakeState{}, tasks)
 
@@ -280,6 +304,8 @@ func TestRunTaskRefusesSyncClearOverTheOwnTargetForNonAdmin(t *testing.T) {
 // A non-admin cannot start sync:target/sync:clear against another subject's
 // target, nor run it over every target by leaving the argument empty.
 func TestRunTaskRefusesAnotherSubjectsTargetForNonAdmin(t *testing.T) {
+	t.Parallel()
+
 	for _, name := range []string{TaskSyncTarget, TaskSyncClear, TaskActivityPoll, TaskZwiftPoll} {
 		t.Run(name, func(t *testing.T) {
 			tasks := &fakeTasks{registered: []RegisteredTask{{Name: name}}}
@@ -296,6 +322,8 @@ func TestRunTaskRefusesAnotherSubjectsTargetForNonAdmin(t *testing.T) {
 // Leaving the argument empty runs a target-scoped task over every target, which
 // only an admin may ask for.
 func TestRunTaskRefusesAnEmptyArgumentForNonAdmin(t *testing.T) {
+	t.Parallel()
+
 	for _, name := range []string{TaskSyncTarget, TaskActivityPoll, TaskZwiftPoll} {
 		t.Run(name, func(t *testing.T) {
 			tasks := &fakeTasks{registered: []RegisteredTask{{Name: name}}}
@@ -312,6 +340,8 @@ func TestRunTaskRefusesAnEmptyArgumentForNonAdmin(t *testing.T) {
 // An admin may run sync:target/sync:clear over any target, including every
 // one at once.
 func TestRunTaskAllowsAdminAnyTargetOrEveryTarget(t *testing.T) {
+	t.Parallel()
+
 	tasks := &fakeTasks{registered: []RegisteredTask{{Name: TaskSyncTarget}}}
 	handler := handlerFor(t, newFakeSessions(), &fakeOAuth{}, &fakeState{}, tasks)
 
@@ -329,6 +359,8 @@ func TestRunTaskAllowsAdminAnyTargetOrEveryTarget(t *testing.T) {
 // argument is refused as invalid rather than run — even for an admin, who
 // would otherwise be the one caller this doesn't already refuse as not found.
 func TestRunTaskRefusesAnEmptyArgumentForSyncClearEvenForAdmin(t *testing.T) {
+	t.Parallel()
+
 	tasks := &fakeTasks{registered: []RegisteredTask{{Name: TaskSyncClear}}}
 	handler := handlerFor(t, newFakeSessions(), &fakeOAuth{}, &fakeState{}, tasks)
 
@@ -347,6 +379,8 @@ func encodedTaskName(name string) string {
 // A status request that cannot read who owns what is unavailable rather than
 // silently answering as though nobody owned anything.
 func TestGetStatusReportsUnavailableWhenTargetIDsFails(t *testing.T) {
+	t.Parallel()
+
 	state := &fakeState{targetErr: errors.New("state unavailable")}
 	handler := handlerFor(t, newFakeSessions(), &fakeOAuth{}, state, nil)
 
@@ -359,6 +393,8 @@ func TestGetStatusReportsUnavailableWhenTargetIDsFails(t *testing.T) {
 // same as any other read this view depends on; a non-admin never asks for
 // nicknames at all, so the same failure must not reach it.
 func TestGetStatusReportsUnavailableWhenNicknamesFailForAdmin(t *testing.T) {
+	t.Parallel()
+
 	state := &fakeState{
 		targets:      []fakeTarget{{id: "rider-a", authorization: "authorized", owner: "rider-a"}},
 		nicknamesErr: errors.New("state unavailable"),
@@ -371,6 +407,8 @@ func TestGetStatusReportsUnavailableWhenNicknamesFailForAdmin(t *testing.T) {
 }
 
 func TestGetStatusIgnoresNicknamesFailureForNonAdmin(t *testing.T) {
+	t.Parallel()
+
 	state := &fakeState{
 		targets:      []fakeTarget{{id: "rider-a", authorization: "authorized", owner: "rider-a"}},
 		nicknamesErr: errors.New("state unavailable"),
@@ -385,6 +423,8 @@ func TestGetStatusIgnoresNicknamesFailureForNonAdmin(t *testing.T) {
 // targetRouteCounts and targetRuns each read ownership scoping on their own,
 // independently of GetStatus's own read, and each must fail the same way.
 func TestTargetRouteCountsAndTargetRunsReturnTheTargetIDsError(t *testing.T) {
+	t.Parallel()
+
 	state := &fakeState{targetErr: errors.New("state unavailable")}
 	handler := handlerFor(t, newFakeSessions(), &fakeOAuth{}, state, nil)
 
@@ -398,6 +438,8 @@ func TestTargetRouteCountsAndTargetRunsReturnTheTargetIDsError(t *testing.T) {
 // A failed self-service creation is reported as unavailable, not silently
 // treated as though the caller had no target to connect.
 func TestStartOAuthReportsUnavailableWhenEnsureTargetOwnerFails(t *testing.T) {
+	t.Parallel()
+
 	state := &fakeState{ensureTargetOwnerErr: errors.New("state unavailable")}
 	handler := handlerFor(t, nonAdminSessions("rider-a"), &fakeOAuth{}, state, nil)
 
@@ -409,6 +451,8 @@ func TestStartOAuthReportsUnavailableWhenEnsureTargetOwnerFails(t *testing.T) {
 // An admin naming another subject's target still needs the existing-target
 // list to check it against; a failed read is unavailable, not a silent 404.
 func TestStartOAuthReportsUnavailableWhenTargetIDsFailsForAdmin(t *testing.T) {
+	t.Parallel()
+
 	state := &fakeState{targetErr: errors.New("state unavailable")}
 	handler := handlerFor(t, newFakeSessions(), &fakeOAuth{}, state, nil)
 

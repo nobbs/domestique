@@ -64,7 +64,7 @@ func compatibleFutureMigration(version int) string {
 
 func TestStoreAppliesPendingTrackedMigrations(t *testing.T) {
 	t.Parallel()
-	databasePath := filepath.Join(t.TempDir(), "state.db")
+	databasePath := migratedStateFile(t)
 	store, err := Open(t.Context(), databasePath, testKey(1))
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, store.Close()) })
@@ -85,7 +85,7 @@ func TestStoreAppliesPendingTrackedMigrations(t *testing.T) {
 
 func TestStoreRejectsMigrationWithoutLegacyWatermark(t *testing.T) {
 	t.Parallel()
-	databasePath := filepath.Join(t.TempDir(), "state.db")
+	databasePath := migratedStateFile(t)
 	store, err := Open(t.Context(), databasePath, testKey(1))
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, store.Close()) })
@@ -99,7 +99,7 @@ func TestStoreRejectsMigrationWithoutLegacyWatermark(t *testing.T) {
 
 func TestStoreReportsPendingMigrationFailure(t *testing.T) {
 	t.Parallel()
-	databasePath := filepath.Join(t.TempDir(), "state.db")
+	databasePath := migratedStateFile(t)
 	store, err := Open(t.Context(), databasePath, testKey(1))
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, store.Close()) })
@@ -169,10 +169,8 @@ func TestStoreRefusesInvalidMigrationState(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			databasePath := filepath.Join(t.TempDir(), "state.db")
-			store, err := Open(t.Context(), databasePath, testKey(1))
-			require.NoError(t, err)
-			require.NoError(t, store.Close())
+			t.Parallel()
+			databasePath := migratedStateFile(t)
 			database, err := sql.Open(driverName, databaseDSN(databasePath))
 			require.NoError(t, err)
 			require.NoError(t, mutate(t.Context(), database))
@@ -191,23 +189,26 @@ func TestCheckConstraintsCapturesNestedParentheses(t *testing.T) {
 
 func TestNewMigrationsStayReadableByThePreviousRelease(t *testing.T) {
 	t.Parallel()
+	databasePath := filepath.Join(t.TempDir(), "state.db")
+	before := readMigrationSchema(t, databasePath, migrationFiles, "migrations", baselineSchemaVersion)
 	for version := baselineSchemaVersion + 1; version <= currentSchemaVersion; version++ {
+		// One database taken forward a release at a time, as a deployed one is.
+		after := readMigrationSchema(t, databasePath, migrationFiles, "migrations", version)
 		t.Run(fmt.Sprintf("migration %d", version), func(t *testing.T) {
-			assertMigrationCompatible(t, migrationFiles, "migrations", version-1, version)
+			assertMigrationCompatible(t, &before, &after, version)
 		})
+		before = after
 	}
 }
 
 func TestAdjacentMigrationCompatibilityCheck(t *testing.T) {
 	t.Parallel()
 	futureVersion := currentSchemaVersion + 1
-	assertMigrationCompatible(
-		t,
-		futureMigrationFiles(t, futureVersion, compatibleFutureMigration(futureVersion)),
-		"migrations",
-		currentSchemaVersion,
-		futureVersion,
-	)
+	files := futureMigrationFiles(t, futureVersion, compatibleFutureMigration(futureVersion))
+	databasePath := filepath.Join(t.TempDir(), "state.db")
+	before := readMigrationSchema(t, databasePath, files, "migrations", currentSchemaVersion)
+	after := readMigrationSchema(t, databasePath, files, "migrations", futureVersion)
+	assertMigrationCompatible(t, &before, &after, futureVersion)
 }
 
 type migrationColumn struct {
@@ -231,10 +232,8 @@ type migrationSchema struct {
 	indexes map[string]migrationIndex
 }
 
-func assertMigrationCompatible(t *testing.T, files fs.FS, directory string, beforeVersion, afterVersion int) {
+func assertMigrationCompatible(t *testing.T, before, after *migrationSchema, afterVersion int) {
 	t.Helper()
-	before := readMigrationSchema(t, files, directory, beforeVersion)
-	after := readMigrationSchema(t, files, directory, afterVersion)
 
 	for table, columns := range before.tables {
 		updated, found := after.tables[table]
@@ -269,9 +268,10 @@ func assertMigrationCompatible(t *testing.T, files fs.FS, directory string, befo
 	}
 }
 
-func readMigrationSchema(t *testing.T, files fs.FS, directory string, version int) migrationSchema {
+// readMigrationSchema takes the database at databasePath to version, creating
+// it if needed, and reads the schema it has there.
+func readMigrationSchema(t *testing.T, databasePath string, files fs.FS, directory string, version int) migrationSchema {
 	t.Helper()
-	databasePath := filepath.Join(t.TempDir(), "state.db")
 	migration, closeMigration, err := openMigrator(databasePath, files, directory)
 	require.NoError(t, err)
 	require.NoError(t, migration.Migrate(uint(version)))
@@ -279,7 +279,7 @@ func readMigrationSchema(t *testing.T, files fs.FS, directory string, version in
 
 	database, err := openDatabase(databasePath)
 	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, database.Close()) })
+	defer func() { assert.NoError(t, database.Close()) }()
 
 	schema := migrationSchema{
 		tables:  make(map[string]map[string]migrationColumn),
@@ -367,7 +367,7 @@ func readMigrationIndexHeaders(t *testing.T, database *sql.DB, table string) map
 
 func TestStorePreservesPreviousReleaseRollbackWindow(t *testing.T) {
 	t.Parallel()
-	databasePath := filepath.Join(t.TempDir(), "state.db")
+	databasePath := migratedStateFile(t)
 	store, err := Open(t.Context(), databasePath, testKey(1))
 	require.NoError(t, err)
 	require.NoError(t, store.Close())
@@ -391,7 +391,7 @@ func TestStorePreservesPreviousReleaseRollbackWindow(t *testing.T) {
 
 func TestStoreChecksForeignKeysDuringRollbackWindow(t *testing.T) {
 	t.Parallel()
-	databasePath := filepath.Join(t.TempDir(), "state.db")
+	databasePath := migratedStateFile(t)
 	store, err := Open(t.Context(), databasePath, testKey(1))
 	require.NoError(t, err)
 	require.NoError(t, store.Close())

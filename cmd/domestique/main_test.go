@@ -23,6 +23,7 @@ import (
 	"github.com/nobbs/domestique/internal/route"
 	"github.com/nobbs/domestique/internal/runtimeconfig"
 	"github.com/nobbs/domestique/internal/sqlite"
+	"github.com/nobbs/domestique/internal/sqlite/sqlitetest"
 	"github.com/nobbs/domestique/internal/wahoo"
 )
 
@@ -638,15 +639,7 @@ func testSettings(t *testing.T, store *sqlite.Store) *runtimeconfig.Current {
 func testStore(t *testing.T, directory string) *sqlite.Store {
 	t.Helper()
 
-	var key [32]byte
-	for index := range key {
-		key[index] = byte(index)
-	}
-	store, err := sqlite.Open(t.Context(), filepath.Join(directory, "state.db"), key)
-	require.NoError(t, err, "sqlite.Open()")
-	t.Cleanup(func() { assert.NoError(t, store.Close(), "Close()") })
-
-	return store
+	return sqlitetest.Open(t, directory)
 }
 
 // A service nobody has calibrated still predicts: the built-in pair is what

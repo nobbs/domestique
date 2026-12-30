@@ -60,6 +60,8 @@ func getHeartRateDistribution(
 // neighbours before the fold ever floors a value, so no bin above the
 // target's stored maximum appears.
 func TestGetActivityHeartRateDistributionAppliesTheCapBeforeFolding(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, heartRateDistributionState("rider-a"), nonAdminSessions("rider-a"))
 
 	code, view := getHeartRateDistribution(t, handler, "/v1/activities/1/heartRateDistribution")
@@ -73,6 +75,8 @@ func TestGetActivityHeartRateDistributionAppliesTheCapBeforeFolding(t *testing.T
 }
 
 func TestGetActivityHeartRateDistributionIsNotFoundWithNoMetricsRow(t *testing.T) {
+	t.Parallel()
+
 	state := heartRateDistributionState("rider-a")
 	state.activityMetrics = nil
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
@@ -82,6 +86,8 @@ func TestGetActivityHeartRateDistributionIsNotFoundWithNoMetricsRow(t *testing.T
 }
 
 func TestGetActivityHeartRateDistributionIsNotFoundWhenZonesAreWithheld(t *testing.T) {
+	t.Parallel()
+
 	state := heartRateDistributionState("rider-a")
 	state.activityMetrics = map[string]map[int64]activities.RideMetrics{
 		"rider-a": {1: {Load: trainingload.Metrics{HasZones: false}}},
@@ -93,6 +99,8 @@ func TestGetActivityHeartRateDistributionIsNotFoundWhenZonesAreWithheld(t *testi
 }
 
 func TestGetActivityHeartRateDistributionIsNotFoundWithNoSamples(t *testing.T) {
+	t.Parallel()
+
 	state := heartRateDistributionState("rider-a")
 	state.rideSamples = nil
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
@@ -102,6 +110,8 @@ func TestGetActivityHeartRateDistributionIsNotFoundWithNoSamples(t *testing.T) {
 }
 
 func TestGetActivityHeartRateDistributionReportsAnUnreadableTargetStore(t *testing.T) {
+	t.Parallel()
+
 	state := heartRateDistributionState("rider-a")
 	state.targetErr = assert.AnError
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
@@ -113,6 +123,8 @@ func TestGetActivityHeartRateDistributionReportsAnUnreadableTargetStore(t *testi
 // Called directly, past the document validator that refuses it first: the
 // handler must not read an unaddressable id as activity zero.
 func TestGetActivityHeartRateDistributionIsNotFoundForAnUnaddressableID(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, heartRateDistributionState("rider-a"), nonAdminSessions("rider-a"))
 	request := authenticatedRequest(http.MethodGet, "/v1/activities/one/heartRateDistribution")
 	request.SetPathValue("activityId", "one")
@@ -124,6 +136,8 @@ func TestGetActivityHeartRateDistributionIsNotFoundForAnUnaddressableID(t *testi
 }
 
 func TestGetActivityHeartRateDistributionReportsAnUnreadableMetricsStore(t *testing.T) {
+	t.Parallel()
+
 	state := heartRateDistributionState("rider-a")
 	state.activityMetricsErr = assert.AnError
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
@@ -133,6 +147,8 @@ func TestGetActivityHeartRateDistributionReportsAnUnreadableMetricsStore(t *test
 }
 
 func TestGetActivityHeartRateDistributionReportsAnUnreadableSampleStore(t *testing.T) {
+	t.Parallel()
+
 	state := heartRateDistributionState("rider-a")
 	state.rideSamplesErr = assert.AnError
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
@@ -144,6 +160,8 @@ func TestGetActivityHeartRateDistributionReportsAnUnreadableSampleStore(t *testi
 // Scoped exactly as the track is: a target this caller cannot read is a ride
 // that is not there, never their distribution and never a hint that it exists.
 func TestGetActivityHeartRateDistributionRefusesAnotherRidersActivity(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, heartRateDistributionState("rider-a"), nonAdminSessions("rider-a"))
 
 	code, _ := getHeartRateDistribution(t, handler, "/v1/activities/1/heartRateDistribution?target=rider-b")
@@ -151,6 +169,8 @@ func TestGetActivityHeartRateDistributionRefusesAnotherRidersActivity(t *testing
 }
 
 func TestGetActivityHeartRateDistributionServesAnyTargetToAnAdmin(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, heartRateDistributionState(testSubject), newFakeSessions())
 
 	code, view := getHeartRateDistribution(t, handler, "/v1/activities/1/heartRateDistribution?target=rider-b")

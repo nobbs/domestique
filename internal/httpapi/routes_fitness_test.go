@@ -44,6 +44,8 @@ func getFitness(t *testing.T, handler *Handler, target string) (int, openapi.Fit
 }
 
 func TestGetFitnessServesOneRowPerDayOfTheWindow(t *testing.T) {
+	t.Parallel()
+
 	state := fitnessState(
 		trainingload.RideLoad{At: activityClock().Add(-72 * time.Hour), TSS: 100, TRIMP: 80},
 		trainingload.RideLoad{At: activityClock().Add(-24 * time.Hour), TSS: 60, TRIMP: 40},
@@ -63,6 +65,8 @@ func TestGetFitnessServesOneRowPerDayOfTheWindow(t *testing.T) {
 // The acceptance criterion: a subject with no derived metrics gets an empty
 // series, not an error.
 func TestGetFitnessIsEmptyForARiderWithNoDerivedMetrics(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, fitnessState(), nonAdminSessions("rider-a"))
 
 	code, view := getFitness(t, handler, "/v1/activities/fitness")
@@ -73,6 +77,8 @@ func TestGetFitnessIsEmptyForARiderWithNoDerivedMetrics(t *testing.T) {
 
 // A rider with no target of their own has an empty timeline, not a missing page.
 func TestGetFitnessIsEmptyForARiderWithNoTarget(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, fitnessState(), nonAdminSessions("rider-c"))
 
 	code, view := getFitness(t, handler, "/v1/activities/fitness")
@@ -83,6 +89,8 @@ func TestGetFitnessIsEmptyForARiderWithNoTarget(t *testing.T) {
 // Scoped exactly as the activity list is: naming another rider's target is not
 // found rather than forbidden, so the surface never confirms which exist.
 func TestGetFitnessRefusesAnotherRidersTarget(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, fitnessState(), nonAdminSessions("rider-a"))
 
 	code, _ := getFitness(t, handler, "/v1/activities/fitness?target=rider-b")
@@ -90,6 +98,8 @@ func TestGetFitnessRefusesAnotherRidersTarget(t *testing.T) {
 }
 
 func TestGetFitnessServesAnyTargetForAnAdmin(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, fitnessState(), newFakeSessions())
 
 	code, view := getFitness(t, handler, "/v1/activities/fitness?target=rider-b")
@@ -100,6 +110,8 @@ func TestGetFitnessServesAnyTargetForAnAdmin(t *testing.T) {
 // The window cuts what is returned, never what is folded: the averages at the
 // window's first day are the ones the rider had actually built by then.
 func TestGetFitnessFoldsFromTheFirstRideAndCutsToTheWindow(t *testing.T) {
+	t.Parallel()
+
 	state := fitnessState(
 		trainingload.RideLoad{At: activityClock().Add(-30 * 24 * time.Hour), TSS: 200},
 		trainingload.RideLoad{At: activityClock().Add(-24 * time.Hour), TSS: 50},
@@ -119,6 +131,8 @@ func TestGetFitnessFoldsFromTheFirstRideAndCutsToTheWindow(t *testing.T) {
 // midnight. A day it half covers is a day it covers, and so is the week around
 // that day.
 func TestGetFitnessKeepsTheDayAndWeekAWindowOnlyPartlyCovers(t *testing.T) {
+	t.Parallel()
+
 	state := fitnessState(
 		trainingload.RideLoad{
 			At:    activityClock().Add(-36 * time.Hour),
@@ -139,6 +153,8 @@ func TestGetFitnessKeepsTheDayAndWeekAWindowOnlyPartlyCovers(t *testing.T) {
 }
 
 func TestGetFitnessSumsTimeInZoneByWeek(t *testing.T) {
+	t.Parallel()
+
 	state := fitnessState(
 		trainingload.RideLoad{
 			At:    activityClock().Add(-24 * time.Hour),
@@ -155,6 +171,8 @@ func TestGetFitnessSumsTimeInZoneByWeek(t *testing.T) {
 }
 
 func TestGetFitnessRefusesAWindowThatEndsBeforeItStarts(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, fitnessState(), nonAdminSessions("rider-a"))
 
 	code, _ := getFitness(t, handler,
@@ -165,6 +183,8 @@ func TestGetFitnessRefusesAWindowThatEndsBeforeItStarts(t *testing.T) {
 // A zone this build cannot load leaves the days in UTC rather than failing the
 // read: a timeline in the wrong zone is a smaller problem than no timeline.
 func TestGetFitnessFallsBackToUTCForAZoneItCannotLoad(t *testing.T) {
+	t.Parallel()
+
 	state := fitnessState(trainingload.RideLoad{At: activityClock().Add(-24 * time.Hour), TSS: 50})
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
 	// Written past the rules rather than through them: the settings refuse a
@@ -181,6 +201,8 @@ func TestGetFitnessFallsBackToUTCForAZoneItCannotLoad(t *testing.T) {
 
 // A target this caller may not read is refused before the store is asked.
 func TestGetFitnessReportsAnUnreadableTargetList(t *testing.T) {
+	t.Parallel()
+
 	state := fitnessState()
 	state.targetErr = errors.New("unreadable")
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
@@ -190,6 +212,8 @@ func TestGetFitnessReportsAnUnreadableTargetList(t *testing.T) {
 }
 
 func TestGetFitnessReportsAnUnreadableStore(t *testing.T) {
+	t.Parallel()
+
 	state := fitnessState()
 	state.rideLoadsErr = errors.New("unreadable")
 	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
@@ -201,6 +225,8 @@ func TestGetFitnessReportsAnUnreadableStore(t *testing.T) {
 // The curve is served beside the timeline, shortest duration first, carrying
 // only the durations the window's rides actually reached.
 func TestGetFitnessCarriesTheWindowsPowerCurve(t *testing.T) {
+	t.Parallel()
+
 	from := activityClock().Add(-48 * time.Hour)
 	to := activityClock()
 	state := fitnessState(
@@ -230,6 +256,8 @@ func TestGetFitnessCarriesTheWindowsPowerCurve(t *testing.T) {
 // A window whose rides carried no meter has no curve at all, rather than a
 // curve of noughts.
 func TestGetFitnessOmitsAPowerCurveNoRideCarried(t *testing.T) {
+	t.Parallel()
+
 	state := fitnessState(
 		trainingload.RideLoad{At: activityClock().Add(-24 * time.Hour), TSS: 60, TRIMP: 40},
 	)
@@ -243,6 +271,8 @@ func TestGetFitnessOmitsAPowerCurveNoRideCarried(t *testing.T) {
 
 // A curve that cannot be read costs the page its curve, not its timeline.
 func TestGetFitnessServesTheTimelineWhenTheCurveCannotBeRead(t *testing.T) {
+	t.Parallel()
+
 	state := fitnessState(
 		trainingload.RideLoad{At: activityClock().Add(-24 * time.Hour), TSS: 60, TRIMP: 40},
 	)
@@ -258,6 +288,8 @@ func TestGetFitnessServesTheTimelineWhenTheCurveCannotBeRead(t *testing.T) {
 // The previous curve is read only when a start was named: the same window's
 // length, ending exactly where the requested window begins.
 func TestGetFitnessCarriesThePreviousPowerCurveOverTheEqualLengthWindowBefore(t *testing.T) {
+	t.Parallel()
+
 	from := activityClock().Add(-48 * time.Hour)
 	to := activityClock()
 	state := fitnessState(
@@ -281,6 +313,8 @@ func TestGetFitnessCarriesThePreviousPowerCurveOverTheEqualLengthWindowBefore(t 
 // A window with no start has no "before" it, so the previous curve is never
 // asked for.
 func TestGetFitnessOmitsThePreviousPowerCurveWithoutAStart(t *testing.T) {
+	t.Parallel()
+
 	state := fitnessState(
 		trainingload.RideLoad{At: activityClock().Add(-24 * time.Hour), TSS: 60, TRIMP: 40},
 	)
@@ -295,6 +329,8 @@ func TestGetFitnessOmitsThePreviousPowerCurveWithoutAStart(t *testing.T) {
 // The acceptance criterion: a rider with rides gets an outlook on both
 // scales, each carrying its three plans of 21 projected days.
 func TestGetFitnessCarriesTheOutlookForARiderWithRides(t *testing.T) {
+	t.Parallel()
+
 	state := fitnessState(
 		trainingload.RideLoad{At: activityClock().Add(-24 * time.Hour), TSS: 60, TRIMP: 40},
 	)
@@ -318,6 +354,8 @@ func TestGetFitnessCarriesTheOutlookForARiderWithRides(t *testing.T) {
 // A window ending at midnight leaves that day out of days; the outlook must not
 // project from it, or the plans would not continue the line the reader sees.
 func TestGetFitnessProjectsTheOutlookFromTheLastDayServed(t *testing.T) {
+	t.Parallel()
+
 	state := fitnessState(
 		trainingload.RideLoad{At: activityClock().Add(-72 * time.Hour), TSS: 60, TRIMP: 40},
 	)
@@ -335,6 +373,8 @@ func TestGetFitnessProjectsTheOutlookFromTheLastDayServed(t *testing.T) {
 // The acceptance criterion's other half: an empty timeline has no last day to
 // project from, so the outlook is absent rather than a projection from nothing.
 func TestGetFitnessOmitsTheOutlookForARiderWithNoRides(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, fitnessState(), nonAdminSessions("rider-a"))
 
 	code, view := getFitness(t, handler, "/v1/activities/fitness")
@@ -345,6 +385,8 @@ func TestGetFitnessOmitsTheOutlookForARiderWithNoRides(t *testing.T) {
 // A rider with no target of their own has an empty timeline, so it too has no
 // outlook to project from.
 func TestGetFitnessOmitsTheOutlookForARiderWithNoTarget(t *testing.T) {
+	t.Parallel()
+
 	handler := activityHandler(t, fitnessState(), nonAdminSessions("rider-c"))
 
 	code, view := getFitness(t, handler, "/v1/activities/fitness")

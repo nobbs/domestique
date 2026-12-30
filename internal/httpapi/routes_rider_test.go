@@ -75,6 +75,8 @@ func riderProfileOf(t *testing.T, handler *Handler, request *http.Request) opena
 }
 
 func TestSetRiderProfileStoresItAndReadsItBack(t *testing.T) {
+	t.Parallel()
+
 	state := riderState()
 	handler := riderHandler(t, state, "rider-a")
 
@@ -95,6 +97,8 @@ func TestSetRiderProfileStoresItAndReadsItBack(t *testing.T) {
 // A rider who has entered nothing reads an empty profile, and reads it over
 // their own subject: another rider's parameters are not on this path.
 func TestGetRiderProfileIsEmptyForASubjectThatHasEnteredNothing(t *testing.T) {
+	t.Parallel()
+
 	handler := riderHandler(t, riderState(), "rider-a")
 
 	view := riderProfileOf(t, handler, authenticatedRequest(http.MethodGet, riderPath))
@@ -105,6 +109,8 @@ func TestGetRiderProfileIsEmptyForASubjectThatHasEnteredNothing(t *testing.T) {
 // An admin is a rider here like any other: this section is the caller's own,
 // and the administrator claim widens nothing about it.
 func TestRiderProfileIsTheCallersOwnEvenForAnAdmin(t *testing.T) {
+	t.Parallel()
+
 	state := riderState()
 	state.riderProfiles[testSubject] = rider.Profile{MaxHeartRateBPM: rider.Set(175)}
 	handler := handlerFor(t, newFakeSessions(), &fakeOAuth{}, state, nil)
@@ -118,6 +124,8 @@ func TestRiderProfileIsTheCallersOwnEvenForAnAdmin(t *testing.T) {
 // Suggestions are read over the caller's own targets and over the window the
 // domain fixes, so a rider is never offered another rider's best effort.
 func TestGetRiderProfileSuggestsFromTheCallersOwnRidesOnly(t *testing.T) {
+	t.Parallel()
+
 	state := riderState()
 	handler := riderHandler(t, state, "rider-a")
 
@@ -132,6 +140,8 @@ func TestGetRiderProfileSuggestsFromTheCallersOwnRidesOnly(t *testing.T) {
 // The threshold heart rate suggestion is served the same way the others are:
 // read from the caller's own targets and passed straight through.
 func TestGetRiderProfileServesTheThresholdHeartRateSuggestion(t *testing.T) {
+	t.Parallel()
+
 	state := riderState()
 	state.riderSuggestions["rider-a"] = rider.Suggestions{
 		MaxHeartRateBPM:       rider.Set(183),
@@ -147,6 +157,8 @@ func TestGetRiderProfileServesTheThresholdHeartRateSuggestion(t *testing.T) {
 // A suggestion is the best across every target the caller owns, not the last
 // one looked at, so a rider with two accounts is offered their better effort.
 func TestGetRiderProfileSuggestsTheBestAcrossTheCallersTargets(t *testing.T) {
+	t.Parallel()
+
 	state := riderState()
 	state.targets = append(state.targets, fakeTarget{id: "rider-a-2", authorization: "authorized", owner: "rider-a"})
 	state.riderSuggestions["rider-a-2"] = rider.Suggestions{
@@ -167,6 +179,8 @@ func TestGetRiderProfileSuggestsTheBestAcrossTheCallersTargets(t *testing.T) {
 // The FTP suggestion's date rides beside it, and only beside it: a rider with
 // none gets neither.
 func TestGetRiderProfileServesTheFunctionalThresholdPowerDate(t *testing.T) {
+	t.Parallel()
+
 	state := riderState()
 	from := activityClock().Add(-48 * time.Hour)
 	state.riderSuggestions["rider-a"] = rider.Suggestions{
@@ -183,6 +197,8 @@ func TestGetRiderProfileServesTheFunctionalThresholdPowerDate(t *testing.T) {
 // The Zwift FTP is read from its own store call, over the caller's own
 // subject, and served beside the ride-based suggestion, never applied to it.
 func TestGetRiderProfileServesTheZwiftFTP(t *testing.T) {
+	t.Parallel()
+
 	state := riderState()
 	readAt := activityClock().Add(-time.Hour)
 	state.riderZwiftFTP = map[string]rider.Value{"rider-a": rider.Set(249)}
@@ -198,6 +214,8 @@ func TestGetRiderProfileServesTheZwiftFTP(t *testing.T) {
 // A rider who has never had a Zwift poll read an FTP gets no zwift object at
 // all, rather than one holding zeroes.
 func TestGetRiderProfileOmitsTheZwiftFTPWhenNoneIsStored(t *testing.T) {
+	t.Parallel()
+
 	handler := riderHandler(t, riderState(), "rider-a")
 
 	view := riderProfileOf(t, handler, authenticatedRequest(http.MethodGet, riderPath))
@@ -207,6 +225,8 @@ func TestGetRiderProfileOmitsTheZwiftFTPWhenNoneIsStored(t *testing.T) {
 // A rider with no target yet still reads their profile: the parameters are
 // theirs whether or not an account is connected.
 func TestGetRiderProfileAnswersARiderWithNoTarget(t *testing.T) {
+	t.Parallel()
+
 	handler := riderHandler(t, riderState(), "rider-c")
 
 	view := riderProfileOf(t, handler, authenticatedRequest(http.MethodGet, riderPath))
@@ -216,6 +236,8 @@ func TestGetRiderProfileAnswersARiderWithNoTarget(t *testing.T) {
 // The profile is replaced whole, the way every settings section is: a parameter
 // left out of the body is cleared rather than kept.
 func TestSetRiderProfileReplacesTheWholeProfile(t *testing.T) {
+	t.Parallel()
+
 	state := riderState()
 	handler := riderHandler(t, state, "rider-a")
 
@@ -232,6 +254,8 @@ func TestSetRiderProfileReplacesTheWholeProfile(t *testing.T) {
 // nobody holds any more, so a profile write starts the derivation — over this
 // rider's own targets and no others.
 func TestSetRiderProfileStartsTheDerivationOverTheCallersOwnTargets(t *testing.T) {
+	t.Parallel()
+
 	state := riderState()
 	state.targets = append(state.targets, fakeTarget{id: "rider-a-2", authorization: "authorized", owner: "rider-a"})
 	tasks := &fakeTasks{}
@@ -248,6 +272,8 @@ func TestSetRiderProfileStartsTheDerivationOverTheCallersOwnTargets(t *testing.T
 // A refused start means that work is already happening, and the task recomputes
 // against the profile as it stands when it runs — so the write still answers.
 func TestSetRiderProfileAnswersWhenTheDerivationIsAlreadyRunning(t *testing.T) {
+	t.Parallel()
+
 	state := riderState()
 	handler := riderHandlerWithTasks(t, state, "rider-a", &fakeTasks{refuse: true})
 
@@ -256,6 +282,8 @@ func TestSetRiderProfileAnswersWhenTheDerivationIsAlreadyRunning(t *testing.T) {
 }
 
 func TestSetRiderProfileRefusesAValueOutsideItsRange(t *testing.T) {
+	t.Parallel()
+
 	handler := riderHandler(t, riderState(), "rider-a")
 
 	for name, body := range map[string]string{
@@ -276,6 +304,8 @@ func TestSetRiderProfileRefusesAValueOutsideItsRange(t *testing.T) {
 }
 
 func TestRiderProfileReportsAnUnreadableStore(t *testing.T) {
+	t.Parallel()
+
 	for name, broken := range map[string]func(*fakeState){
 		"the profile cannot be read":    func(s *fakeState) { s.riderProfileErr = errors.New("unreadable") },
 		"the profile cannot be written": func(s *fakeState) { s.riderProfileWriteErr = errors.New("unwritable") },
@@ -301,12 +331,16 @@ func TestRiderProfileReportsAnUnreadableStore(t *testing.T) {
 // The suggestion window is the domain's, not this surface's: ninety days, so a
 // best effort from years ago is not offered as a number about this rider now.
 func TestRiderSuggestionWindowIsNinetyDays(t *testing.T) {
+	t.Parallel()
+
 	assert.Equal(t, 90*24*time.Hour, rider.SuggestionWindow)
 }
 
 // The habit is served as an object or not at all, and the eligible types the
 // service is configured with are what the store is asked over.
 func TestGetRiderProfileServesTheCallersOwnStoppingHabit(t *testing.T) {
+	t.Parallel()
+
 	state := riderState()
 	state.riderSuggestions["rider-a"] = rider.Suggestions{
 		Stopping: rider.Stopping{
@@ -330,6 +364,8 @@ func TestGetRiderProfileServesTheCallersOwnStoppingHabit(t *testing.T) {
 }
 
 func TestGetRiderProfileOmitsAStoppingHabitTheRidesDoNotCarry(t *testing.T) {
+	t.Parallel()
+
 	handler := riderHandler(t, riderState(), "rider-a")
 
 	view := riderProfileOf(t, handler, authenticatedRequest(http.MethodGet, riderPath))
@@ -340,6 +376,8 @@ const riderZwiftCredentialsPath = "/v1/settings/rider/credentials/zwift" //nolin
 
 // A rider who has entered nothing reads emailSet/passwordSet both false.
 func TestGetRiderProfileReportsNeitherZwiftCredentialSet(t *testing.T) {
+	t.Parallel()
+
 	handler := riderHandler(t, riderState(), "rider-a")
 
 	view := riderProfileOf(t, handler, authenticatedRequest(http.MethodGet, riderPath))
@@ -350,6 +388,8 @@ func TestGetRiderProfileReportsNeitherZwiftCredentialSet(t *testing.T) {
 // A PUT stores through the fake, and the answer never carries the value: a GET
 // afterwards reports only that it is set.
 func TestSetRiderZwiftCredentialsStoresAndNeverReturnsAValue(t *testing.T) {
+	t.Parallel()
+
 	state := riderState()
 	handler := riderHandler(t, state, "rider-a")
 
@@ -374,6 +414,8 @@ func TestSetRiderZwiftCredentialsStoresAndNeverReturnsAValue(t *testing.T) {
 // A field left out of the body keeps whatever is stored: this is a partial
 // save, unlike the rider's parameters, which a save replaces whole.
 func TestSetRiderZwiftCredentialsLeavesOutAFieldNotTyped(t *testing.T) {
+	t.Parallel()
+
 	state := riderState()
 	handler := riderHandler(t, state, "rider-a")
 
@@ -396,6 +438,8 @@ func TestSetRiderZwiftCredentialsLeavesOutAFieldNotTyped(t *testing.T) {
 
 // DELETE clears both credentials.
 func TestDeleteRiderZwiftCredentialsClearsBoth(t *testing.T) {
+	t.Parallel()
+
 	state := riderState()
 	handler := riderHandler(t, state, "rider-a")
 	response := httptest.NewRecorder()
@@ -413,6 +457,8 @@ func TestDeleteRiderZwiftCredentialsClearsBoth(t *testing.T) {
 // Both routes act on the caller's own subject, exactly like the rider profile
 // they sit beside, and work for a non-admin session.
 func TestRiderZwiftCredentialsAreTheCallersOwnEvenForAnAdmin(t *testing.T) {
+	t.Parallel()
+
 	state := riderState()
 	state.riderCredentials = map[string]map[rider.CredentialName]rider.Credential{
 		"rider-b": {rider.CredentialZwiftEmail: rider.NewCredential([]byte("other@example.test"))},
@@ -433,6 +479,8 @@ func TestRiderZwiftCredentialsAreTheCallersOwnEvenForAnAdmin(t *testing.T) {
 }
 
 func TestRiderZwiftCredentialsReportAnUnreadableStore(t *testing.T) {
+	t.Parallel()
+
 	state := riderState()
 	state.riderCredentialsErr = errors.New("unreadable")
 	handler := riderHandler(t, state, "rider-a")
@@ -447,6 +495,8 @@ func TestRiderZwiftCredentialsReportAnUnreadableStore(t *testing.T) {
 }
 
 func TestSetRiderZwiftCredentialsRefusesAFieldThisSectionHasNot(t *testing.T) {
+	t.Parallel()
+
 	handler := riderHandler(t, riderState(), "rider-a")
 
 	response := httptest.NewRecorder()
@@ -459,6 +509,8 @@ const riderWahooCredentialsPath = "/v1/settings/rider/credentials/wahoo" //nolin
 
 // Revoking one account leaves the other stored.
 func TestDeletingOneAccountsCredentialsKeepsTheOther(t *testing.T) {
+	t.Parallel()
+
 	state := riderState()
 	state.riderCredentials = map[string]map[rider.CredentialName]rider.Credential{"rider-a": {
 		rider.CredentialZwiftEmail: rider.NewCredential([]byte("zwift@example.test")),
@@ -482,6 +534,8 @@ func TestDeletingOneAccountsCredentialsKeepsTheOther(t *testing.T) {
 // A save forgets the session and refusal the old credentials earned, so the
 // next run signs in with the new ones; neither is ever reported as a value.
 func TestSetRiderWahooCredentialsForgetsTheSessionAndRefusal(t *testing.T) {
+	t.Parallel()
+
 	state := riderState()
 	stored := map[rider.CredentialName]rider.Credential{
 		rider.CredentialWahooEmail:    rider.NewCredential([]byte("wahoo@example.test")),
@@ -509,6 +563,8 @@ func TestSetRiderWahooCredentialsForgetsTheSessionAndRefusal(t *testing.T) {
 }
 
 func TestRiderWahooCredentialsReportAnUnreadableStoreAndAnUnknownField(t *testing.T) {
+	t.Parallel()
+
 	state := riderState()
 	state.riderCredentialsErr = errors.New("unreadable")
 	handler := riderHandler(t, state, "rider-a")
@@ -531,6 +587,8 @@ const wahooConnectionPath = "/v1/settings/rider/connections/wahoo"
 
 // Only the caller's own target is disconnected, whoever else is connected.
 func TestDisconnectWahooForgetsOnlyTheCallersOwnTarget(t *testing.T) {
+	t.Parallel()
+
 	oauthService := &fakeOAuth{}
 	handler := handlerFor(t, nonAdminSessions("rider-a"), oauthService, riderState(), nil)
 
@@ -541,6 +599,8 @@ func TestDisconnectWahooForgetsOnlyTheCallersOwnTarget(t *testing.T) {
 }
 
 func TestDisconnectWahooReportsAGrantWahooKept(t *testing.T) {
+	t.Parallel()
+
 	oauthService := &fakeOAuth{disconnectErr: errors.New("wahoo kept the grant")}
 	handler := handlerFor(t, nonAdminSessions("rider-a"), oauthService, riderState(), nil)
 
@@ -550,6 +610,8 @@ func TestDisconnectWahooReportsAGrantWahooKept(t *testing.T) {
 }
 
 func TestDisconnectWahooWithoutATargetIsNotFound(t *testing.T) {
+	t.Parallel()
+
 	oauthService := &fakeOAuth{}
 	handler := handlerFor(t, nonAdminSessions("rider-c"), oauthService, riderState(), nil)
 
