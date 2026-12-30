@@ -84,6 +84,7 @@ function renderPage(
     /** "failed" leaves geometry unseeded, so the stubbed 404 fetch answers it. */
     geometry?: RouteGeometry | "failed";
     activities?: Activity[];
+    rides?: boolean;
   } = {},
 ) {
   const library = options.library ?? LIBRARY;
@@ -105,6 +106,7 @@ function renderPage(
     sourceBaseUrls: {},
     timezone: "Europe/Berlin",
     identity: { display: "rider@example.test", admin: false },
+    rides: options.rides ?? true,
   });
   client.setQueryData(statusQuery().queryKey, IDLE_STATUS);
   for (const entry of library) {
@@ -133,6 +135,7 @@ function renderPage(
             path="/routes/:provider/:sourceRouteId/:stageOrder"
             element={<AtlasPage themeChoice="system" />}
           />
+          <Route path="/routes" element={<span>the route list</span>} />
           <Route path="/activities" element={<span>the activities page</span>} />
         </Routes>
       </MemoryRouter>
@@ -236,6 +239,14 @@ describe("AtlasPage", () => {
 
     expect(screen.getByText("the activities page")).toBeInTheDocument();
     expect(screen.getByTestId("landed")).toHaveTextContent("/activities");
+  });
+
+  it("closes to the route list, not a hidden page, while rides are switched off", async () => {
+    renderPage({ rides: false });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Close the route" }));
+
+    expect(screen.getByText("the route list")).toBeInTheDocument();
   });
 
   it("closes on Escape the same way the close button does", async () => {

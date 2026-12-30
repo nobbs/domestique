@@ -764,6 +764,7 @@ type Settings struct {
 	// Timezone The IANA zone this service reads local time in: what a scheduled time of day means, and what hour a forecast describes.
 	Timezone      string               `json:"timezone"`
 	Sync          SyncSettings         `json:"sync"`
+	Features      FeatureSettings      `json:"features"`
 	Notifications NotificationSettings `json:"notifications"`
 	Basemaps      []BrowserBasemap     `json:"basemaps"`
 	Surface       SurfaceSettings      `json:"surface"`
@@ -971,6 +972,14 @@ type TimezoneUpdate struct {
 	Timezone string `json:"timezone"`
 }
 
+// FeatureSettings The areas of the service that can be switched off. The library and its synchronisation to Wahoo cannot.
+type FeatureSettings struct {
+	// Planner Whether the route planner is in use. Off leaves published plans in the library and on every target.
+	Planner bool `json:"planner"`
+	// Rides Whether recorded rides are read, shown and analysed. Off keeps the moving times predicted with the last calibration.
+	Rides bool `json:"rides"`
+}
+
 type SyncSettings struct {
 	// AllowEmptySourceDeletion Whether a source that reports an empty library may delete the last routes a target holds. It stays on until it is turned off again.
 	AllowEmptySourceDeletion bool `json:"allowEmptySourceDeletion"`
@@ -1053,8 +1062,10 @@ type WebUIConfig struct {
 	// Timezone The IANA zone the service reads local time in.
 	Timezone string          `json:"timezone"`
 	Identity BrowserIdentity `json:"identity"`
-	// Planning Whether a routing engine is configured, so the page offers the planner only where it will answer. Absent means off.
+	// Planning Whether a routing engine is configured, so the page offers the planner only where it will answer. Absent means off, which is also what a planner switched off in the settings reads as.
 	Planning *bool `json:"planning,omitempty"`
+	// Rides Whether recorded rides are in use, so the page offers them only where they are served. Absent means on.
+	Rides *bool `json:"rides,omitempty"`
 	// PlaceNames Whether a geocoder is configured, so the planner names waypoints and searches for places only where the answer exists. Absent means off: waypoints read as coordinates and there is no place search.
 	PlaceNames *bool `json:"placeNames,omitempty"`
 }

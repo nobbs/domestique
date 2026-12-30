@@ -113,4 +113,19 @@ describe("AdminPage", () => {
 
     expect(screen.getByText("Not finished configuring")).toBeInTheDocument();
   });
+
+  it("sends both features when one is switched off", async () => {
+    renderPage("/admin/service");
+    const fetch = vi.fn((_input: RequestInfo | URL, _init?: RequestInit) => {
+      return new Promise<Response>(() => {});
+    });
+    vi.stubGlobal("fetch", fetch);
+
+    await userEvent.click(screen.getByRole("switch", { name: "Rides and fitness" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save Features" }));
+
+    const [url, init] = fetch.mock.calls[0] ?? [];
+    expect(String(url)).toBe("/v1/settings/features");
+    expect(JSON.parse(String(init?.body))).toEqual({ planner: true, rides: false });
+  });
 });

@@ -26,6 +26,7 @@ import { Layout } from "../../components/Layout";
 import { Alert, AlertDescription, AlertTitle } from "../../components/ui/alert";
 import { basemapFor, useBasemapChoice, usePrefersDarkScheme } from "../../lib/basemap";
 import { ROUTE_MAX_ZOOM, WINDOW_MAX_ZOOM } from "../../lib/cartography";
+import { useLanding, useRides } from "../../lib/features";
 import { parseRouteKey } from "../../lib/library";
 import { useOverlayInsets } from "../../lib/overlayInsets";
 import { coordinateRange, rangeBounds } from "../../lib/profile";
@@ -133,7 +134,11 @@ export function AtlasPage({ themeChoice }: AtlasPageProps) {
   }, [openCoordinates, shownRoute]);
 
   // The rides matched to the open route, off the query the activity pages share.
-  const activities = useQuery({ ...activitiesQuery(), enabled: shownRoute !== null });
+  const rides = useRides();
+  const activities = useQuery({
+    ...activitiesQuery(),
+    enabled: shownRoute !== null && rides === true,
+  });
   // The rider's own attempts at the open route's climbs.
   const routeClimbs = useQuery({
     ...routeClimbsQuery(
@@ -144,8 +149,8 @@ export function AtlasPage({ themeChoice }: AtlasPageProps) {
     enabled: shownRoute !== null,
   });
   const openRides = useMemo(
-    () => (shownRoute ? riddenOn(activities.data ?? [], shownRoute) : []),
-    [activities.data, shownRoute],
+    () => (shownRoute && rides ? riddenOn(activities.data ?? [], shownRoute) : []),
+    [activities.data, rides, shownRoute],
   );
 
   // The deterministic trigger for "seen": the route's own panel is shown, however
@@ -195,16 +200,17 @@ export function AtlasPage({ themeChoice }: AtlasPageProps) {
   const [panelCollapsed, setPanelCollapsed] = useState(false);
 
   const navigate = useNavigate();
+  const landing = useLanding();
   const location = useLocation();
   // Back to wherever the route was opened from inside the app, else the landing page.
   const close = useCallback(() => {
     forget();
     if (location.key === "default") {
-      navigate("/activities");
+      navigate(landing);
     } else {
       navigate(-1);
     }
-  }, [forget, location.key, navigate]);
+  }, [forget, landing, location.key, navigate]);
 
   // Escape leaves one thing at a time, and the stretch on show is the innermost:
   // the overlay answers that one, so this only fires once there is nothing left

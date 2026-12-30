@@ -240,7 +240,7 @@ func run(ctx context.Context) error {
 	tasks, err := registerTasks(
 		store, notifier, alerts,
 		func() bool { return runtimeSettings.Values().Notifications.Enabled },
-		append(append(
+		pauseWithFeatures(append(append(
 			inventoryTasks(reporter, runtimeSettings, switches.enabledFor, destination.targetIDs, planService != nil),
 			indexTask,
 			activityPollTask(activityPoller, switches.enabledFor, destination.targetIDs),
@@ -248,7 +248,7 @@ func run(ctx context.Context) error {
 			zwiftPollTask(zwiftActivityPoller, switches.enabledFor, destination.targetIDs),
 			activityDeriveTask(activityDeriver, switches.enabledFor, destination.targetIDs),
 			rideModelCalibrateTask(store, rideModel, switches.enabledFor, time.Now),
-		), analysisTasks...),
+		), analysisTasks...), runtimeSettings.Features),
 	)
 	if err != nil {
 		return err
@@ -300,7 +300,7 @@ func run(ctx context.Context) error {
 		&httpapi.Options{
 			Settings:         runtimeSettings,
 			StyleOrigins:     styleOrigins,
-			Alerts:           alertMatrix{decisions: alerts, declarations: tasks.Declarations()},
+			Alerts:           alertMatrix{decisions: alerts, declarations: tasks.Declarations(), paused: tasks.Paused},
 			Tasks:            taskSurface{ctx: runCtx, manager: tasks, switches: switches},
 			WebhookTokens:    webhookTokens{settings: runtimeSettings},
 			StoppingTypes:    wahoo.OutdoorHumanPoweredWorkoutTypes(),

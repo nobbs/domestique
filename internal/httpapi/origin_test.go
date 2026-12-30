@@ -30,6 +30,7 @@ var mutableRoutes = []struct { //nolint:gochecknoglobals // test fixture, read-o
 	{method: http.MethodPut, target: settingsAlertsPath, body: alertsSubmission},
 	{method: http.MethodPut, target: riderPath, body: riderSubmission},
 	{method: http.MethodPut, target: settingsTimezonePath, body: `{"timezone": "Europe/Berlin"}`},
+	{method: http.MethodPut, target: settingsFeaturesPath, body: `{"planner": false, "rides": false}`},
 	{method: http.MethodPost, target: "/v1/tasks/sync%3Asource/run"},
 	{method: http.MethodPost, target: "/v1/tasks/sync%3Atarget/run/rider-a"},
 }

@@ -183,7 +183,8 @@ func (h *Handler) GetRouteClimbs(writer http.ResponseWriter, request *http.Reque
 	climbs := activities.RouteClimbs(line, elevations)
 	view := openapi.RouteClimbList{Climbs: make([]openapi.RouteClimb, 0, len(climbs))}
 	attempts := map[int][]activities.StoredClimbAttempt{}
-	if found && len(climbs) > 0 {
+	// The climbs are the route's own; only the attempts at them are rides.
+	if found && len(climbs) > 0 && !h.settings.Values().Features.RidesOff {
 		stored, attemptsErr := h.state.RouteClimbAttempts(ctx, targetID, key)
 		if attemptsErr != nil {
 			h.unavailable(writer)

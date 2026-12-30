@@ -181,6 +181,20 @@ func (h *Handler) SetSync(writer http.ResponseWriter, request *http.Request) {
 	}, nil)
 }
 
+// SetFeatures replaces which areas of the service are in use. Nothing stored is
+// removed by switching one off.
+func (h *Handler) SetFeatures(writer http.ResponseWriter, request *http.Request) {
+	body, ok := settingsBody[openapi.FeatureSettings](h, writer, request)
+	if !ok {
+		return
+	}
+	h.storeSection(writer, request, func(values runtimeconfig.Values) runtimeconfig.Values {
+		values.Features = runtimeconfig.Features{PlannerOff: !body.Planner, RidesOff: !body.Rides}
+
+		return values
+	}, nil)
+}
+
 // settingsBody reads one section's submitted edit.
 func settingsBody[Body any](h *Handler, writer http.ResponseWriter, request *http.Request) (Body, bool) {
 	var body Body
@@ -344,6 +358,10 @@ func (h *Handler) settingsView() openapi.Settings {
 			AllowEmptySourceDeletion: values.Sync.AllowEmptySourceDeletion,
 			StaleAfterSeconds:        int(values.Sync.StaleAfter / time.Second),
 			InitialDelaySeconds:      int(values.Sync.InitialDelay / time.Second),
+		},
+		Features: openapi.FeatureSettings{
+			Planner: !values.Features.PlannerOff,
+			Rides:   !values.Features.RidesOff,
 		},
 		Notifications: openapi.NotificationSettings{
 			Enabled:         values.Notifications.Enabled,

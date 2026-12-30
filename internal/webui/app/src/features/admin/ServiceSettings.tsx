@@ -25,6 +25,7 @@ import {
   IconRefresh,
   IconRoad,
   IconSettings,
+  IconToggleRight,
   IconWorld,
 } from "@tabler/icons-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -56,6 +57,7 @@ import { Switch } from "@/components/ui/switch";
 import {
   useSetAlerts,
   useSetBasemaps,
+  useSetFeatures,
   useSetNotifications,
   useSetSource,
   useSetSurface,
@@ -318,6 +320,7 @@ export function ServiceSettings({ group }: { group?: SettingsGroup }) {
   const groups: Record<SettingsGroup, ReactNode> = {
     service: (
       <>
+        <Features settings={data} />
         <Timezone settings={data} />
         <Sync settings={data} />
         <RideModel settings={data} />
@@ -655,6 +658,50 @@ function Notifications({ settings }: { settings: Settings }) {
           value={userKey}
           onChange={setUserKey}
         />
+      </FormGroup>
+    </Section>
+  );
+}
+
+/** The areas an operator can switch off; the library and its sync to Wahoo are not among them. */
+function Features({ settings }: { settings: Settings }) {
+  const invalidate = useSettingsInvalidation();
+  const [draft, setDraft] = useState<Settings["features"] | null>(null);
+  const save = useSetFeatures(saving(() => setDraft(null), invalidate));
+
+  const values = draft ?? settings.features;
+  const edit = (change: Partial<Settings["features"]>) => setDraft({ ...values, ...change });
+
+  return (
+    <Section
+      title="Features"
+      icon={<IconToggleRight size={18} stroke={1.8} />}
+      description="Switching one off hides its pages and stops its background tasks. Everything already stored is kept."
+      save={save}
+      edited={draft !== null}
+      onSave={() => save.mutate({ data: values })}
+    >
+      <FormGroup>
+        <FormRow
+          label="Route planner"
+          hint="Published plans stay in the library and on Wahoo, but cannot be edited while this is off."
+        >
+          <Switch
+            checked={values.planner}
+            aria-label="Route planner"
+            onCheckedChange={(planner) => edit({ planner })}
+          />
+        </FormRow>
+        <FormRow
+          label="Rides and fitness"
+          hint="Recorded rides, training load, Zwift and ride analysis. Routes keep the moving times from the last calibration."
+        >
+          <Switch
+            checked={values.rides}
+            aria-label="Rides and fitness"
+            onCheckedChange={(rides) => edit({ rides })}
+          />
+        </FormRow>
       </FormGroup>
     </Section>
   );

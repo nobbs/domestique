@@ -219,6 +219,27 @@ waiting.
 A backoff never refuses an operator. Asking is a decision already made, and the
 attempt they ask for is also the way out: a success ends the streak.
 
+## Pausing
+
+A task that serves only an area an operator has
+[switched off](configuration.md#features) is paused. Unlike the schedule switch,
+which governs unattended runs alone, a pause refuses every start: the schedule,
+a chain, the Wahoo receiver, an operator, and an attempt already parked. Nothing
+is recorded about a start it refused. An attempt under way when the pause begins
+finishes, and what follows it does not run if that is paused too.
+
+While paused a task is left out of `GET /v1/tasks` and of the alert matrix, and
+its name is answered as one this build does not register. Its history and its
+schedule switch are kept.
+
+The planner pauses `sync:plan`. Rides pause `activity:poll`, `activity:record`,
+`zwift:poll`, `activity:derive`, `activity:analyse`, `activity:reanalyse` and
+`ridemodel:calibrate`. No switch pauses `sync:source`, `sync:target`,
+`sync:clear`, `surface:annotate`, `surface:index` or `ridemodel:predict`: the
+library and its copies on Wahoo depend on them. A published plan a paused
+`sync:plan` left undelivered is delivered by the next `sync:target`, which
+reconciles plans with every other route.
+
 ## The HTTP surface
 
 `GET /v1/tasks` lists every background activity this build registers, in

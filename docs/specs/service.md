@@ -720,8 +720,9 @@ The read-only JSON surface is small:
   has chosen nothing loads. The base URL is the whole of what is sent about the
   provider; the page builds a route's link back to its source route from it. It
   is omitted when unconfigured, and the page then shows no such link. It says
-  whether planning is configured, so the page offers the planner only where a
-  routing engine will answer it, and only to an admin. It also
+  whether planning is configured and not switched off, so the page offers the planner only where a
+  routing engine will answer it, and only to an admin, and whether recorded
+  rides are in use ([features](configuration.md#features)). It also
   reports the signed-in subject's display name: the ID token's email, else its
   name, else the bare `sub`. It names the service's own IANA time zone, so the
   page can bucket by day, week, and month the way the service itself does.
@@ -1048,7 +1049,8 @@ browser origin described above, and answer 403 without it.
   section: `PUT /v1/settings/wahoo` for the registered application,
   `/v1/settings/sources/{provider}` for one library and the account it is read
   with, and `/v1/settings/notifications`, `/v1/settings/basemaps`,
-  `/v1/settings/surface` and `/v1/settings/sync` for the rest. The `{provider}` a source path names is one of the libraries the
+  `/v1/settings/surface`, `/v1/settings/sync` and
+  `/v1/settings/features` for the rest. The `{provider}` a source path names is one of the libraries the
   service reads; any other is refused. Writing the surface section also starts
   a surface-index rebuild, on the terms a manual trigger starts one: the change
   is what that pass consumes, and the next scheduled run is otherwise up to a
@@ -1115,13 +1117,13 @@ application entry document and immutable hashed static assets. `/auth/login`
 is the one unauthenticated browser entry route, and serves that same entry
 document: the sign-in form is the application's, and this service renders no
 HTML of its own. `/`, `/routes/{provider}/{source-route-id}/{stage-order}`,
-`/catalogue`, `/activities` (its rides at
+`/routes`, `/catalogue`, `/activities` (its rides at
 `/activities/rides`, one ride at `/activities/{id}`) and
 `/account` with any tab under it (`/account/{section}`) require a session, and
 `/admin` with any tab under it (`/admin/{section}`, tasks among them) requires
 an admin session: any other session is answered not found rather than `403`,
 since a document is not one of the contract's operations. The former `/sync`,
-`/settings`, `/settings/tasks` and `/volume` documents are gone and answer not found. `/` forwards in the browser to `/activities`; `/catalogue`, a page that is gone, forwards there too, and a `/?route=` link the entry page once handed out forwards to that route's page. A route is read on its own page, reached through the search palette every page opens: it asks the
+`/settings`, `/settings/tasks` and `/volume` documents are gone and answer not found. `/` forwards in the browser to `/activities`, or to `/routes`, the library as a list, while rides are [switched off](configuration.md#features); `/catalogue`, a page that is gone, forwards there too, and a `/?route=` link the entry page once handed out forwards to that route's page. A route is read on its own page, reached through the search palette every page opens: it asks the
 service for nothing of its own, and the searching, narrowing and ordering it
 offers all happen in the browser. For an admin on a deployment that plans, it
 also reads the plan listing, to list those drafts and open them in the planner. Account

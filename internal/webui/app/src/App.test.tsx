@@ -22,6 +22,9 @@ import { IDLE_STATUS } from "./test/status";
 vi.mock("./features/routes/AtlasPage", () => ({
   AtlasPage: () => <p>the library</p>,
 }));
+vi.mock("./features/routes/RoutesPage", () => ({
+  RoutesPage: () => <p>the route list</p>,
+}));
 vi.mock("./features/activity/ActivitiesPage", () => ({
   ActivitiesPage: () => <p>the activities page</p>,
 }));
@@ -43,13 +46,14 @@ function Address() {
   return <p data-testid="address">{`${pathname}${search}`}</p>;
 }
 
-function config(admin: boolean, planning = false): WebUIConfig {
+function config(admin: boolean, planning = false, rides?: boolean): WebUIConfig {
   return {
     basemaps: [],
     sourceBaseUrls: {},
     timezone: "Europe/Berlin",
     identity: { display: "rider@example.test", admin },
     planning,
+    ...(rides === undefined ? {} : { rides }),
   };
 }
 
@@ -57,12 +61,12 @@ function config(admin: boolean, planning = false): WebUIConfig {
  * `admin` left undefined leaves the config query unseeded and unfetched, the
  * still-loading state `AdminOnly` must not read as "not admin".
  */
-function open(path: string, admin?: boolean, planning = false): void {
+function open(path: string, admin?: boolean, planning = false, rides?: boolean): void {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
   if (admin !== undefined) {
-    client.setQueryData(webUIConfigQuery().queryKey, config(admin, planning));
+    client.setQueryData(webUIConfigQuery().queryKey, config(admin, planning, rides));
   }
   // The notice keeps the menu bar, which asks after sync; nothing here is about that.
   client.setQueryData(statusQuery().queryKey, IDLE_STATUS);
@@ -149,6 +153,27 @@ describe("the client routes", () => {
     open("/", false);
 
     expect(address()).toBe("/activities");
+  });
+
+  it.each(["/", "/activities", "/activities/rides", "/activities/7", "/fitness"])(
+    "sends %s to the route list while rides are switched off",
+    (path) => {
+      open(path, false, false, false);
+
+      expect(address()).toBe("/routes");
+      expect(screen.getByText("the route list")).toBeInTheDocument();
+    },
+  );
+
+  // Landing before the service has answered would show a page it has switched off.
+  it("waits at the entry address until it knows whether rides are in use", () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>(() => {})),
+    );
+    open("/");
+
+    expect(address()).toBe("/");
   });
 
   it("sends anything else to activities too", () => {

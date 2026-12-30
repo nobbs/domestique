@@ -328,14 +328,14 @@ func (h *Handler) routes() {
 	h.mux.HandleFunc("GET /v1/status", h.GetStatus)
 	h.mux.HandleFunc("GET /v1/sync/runs", h.GetSyncRuns)
 	h.mux.HandleFunc("GET /v1/routes", h.GetRoutes)
-	h.mux.HandleFunc("GET /v1/activities", h.GetActivities)
-	h.mux.HandleFunc("GET /v1/activities/fitness", h.GetFitness)
-	h.mux.HandleFunc("GET /v1/activities/{activityId}/track", h.GetActivityTrack)
-	h.mux.HandleFunc("POST /v1/activities/{activityId}/reanalyse", h.adminOnly(h.ReanalyseActivity))
-	h.mux.HandleFunc("GET /v1/activities/{activityId}/series/{series}", h.GetActivitySeries)
-	h.mux.HandleFunc("GET /v1/activities/{activityId}/splits", h.GetActivitySplits)
+	h.mux.HandleFunc("GET /v1/activities", h.whileRides(h.GetActivities))
+	h.mux.HandleFunc("GET /v1/activities/fitness", h.whileRides(h.GetFitness))
+	h.mux.HandleFunc("GET /v1/activities/{activityId}/track", h.whileRides(h.GetActivityTrack))
+	h.mux.HandleFunc("POST /v1/activities/{activityId}/reanalyse", h.whileRides(h.adminOnly(h.ReanalyseActivity)))
+	h.mux.HandleFunc("GET /v1/activities/{activityId}/series/{series}", h.whileRides(h.GetActivitySeries))
+	h.mux.HandleFunc("GET /v1/activities/{activityId}/splits", h.whileRides(h.GetActivitySplits))
 	h.mux.HandleFunc(
-		"GET /v1/activities/{activityId}/heartRateDistribution", h.GetActivityHeartRateDistribution,
+		"GET /v1/activities/{activityId}/heartRateDistribution", h.whileRides(h.GetActivityHeartRateDistribution),
 	)
 	h.mux.HandleFunc("GET /v1/providers/{provider}/sourceRoutes/{sourceRouteId}/routes/{stageOrder}", h.GetRoute)
 	h.mux.HandleFunc(
@@ -343,7 +343,7 @@ func (h *Handler) routes() {
 		h.GetRouteGeometry)
 	h.mux.HandleFunc(
 		"GET /v1/providers/{provider}/sourceRoutes/{sourceRouteId}/routes/{stageOrder}/activities",
-		h.GetRouteActivities)
+		h.whileRides(h.GetRouteActivities))
 	h.mux.HandleFunc(
 		"GET /v1/providers/{provider}/sourceRoutes/{sourceRouteId}/routes/{stageOrder}/climbs",
 		h.GetRouteClimbs)
@@ -372,22 +372,23 @@ func (h *Handler) routes() {
 	h.mux.HandleFunc("PUT /v1/settings/basemaps", h.adminOnly(h.SetBasemaps))
 	h.mux.HandleFunc("PUT /v1/settings/surface", h.adminOnly(h.SetSurface))
 	h.mux.HandleFunc("PUT /v1/settings/sync", h.adminOnly(h.SetSync))
+	h.mux.HandleFunc("PUT /v1/settings/features", h.adminOnly(h.SetFeatures))
 	if h.plans != nil {
-		h.mux.HandleFunc("POST /v1/plans/route", h.adminOnly(h.PreviewPlanRoute))
-		h.mux.HandleFunc("GET /v1/plans", h.adminOnly(h.ListPlans))
-		h.mux.HandleFunc("POST /v1/plans", h.adminOnly(h.CreatePlan))
-		h.mux.HandleFunc("GET /v1/plans/{planId}", h.adminOnly(h.GetPlan))
-		h.mux.HandleFunc("PUT /v1/plans/{planId}", h.adminOnly(h.ReplacePlan))
-		h.mux.HandleFunc("DELETE /v1/plans/{planId}", h.adminOnly(h.DeletePlan))
+		h.mux.HandleFunc("POST /v1/plans/route", h.whilePlanner(h.adminOnly(h.PreviewPlanRoute)))
+		h.mux.HandleFunc("GET /v1/plans", h.whilePlanner(h.adminOnly(h.ListPlans)))
+		h.mux.HandleFunc("POST /v1/plans", h.whilePlanner(h.adminOnly(h.CreatePlan)))
+		h.mux.HandleFunc("GET /v1/plans/{planId}", h.whilePlanner(h.adminOnly(h.GetPlan)))
+		h.mux.HandleFunc("PUT /v1/plans/{planId}", h.whilePlanner(h.adminOnly(h.ReplacePlan)))
+		h.mux.HandleFunc("DELETE /v1/plans/{planId}", h.whilePlanner(h.adminOnly(h.DeletePlan)))
 		if h.planDeliveries != nil {
-			h.mux.HandleFunc("GET /v1/plans/{planId}/delivery", h.adminOnly(h.GetPlanDelivery))
+			h.mux.HandleFunc("GET /v1/plans/{planId}/delivery", h.whilePlanner(h.adminOnly(h.GetPlanDelivery)))
 		}
 		if h.places != nil {
-			h.mux.HandleFunc("GET /v1/places/reverse", h.adminOnly(h.ReversePlace))
-			h.mux.HandleFunc("GET /v1/places/search", h.adminOnly(h.SearchPlaces))
+			h.mux.HandleFunc("GET /v1/places/reverse", h.whilePlanner(h.adminOnly(h.ReversePlace)))
+			h.mux.HandleFunc("GET /v1/places/search", h.whilePlanner(h.adminOnly(h.SearchPlaces)))
 		}
 		if h.snapper != nil {
-			h.mux.HandleFunc("GET /v1/places/snap", h.adminOnly(h.SnapPlace))
+			h.mux.HandleFunc("GET /v1/places/snap", h.whilePlanner(h.adminOnly(h.SnapPlace)))
 		}
 		h.mux.HandleFunc("GET /plan", h.GetPlanPage)
 		h.mux.HandleFunc("GET /plan/{planId}", h.GetPlanPage)
@@ -403,7 +404,7 @@ func (h *Handler) routes() {
 	h.mux.HandleFunc("DELETE /v1/settings/rider/connections/wahoo", h.DisconnectWahoo)
 	h.mux.HandleFunc("GET /v1/webui/config", h.GetWebUIConfig)
 	h.mux.HandleFunc("GET /v1/weather", h.GetWeather)
-	h.mux.HandleFunc("GET /v1/zwift/worlds/{worldId}/map", h.GetZwiftWorldMap)
+	h.mux.HandleFunc("GET /v1/zwift/worlds/{worldId}/map", h.whileRides(h.GetZwiftWorldMap))
 	h.mux.HandleFunc("GET /v1/weather-grid/latest", h.GetWeatherGridLatest)
 	h.mux.HandleFunc("GET /v1/weather-grid/object", h.GetWeatherGridObject)
 	h.mux.HandleFunc("GET /auth/login", h.GetLoginPage)
@@ -428,6 +429,7 @@ func (h *Handler) routes() {
 	h.mux.HandleFunc("GET /icon-512.png", h.GetIcon512)
 	h.mux.HandleFunc("GET /manifest.webmanifest", h.GetManifest)
 	h.mux.HandleFunc("GET /{$}", h.GetIndex)
+	h.mux.HandleFunc("GET /routes", h.GetRoutesPage)
 	h.mux.HandleFunc("GET /routes/{provider}/{routeId}/{stage}", h.GetRoutePage)
 	h.mux.HandleFunc("GET /routes/{routeId}/{stage}", h.RedirectLegacyRoutePage)
 	h.mux.HandleFunc("GET /catalogue", h.GetCataloguePage)
@@ -598,6 +600,32 @@ func (h *Handler) adminOnly(next http.HandlerFunc) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
 		if !identityOf(request.Context()).Admin {
 			h.forbidden(writer)
+
+			return
+		}
+		next(writer, request)
+	}
+}
+
+// whileRides answers not found while recorded rides are switched off, which is
+// read per request so an edit needs no restart.
+func (h *Handler) whileRides(next http.HandlerFunc) http.HandlerFunc {
+	return func(writer http.ResponseWriter, request *http.Request) {
+		if h.settings.Values().Features.RidesOff {
+			h.notFound(writer)
+
+			return
+		}
+		next(writer, request)
+	}
+}
+
+// whilePlanner answers not found while the planner is switched off, as a build
+// with no routing engine does.
+func (h *Handler) whilePlanner(next http.HandlerFunc) http.HandlerFunc {
+	return func(writer http.ResponseWriter, request *http.Request) {
+		if h.settings.Values().Features.PlannerOff {
+			h.notFound(writer)
 
 			return
 		}

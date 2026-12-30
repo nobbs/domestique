@@ -32,6 +32,19 @@ type Values struct {
 	Sources []Source
 	Surface Surface
 	Sync    Sync
+	// Features are the areas of the service an operator has switched off.
+	Features Features
+}
+
+// Features names what is switched off rather than on, so the zero value is a
+// service with everything in use. Switching one off removes no stored data.
+type Features struct {
+	// PlannerOff hides the planner. Plans already published stay in the library
+	// and on every target.
+	PlannerOff bool
+	// RidesOff hides recorded rides and what is worked out from them. Routes keep
+	// the ride model's last coefficients.
+	RidesOff bool
 }
 
 // Wahoo configures the shared OAuth application every self-service target
@@ -297,6 +310,11 @@ func (c *Current) UnreadProviders() []route.Provider {
 	values := c.Values()
 
 	return values.UnreadProviders()
+}
+
+// Features reports which areas the live settings switch off.
+func (c *Current) Features() Features {
+	return c.Snapshot().values.Features
 }
 
 // Snapshot returns one coherent generation for readers that need settings and credentials.

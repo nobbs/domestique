@@ -1,4 +1,4 @@
-h1:3glErekgsn1ofioOOs9DkO0v4lWFPK3CsU/Cakb6YMw=
+h1:8cbAIlNRODQrRyTJpmE/KTpDsxOCBoVL4fHCWuvcVyw=
 000027_current_schema.down.sql h1:4KgXME8ZJn+sr4MkT5LNmc4UZNykYRLmKebEulT8Sa0=
 000027_current_schema.up.sql h1:Nmnng6Kv5PVz6LlQI5QBUexc2FqZ0hVgo5Xyvu64VOA=
 000028_web_sessions.down.sql h1:BgNVP2FYbWjRhAn+flXvgtjGAdIYIJMryAfHJ77dsw0=
@@ -81,3 +81,5 @@ h1:3glErekgsn1ofioOOs9DkO0v4lWFPK3CsU/Cakb6YMw=
 000066_activity_analysis_document.up.sql h1:fWWyHFfCx2mAeCHwJTVZCRedHD2N0YZMegd4t8UUQGQ=
 000067_rider_zwift_profile.down.sql h1:xX08zu8fOhRwvOKYytBTHw7ScHYvYK9VLvSsjGTS9Cc=
 000067_rider_zwift_profile.up.sql h1:08klPJUv0AKNlnejV+8tUllKme2fEAXPf4Gm5s2+1lY=
+000068_features.down.sql h1:OSbrhDoc1MVOiiGogVyKnriAtR/+FEEtktuWTNJBDrU=
+000068_features.up.sql h1:KK3gUgdLLFJ0FRIiwhiB+2M7Sm8aPkVT2HOZj/KL/jI=

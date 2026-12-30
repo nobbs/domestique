@@ -1066,6 +1066,16 @@ export interface SyncSettings {
   initialDelaySeconds: number;
 }
 
+/**
+ * The areas of the service that can be switched off. The library and its synchronisation to Wahoo cannot.
+ */
+export interface FeatureSettings {
+  /** Whether the route planner is in use. Off leaves published plans in the library and on every target. */
+  planner: boolean;
+  /** Whether recorded rides are read, shown and analysed. Off keeps the moving times predicted with the last calibration. */
+  rides: boolean;
+}
+
 export interface NotificationSettings {
   /** The switch for the whole channel. Off, nothing is sent at all: a failure, a blocked run, a recovery and a task that has stopped succeeding are held back as surely as a routine success is. Which alerts are sent while it is on is a decision per task and per reason, held in the alert matrix. */
   enabled: boolean;
@@ -1161,6 +1171,7 @@ export interface Settings {
   /** The IANA zone this service reads local time in: what a scheduled time of day means, and what hour a forecast describes. */
   timezone: string;
   sync: SyncSettings;
+  features: FeatureSettings;
   notifications: NotificationSettings;
   /** @minItems 1 */
   basemaps: BrowserBasemap[];
@@ -1395,8 +1406,10 @@ export interface WebUIConfig {
   /** The IANA zone the service reads local time in. */
   timezone: string;
   identity: BrowserIdentity;
-  /** Whether a routing engine is configured, so the page offers the planner only where it will answer. Absent means off. */
+  /** Whether a routing engine is configured, so the page offers the planner only where it will answer. Absent means off, which is also what a planner switched off in the settings reads as. */
   planning?: boolean;
+  /** Whether recorded rides are in use, so the page offers them only where they are served. Absent means on. */
+  rides?: boolean;
   /** Whether a geocoder is configured, so the planner names waypoints and searches for places only where the answer exists. Absent means off: waypoints read as coordinates and there is no place search. */
   placeNames?: boolean;
 }
@@ -8701,6 +8714,142 @@ export const useSetSurface = <
   TContext
 > => {
   return useMutation(getSetSurfaceMutationOptions(options), queryClient);
+};
+
+export type setFeaturesResponse200 = {
+  data: SettingsStoredResponse;
+  status: 200;
+};
+
+export type setFeaturesResponse400 = {
+  data: InvalidRequestResponse;
+  status: 400;
+};
+
+export type setFeaturesResponse401 = {
+  data: UnauthorizedResponse;
+  status: 401;
+};
+
+export type setFeaturesResponse403 = {
+  data: ForbiddenResponse;
+  status: 403;
+};
+
+export type setFeaturesResponse503 = {
+  data: UnavailableResponse;
+  status: 503;
+};
+
+export type setFeaturesResponseSuccess = setFeaturesResponse200 & {
+  headers: Headers;
+};
+export type setFeaturesResponseError = (
+  | setFeaturesResponse400
+  | setFeaturesResponse401
+  | setFeaturesResponse403
+  | setFeaturesResponse503
+) & {
+  headers: Headers;
+};
+
+export const getSetFeaturesUrl = () => {
+  return `/v1/settings/features`;
+};
+
+/**
+ * Replaces which areas of the service are in use. An area switched off answers not found and its background tasks do not run; everything it stored is kept, and switching it on again needs no restart.
+ */
+export const setFeatures = async (
+  featureSettings: FeatureSettings,
+  options?: Parameters<typeof domestiqueRequest>[1],
+): Promise<setFeaturesResponseSuccess> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit["headers"]>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+  return domestiqueRequest<setFeaturesResponseSuccess>(getSetFeaturesUrl(), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(featureSettings),
+  });
+};
+
+export const getSetFeaturesMutationKey = () => ["setFeatures"] as const;
+
+export const getSetFeaturesMutationOptions = <
+  TError = ErrorType<
+    InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
+  >,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setFeatures>>,
+    TError,
+    SetFeaturesMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof domestiqueRequest>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setFeatures>>,
+  TError,
+  SetFeaturesMutationVariables,
+  TContext
+> => {
+  const mutationKey = getSetFeaturesMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setFeatures>>,
+    SetFeaturesMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return setFeatures(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetFeaturesMutationResult = NonNullable<Awaited<ReturnType<typeof setFeatures>>>;
+export type SetFeaturesMutationBody = FeatureSettings;
+export type SetFeaturesMutationError = ErrorType<
+  InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
+>;
+export type SetFeaturesMutationVariables = { data: FeatureSettings };
+
+export const useSetFeatures = <
+  TError = ErrorType<
+    InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
+  >,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof setFeatures>>,
+      TError,
+      SetFeaturesMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof domestiqueRequest>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof setFeatures>>,
+  TError,
+  SetFeaturesMutationVariables,
+  TContext
+> => {
+  return useMutation(getSetFeaturesMutationOptions(options), queryClient);
 };
 
 export type setTimezoneResponse200 = {

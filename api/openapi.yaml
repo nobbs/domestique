@@ -1431,6 +1431,35 @@ paths:
           $ref: '#/components/responses/Forbidden'
         "503":
           $ref: '#/components/responses/Unavailable'
+  /v1/settings/features:
+    put:
+      tags:
+        - browser-api
+      operationId: setFeatures
+      security:
+        - session: []
+          browserOrigin: []
+      description: >-
+        Replaces which areas of the service are in use. An area switched off
+        answers not found and its background tasks do not run; everything it
+        stored is kept, and switching it on again needs no restart.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeatureSettings'
+      responses:
+        "200":
+          $ref: '#/components/responses/SettingsStored'
+        "400":
+          $ref: '#/components/responses/InvalidRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "503":
+          $ref: '#/components/responses/Unavailable'
   /v1/settings/timezone:
     put:
       tags:
@@ -3869,6 +3898,7 @@ components:
       required:
         - timezone
         - sync
+        - features
         - notifications
         - basemaps
         - surface
@@ -3886,6 +3916,8 @@ components:
             time of day means, and what hour a forecast describes.
         sync:
           $ref: '#/components/schemas/SyncSettings'
+        features:
+          $ref: '#/components/schemas/FeatureSettings'
         notifications:
           $ref: '#/components/schemas/NotificationSettings'
         basemaps:
@@ -4418,6 +4450,26 @@ components:
           type: string
           description: >-
             An IANA zone name this service can load, such as Europe/Berlin.
+    FeatureSettings:
+      type: object
+      additionalProperties: false
+      description: >-
+        The areas of the service that can be switched off. The library and its
+        synchronisation to Wahoo cannot.
+      required:
+        - planner
+        - rides
+      properties:
+        planner:
+          type: boolean
+          description: >-
+            Whether the route planner is in use. Off leaves published plans in
+            the library and on every target.
+        rides:
+          type: boolean
+          description: >-
+            Whether recorded rides are read, shown and analysed. Off keeps the
+            moving times predicted with the last calibration.
     SyncSettings:
       type: object
       additionalProperties: false
@@ -4605,7 +4657,13 @@ components:
           type: boolean
           description: >-
             Whether a routing engine is configured, so the page offers the
-            planner only where it will answer. Absent means off.
+            planner only where it will answer. Absent means off, which is also
+            what a planner switched off in the settings reads as.
+        rides:
+          type: boolean
+          description: >-
+            Whether recorded rides are in use, so the page offers them only
+            where they are served. Absent means on.
         placeNames:
           type: boolean
           description: >-

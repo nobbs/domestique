@@ -238,6 +238,24 @@ func registerTasks(
 	return manager, nil
 }
 
+// pauseWithFeatures stops each task that only serves an area an operator has
+// switched off. ridemodel:predict is not among them: routes carry its times.
+func pauseWithFeatures(definitions []task.Definition, features func() runtimeconfig.Features) []task.Definition {
+	planner := func() bool { return features().PlannerOff }
+	rides := func() bool { return features().RidesOff }
+	for index := range definitions {
+		switch definitions[index].Name {
+		case taskSyncPlan:
+			definitions[index].Paused = planner
+		case taskActivityPoll, taskActivityRecord, taskZwiftPoll, taskActivityDerive,
+			taskActivityAnalyse, taskActivityReanalyse, taskRideModelCalibrate:
+			definitions[index].Paused = rides
+		}
+	}
+
+	return definitions
+}
+
 // syncAlerts covers every failure category the sync package reports, so an
 // operator can rule on each in advance. stale is included only when the task
 // has a StaleAfter bound — a switch for an alert that can never fire is a
@@ -877,12 +895,16 @@ type taskSurface struct {
 	switches *taskSwitches
 }
 
-// Registered lists what this build registers, in registration order.
+// Registered lists what this build registers, in registration order, leaving out
+// a task whose area is switched off.
 func (s taskSurface) Registered() []httpapi.RegisteredTask {
 	decided := s.switches.snapshot()
 	registered := s.manager.Tasks()
 	tasks := make([]httpapi.RegisteredTask, 0, len(registered))
 	for _, entry := range registered {
+		if entry.Paused {
+			continue
+		}
 		tasks = append(tasks, httpapi.RegisteredTask{
 			Name:      entry.Name,
 			Scheduled: entry.Scheduled,

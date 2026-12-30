@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { webUIConfigQuery } from "../api/queries";
+import { useRides } from "../lib/features";
 import { useAdmin } from "../lib/identity";
 import { useFittingCount } from "../lib/useFittingCount";
 import { Wordmark } from "./brand/Wordmark";
@@ -49,10 +50,12 @@ interface Destination {
   readonly end: boolean;
 }
 
-/** The landing page: `/` redirects here. */
+/** The landing page: `/` redirects here, or to Routes while rides are switched off. */
 const ACTIVITIES_DESTINATION: Destination = { to: "/activities", label: "Activities", end: false };
 
-/** After Activities: shown only where the planner exists — an admin and a routing engine. */
+const ROUTES_DESTINATION: Destination = { to: "/routes", label: "Routes", end: true };
+
+/** After the landing page: shown only where the planner exists — an admin and a routing engine. */
 const PLAN_DESTINATION: Destination = { to: "/plan", label: "Plan", end: false };
 
 const REST_DESTINATIONS: readonly Destination[] = [
@@ -86,10 +89,11 @@ const TRIGGER_CLASS =
 export function MenuBar() {
   const { data: config } = useQuery(webUIConfigQuery());
   const admin = useAdmin();
+  const rides = useRides();
   const destinations = [
-    ACTIVITIES_DESTINATION,
+    ...(rides === undefined ? [] : [rides ? ACTIVITIES_DESTINATION : ROUTES_DESTINATION]),
     ...(config?.planning && admin ? [PLAN_DESTINATION] : []),
-    ...REST_DESTINATIONS,
+    ...(rides ? REST_DESTINATIONS : []),
     ...(admin ? [ADMIN_DESTINATION] : []),
   ];
   const { pathname } = useLocation();

@@ -24,6 +24,7 @@ func TestStoreSeedsTheDocumentedRuntimeSettings(t *testing.T) {
 	assert.False(t, values.Sync.AllowEmptySourceDeletion, "final-library deletion is denied until asked for")
 	assert.Equal(t, 24*time.Hour, values.Sync.StaleAfter, "Sync.StaleAfter")
 	assert.True(t, values.Notifications.Enabled, "notifications are on")
+	assert.Zero(t, values.Features, "every feature is in use")
 	assert.Equal(t, "https://api.pushover.net", values.Notifications.PushoverBaseURL, "Notifications.PushoverBaseURL")
 	require.Len(t, values.Basemaps, 1, "Basemaps")
 	assert.Equal(t, "Streets", values.Basemaps[0].Name, "Basemaps[0].Name")
@@ -84,6 +85,7 @@ func TestStoreKeepsTheRuntimeSettingsItWasGiven(t *testing.T) {
 			Regions:         []string{"europe/germany/rheinland-pfalz", "europe/france"},
 			RebuildInterval: 48 * time.Hour,
 		},
+		Features: runtimeconfig.Features{PlannerOff: true, RidesOff: true},
 	}
 	require.NoError(t, store.SetRuntimeSettings(t.Context(), next), "SetRuntimeSettings()")
 
