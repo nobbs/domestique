@@ -558,6 +558,14 @@ Nothing else is automerged until its release has been public for three days, and
 a major until fourteen. The images from `dhi.io` are the exception: that registry
 publishes no release dates, so there is no age to wait for.
 
+Related updates share a pull request, so that one gate run answers for all of
+them. Besides the families the preset groups, the configuration names the UI test
+tools, the UI build tools, the command-line checkers and the Go OpenAPI
+libraries, for minor and patch updates only. Security updates form one group too,
+because a fix for one advisory stays red while another is open. The cost of a
+group is that one update that fails holds back the rest of it. A security fix a
+person has to read stays out of the group for that reason.
+
 The base images are covered, and their digests automerge. A hardened base image
 is rebuilt against current system packages, and a pull request that changes the
 Dockerfile builds the image and starts it under the container smoke test. Each

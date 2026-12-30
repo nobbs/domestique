@@ -56,9 +56,16 @@
   // these skip the release-age hold and the concurrency limits. `automerge` is
   // left unset on purpose: this block overrides every package rule, so a value
   // here would also merge a major or the map stack.
+  //
+  // They share one pull request because the gate audits the whole tree: while
+  // two advisories are open, a fix for either one alone stays red. A fix that a
+  // person has to read stays out of it, or it would hold the others back. That
+  // is every major, which Renovate splits off by itself, and the packages named
+  // here, which are the ones a rule below holds at every update type.
   vulnerabilityAlerts: {
     enabled: true,
     minimumReleaseAge: null,
+    groupName: "{{#if (or (equals depName 'maplibre-gl') (equals depName 'react-map-gl') (equals depName '@anthropic-ai/claude-code'))}}{{depName}} security fix{{else}}security fixes{{/if}}",
     labels: ["dependencies", "security"],
   },
   osvVulnerabilityAlerts: true,
@@ -131,7 +138,7 @@
         "a new major that breaks one turns the gate red. Scanners are left out, ",
         "since one that stops finding things still passes.",
       ],
-      matchPackageNames: [
+      matchDepNames: [
         "@biomejs/biome",
         "@storybook/**",
         "@testing-library/**",
@@ -234,6 +241,62 @@
       ],
       matchManagers: ["github-actions"],
       groupName: "GitHub Actions",
+    },
+
+    {
+      description: [
+        "The groups from here to the OpenAPI one keep related updates from each ",
+        "running the whole gate. Majors stay out, so a hard one holds back only ",
+        "itself.",
+      ],
+      matchPackageNames: [
+        "@playwright/test",
+        "@testing-library/**",
+        "@vitest/**",
+        "jsdom",
+        "playwright",
+        "vitest",
+      ],
+      matchUpdateTypes: ["minor", "patch"],
+      groupName: "UI test tools",
+    },
+
+    {
+      description: "What compiles, styles and formats the UI.",
+      matchPackageNames: [
+        "@biomejs/biome",
+        "@tailwindcss/**",
+        "@vitejs/plugin-react",
+        "tailwindcss",
+        "typescript",
+        "vite",
+      ],
+      matchUpdateTypes: ["minor", "patch"],
+      groupName: "UI build tools",
+    },
+
+    {
+      description: "Command-line checkers from .mise.toml.",
+      matchDepNames: [
+        "actionlint",
+        "markdownlint-cli2",
+        "prek",
+        "shellcheck",
+        "yamlfmt",
+        "yq",
+      ],
+      matchUpdateTypes: ["minor", "patch"],
+      groupName: "command-line checkers",
+    },
+
+    {
+      description: "The validator is built on the library, so they move together.",
+      matchPackageNames: [
+        "github.com/pb33f/libopenapi",
+        "github.com/pb33f/libopenapi-validator",
+      ],
+      matchUpdateTypes: ["minor", "patch"],
+      groupName: "OpenAPI for Go",
     },
 
     {
