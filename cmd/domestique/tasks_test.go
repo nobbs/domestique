@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
@@ -1047,6 +1048,7 @@ func TestRideModelCalibrateTaskHoldsTheActivities(t *testing.T) {
 	definition := rideModelCalibrateTask(&fakeRideCorpus{}, &fakeCoefficients{}, allEnabled, calibrationClock)
 
 	assert.Equal(t, taskRideModelCalibrate, definition.Name, "name")
+	assert.True(t, definition.ParkWhenHeld, "a held run must wait for the activities, not be dropped")
 	assert.Equal(t,
 		[]task.Resource{{Name: resourceActivities, Exclusive: true}},
 		definition.Resources(""),
@@ -1056,6 +1058,38 @@ func TestRideModelCalibrateTaskHoldsTheActivities(t *testing.T) {
 	assert.Equal(t, calibrationInitialDelay, definition.InitialDelay(), "InitialDelay()")
 	at := time.Date(2026, time.August, 30, 9, 0, 0, 0, time.UTC)
 	assert.Equal(t, at.Add(calibrationInterval), definition.Schedule.NextFire(at), "NextFire()")
+}
+
+// A weekly tick refused for a held resource would wait a whole week to try again.
+func TestRideModelCalibrateTickHeldBackRunsOnceTheActivitiesAreFree(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		corpus := &fakeRideCorpus{rides: calibrationRides(14)}
+		calibration := rideModelCalibrateTask(corpus, &fakeCoefficients{}, allEnabled, calibrationClock)
+		holder := task.Definition{
+			Name:      "holder",
+			Resources: calibration.Resources,
+			Run: task.RunnerFunc(func(context.Context, task.Invocation) task.Result {
+				time.Sleep(calibrationInitialDelay + time.Minute)
+				assert.Empty(t, corpus.stored, "a calibration ran while the activities were held")
+
+				return task.Result{Outcome: task.Succeeded}
+			}),
+		}
+		manager, err := registerTasks(
+			&countingStore{}, &silentNotifier{}, undecided{}, alwaysOn, []task.Definition{holder, calibration},
+		)
+		require.NoError(t, err, "registerTasks()")
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		require.True(t, manager.Trigger(ctx, "holder", ""), "Trigger(holder)")
+		go manager.Run(ctx)
+
+		time.Sleep(calibrationInitialDelay + 2*time.Minute)
+		synctest.Wait()
+		assert.Len(t, corpus.stored, 1, "the held calibration never ran")
+	})
 }
 
 func TestRideModelCalibrateStoresAFittedPairAndReloadsThePredictor(t *testing.T) {
