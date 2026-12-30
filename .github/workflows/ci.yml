@@ -50,7 +50,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     needs: changes
-    # A push to main has already merged an up-to-date, previously-linted branch.
     if: github.event_name == 'pull_request' && needs.changes.outputs.lint == 'true'
 
     permissions:
@@ -62,47 +61,27 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Install pinned toolchain
-        # v4.2.5
-        uses: jdx/mise-action@3c2e0cf82a5b2e5249f0d3635a4d83d0ae861518
+      - name: Set up the toolchain and its caches
+        uses: ./.github/actions/setup
         with:
-          version: 2026.9.6
-          install: true
-          cache: true
-      - name: Restore the Go module cache
-        # v6.1.0
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: |
-            ~/go/pkg/mod
-          key: gomod-${{ runner.os }}-${{ hashFiles('go.sum') }}
-          restore-keys: |
-            gomod-${{ runner.os }}-
-      - name: Restore the Go build cache
-        # v6.1.0
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: |
-            .cache/go-build
-            .cache/golangci-lint
-          key: go-lint-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-${{ hashFiles('go.sum') }}-${{ hashFiles('**/*.go') }}
-          restore-keys: |
-            go-lint-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-${{ hashFiles('go.sum') }}-
-            go-lint-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-
-            go-coverage-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-${{ hashFiles('go.sum') }}-
-            go-coverage-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-
-            go-lint-${{ runner.os }}-
+          go-cache: checks
+          pnpm: "true"
       # A cached task with `sources` must not skip itself here: this is the gate.
       - name: Run linters
         run: mise run --force ci-lint
+      # Filtered, so an advisory published today does not hold up a change to a document.
+      - name: Audit modules and dependencies
+        if: needs.changes.outputs.go == 'true'
+        run: mise run --force ci-security
 
   test:
     name: Test
     runs-on: ubuntu-24.04
     # Must exceed the suite's own -timeout.
     timeout-minutes: 15
-    needs: changes
-    if: github.event_name == 'pull_request' && needs.changes.outputs.go == 'true'
+    # Unfiltered on purpose, on both events: the branch ruleset requires
+    # Codecov's own per-commit status, which never arrives for a commit this job
+    # skipped, and grades a pull request against its base commit's report.
 
     permissions:
       contents: read
@@ -113,37 +92,41 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Install pinned toolchain
-        # v4.2.5
-        uses: jdx/mise-action@3c2e0cf82a5b2e5249f0d3635a4d83d0ae861518
+      - name: Set up the toolchain and its caches
+        id: setup
+        uses: ./.github/actions/setup
         with:
-          version: 2026.9.6
-          install: true
-          cache: true
-      - name: Restore the Go module cache
-        # v6.1.0
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: |
-            ~/go/pkg/mod
-          key: gomod-${{ runner.os }}-${{ hashFiles('go.sum') }}
-          restore-keys: |
-            gomod-${{ runner.os }}-
-      - name: Restore the Go build cache
-        # v6.1.0
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: |
-            .cache/go-build
-          key: go-test-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-${{ hashFiles('go.sum') }}-${{ hashFiles('**/*.go') }}
-          restore-keys: |
-            go-test-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-${{ hashFiles('go.sum') }}-
-            go-test-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-
-            go-coverage-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-${{ hashFiles('go.sum') }}-
-            go-coverage-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-
-            go-test-${{ runner.os }}-
-      - name: Run tests
+          go-cache: test
+          pnpm: "true"
+      - name: Run the unit suites and measure their coverage
         run: mise run --force ci-test
+      - name: Save the Go build cache
+        if: github.event_name == 'push' && steps.setup.outputs.go-cache-hit != 'true'
+        # v6.1.0
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: .cache
+          key: ${{ steps.setup.outputs.go-cache-key }}
+      - name: Upload Go coverage
+        # v7.0.0
+        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: .coverage/go.out
+          flags: go
+          disable_search: true
+          plugins: noop
+          fail_ci_if_error: false
+      - name: Upload UI coverage
+        # v7.0.0
+        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: .coverage/ui/lcov.info
+          flags: ui
+          disable_search: true
+          plugins: noop
+          fail_ci_if_error: false
       - name: Upload Go test results
         if: ${{ !cancelled() }}
         # v7.0.0
@@ -152,6 +135,18 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: .test-results/go.xml
           flags: go
+          report_type: test_results
+          disable_search: true
+          plugins: noop
+          fail_ci_if_error: false
+      - name: Upload UI test results
+        if: ${{ !cancelled() }}
+        # v7.0.0
+        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: .test-results/ui/vitest.xml
+          flags: ui
           report_type: test_results
           disable_search: true
           plugins: noop
@@ -174,85 +169,12 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Install pinned toolchain
-        # v4.2.5
-        uses: jdx/mise-action@3c2e0cf82a5b2e5249f0d3635a4d83d0ae861518
+      - name: Set up the toolchain and its caches
+        uses: ./.github/actions/setup
         with:
-          version: 2026.9.6
-          install: true
-          cache: true
-      - name: Restore the Go module cache
-        # v6.1.0
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: |
-            ~/go/pkg/mod
-          key: gomod-${{ runner.os }}-${{ hashFiles('go.sum') }}
-          restore-keys: |
-            gomod-${{ runner.os }}-
-      - name: Restore the Go build cache
-        # v6.1.0
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: |
-            .cache/go-build
-          key: go-race-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-${{ hashFiles('go.sum') }}-${{ hashFiles('**/*.go') }}
-          restore-keys: |
-            go-race-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-${{ hashFiles('go.sum') }}-
-            go-race-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-
-            go-coverage-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-${{ hashFiles('go.sum') }}-
-            go-coverage-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-
-            go-race-${{ runner.os }}-
+          go-cache: checks
       - name: Run tests
         run: mise run --force ci-test-race
-
-  security:
-    name: Security
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    needs: changes
-    if: github.event_name == 'pull_request' && needs.changes.outputs.go == 'true'
-
-    permissions:
-      contents: read
-
-    steps:
-      - name: Check out repository
-        # v7.0.1
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - name: Install pinned toolchain
-        # v4.2.5
-        uses: jdx/mise-action@3c2e0cf82a5b2e5249f0d3635a4d83d0ae861518
-        with:
-          version: 2026.9.6
-          install: true
-          cache: true
-      - name: Restore the Go module cache
-        # v6.1.0
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: |
-            ~/go/pkg/mod
-          key: gomod-${{ runner.os }}-${{ hashFiles('go.sum') }}
-          restore-keys: |
-            gomod-${{ runner.os }}-
-      - name: Restore the Go build cache
-        # v6.1.0
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: |
-            .cache/go-build
-          key: go-security-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-${{ hashFiles('go.sum') }}-${{ hashFiles('**/*.go') }}
-          restore-keys: |
-            go-security-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-${{ hashFiles('go.sum') }}-
-            go-security-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-
-            go-coverage-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-${{ hashFiles('go.sum') }}-
-            go-coverage-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-
-            go-security-${{ runner.os }}-
-      - name: Audit modules and dependencies
-        run: mise run --force ci-security
 
   ui:
     name: UI
@@ -270,64 +192,13 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Install pinned toolchain
-        # v4.2.5
-        uses: jdx/mise-action@3c2e0cf82a5b2e5249f0d3635a4d83d0ae861518
+      - name: Set up the toolchain and its caches
+        uses: ./.github/actions/setup
         with:
-          version: 2026.9.6
-          install: true
-          cache: true
-      - name: Restore the Go module cache
-        # v6.1.0
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: |
-            ~/go/pkg/mod
-          key: gomod-${{ runner.os }}-${{ hashFiles('go.sum') }}
-          restore-keys: |
-            gomod-${{ runner.os }}-
-      - name: Restore the Go build cache
-        # v6.1.0
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: |
-            .cache/go-build
-          key: go-ui-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-${{ hashFiles('go.sum') }}-${{ hashFiles('**/*.go') }}
-          restore-keys: |
-            go-ui-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-${{ hashFiles('go.sum') }}-
-            go-ui-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-
-            go-coverage-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-${{ hashFiles('go.sum') }}-
-            go-coverage-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-
-            go-ui-${{ runner.os }}-
-      - name: Locate the pnpm store
-        run: echo "PNPM_STORE=$(mise exec -- pnpm store path)" >> "${GITHUB_ENV}"
-      - name: Restore the pnpm store
-        # v6.1.0
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: ${{ env.PNPM_STORE }}
-          key: pnpm-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-${{ hashFiles('internal/webui/app/pnpm-lock.yaml') }}
-          restore-keys: |
-            pnpm-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-
-            pnpm-${{ runner.os }}-
-      # Exact-match only, no restore-keys: a fallback hit would run the suite
-      # against a Chromium build the pin didn't ask for.
-      - name: Resolve the Playwright version
-        run: |
-          set -euo pipefail
-          VERSION=$(grep -m1 '"@playwright/test"' internal/webui/app/package.json | sed -E 's/.*: *"([^"]+)".*/\1/')
-          if [ -z "${VERSION}" ]; then
-            echo "::error::could not resolve the @playwright/test version from internal/webui/app/package.json" >&2
-            exit 1
-          fi
-          echo "PLAYWRIGHT_VERSION=${VERSION}" >> "${GITHUB_ENV}"
-      - name: Restore the Playwright browser cache
-        # v6.1.0
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ env.PLAYWRIGHT_VERSION }}
-      - name: Typecheck, lint and test the UI
+          go-cache: test
+          pnpm: "true"
+          playwright: "true"
+      - name: Run the browser suites
         run: mise run --force ci-ui
       - name: Upload UI test results
         if: ${{ !cancelled() }}
@@ -335,7 +206,7 @@ jobs:
         uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          files: .test-results/ui/vitest.xml,.test-results/ui/browser.xml,.test-results/ui/storybook.xml
+          files: .test-results/ui/browser.xml,.test-results/ui/storybook.xml
           flags: ui
           report_type: test_results
           disable_search: true
@@ -352,165 +223,14 @@ jobs:
           include-hidden-files: true
           retention-days: 7
 
-  coverage:
-    name: Coverage
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    needs: changes
-    # Unfiltered on purpose: the branch ruleset requires Codecov's own
-    # per-commit status, which never arrives for a commit this job skipped.
-
-    permissions:
-      contents: read
-
-    steps:
-      - name: Check out repository
-        # v7.0.1
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - name: Install pinned toolchain
-        # v4.2.5
-        uses: jdx/mise-action@3c2e0cf82a5b2e5249f0d3635a4d83d0ae861518
-        with:
-          version: 2026.9.6
-          install: true
-          cache: true
-      - name: Restore the Go module cache
-        # v6.1.0
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: |
-            ~/go/pkg/mod
-          key: gomod-${{ runner.os }}-${{ hashFiles('go.sum') }}
-          restore-keys: |
-            gomod-${{ runner.os }}-
-      - name: Restore the Go build cache
-        # v6.1.0
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: |
-            .cache/go-build
-          key: go-coverage-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-${{ hashFiles('go.sum') }}-${{ hashFiles('**/*.go') }}
-          restore-keys: |
-            go-coverage-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-${{ hashFiles('go.sum') }}-
-            go-coverage-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-
-            go-coverage-${{ runner.os }}-
-      - name: Locate the pnpm store
-        run: echo "PNPM_STORE=$(mise exec -- pnpm store path)" >> "${GITHUB_ENV}"
-      - name: Restore the pnpm store
-        # v6.1.0
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: ${{ env.PNPM_STORE }}
-          key: pnpm-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-${{ hashFiles('internal/webui/app/pnpm-lock.yaml') }}
-          restore-keys: |
-            pnpm-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-
-            pnpm-${{ runner.os }}-
-      - name: Measure coverage
-        run: mise run --force coverage
-      - name: Warm the race build cache
-        if: github.event_name == 'push'
-        run: mise exec -- env CGO_ENABLED=1 go test -race -run '^$' ./...
-      - name: Upload Go coverage
-        # v7.0.0
-        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          files: .coverage/go.out
-          flags: go
-          disable_search: true
-          plugins: noop
-          fail_ci_if_error: false
-      - name: Upload UI coverage
-        # v7.0.0
-        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          files: .coverage/ui/lcov.info
-          flags: ui
-          disable_search: true
-          plugins: noop
-          fail_ci_if_error: false
-
-  build:
-    name: Build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    needs: changes
-    if: github.event_name == 'pull_request' && needs.changes.outputs.go == 'true'
-
-    permissions:
-      contents: read
-
-    steps:
-      - name: Check out repository
-        # v7.0.1
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - name: Install pinned toolchain
-        # v4.2.5
-        uses: jdx/mise-action@3c2e0cf82a5b2e5249f0d3635a4d83d0ae861518
-        with:
-          version: 2026.9.6
-          install: true
-          cache: true
-      - name: Restore the Go module cache
-        # v6.1.0
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: |
-            ~/go/pkg/mod
-          key: gomod-${{ runner.os }}-${{ hashFiles('go.sum') }}
-          restore-keys: |
-            gomod-${{ runner.os }}-
-      - name: Restore the Go build cache
-        # v6.1.0
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: |
-            .cache/go-build
-          key: go-build-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-${{ hashFiles('go.sum') }}-${{ hashFiles('**/*.go') }}
-          restore-keys: |
-            go-build-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-${{ hashFiles('go.sum') }}-
-            go-build-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-
-            go-coverage-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-${{ hashFiles('go.sum') }}-
-            go-coverage-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-
-            go-build-${{ runner.os }}-
-      - name: Locate the pnpm store
-        run: echo "PNPM_STORE=$(mise exec -- pnpm store path)" >> "${GITHUB_ENV}"
-      - name: Restore the pnpm store
-        # v6.1.0
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: ${{ env.PNPM_STORE }}
-          key: pnpm-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-${{ hashFiles('internal/webui/app/pnpm-lock.yaml') }}
-          restore-keys: |
-            pnpm-${{ runner.os }}-${{ hashFiles('.mise.toml') }}-
-            pnpm-${{ runner.os }}-
-      - name: Install UI dependencies
-        run: mise run --force ui-install
-      - name: Compile for every published architecture
-        run: mise run --force build-check
-
   image:
     name: Image
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    needs:
-      - changes
-      - lint
-      - test
-    # Only a PR that touched a container input; a Go-only change is covered by
-    # `build`, and a push is covered by `publish` — the same tree is never built twice.
-    if: >-
-      !cancelled() &&
-      github.event_name == 'pull_request' &&
-      needs.changes.result == 'success' &&
-      (needs.lint.result == 'success' || needs.lint.result == 'skipped') &&
-      (needs.test.result == 'success' || needs.test.result == 'skipped') &&
-      needs.changes.outputs.container == 'true'
+    needs: changes
+    # Only a PR that touched a container input; a Go-only change is compiled by
+    # `test`, and a push is covered by `publish` — the same tree is never built twice.
+    if: github.event_name == 'pull_request' && needs.changes.outputs.container == 'true'
 
     permissions:
       contents: read
@@ -564,31 +284,19 @@ jobs:
       - name: Smoke-test the production runtime contract
         run: mise run --force container-smoke
 
-  prebuild:
-    name: Prebuild
+  caches:
+    name: Caches
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 20
     needs: changes
-    # Warms the layer cache `publish` will reuse, run beside the gate rather
-    # than after it: a fresh runner has no --mount=type=cache to draw on, so
-    # producing the cache ahead of time is the only way to have it already.
+    # Fills what every pull request's Lint, Race and UI jobs start from; `test`
+    # fills its own. Beside the publish, which never waits for it.
     if: >-
       github.event_name == 'push' &&
-      needs.changes.outputs.image == 'true'
+      (needs.changes.outputs.go == 'true' || needs.changes.outputs.ui == 'true')
 
-    # Serialised against itself: two concurrent pushes would race to write one
-    # cache manifest.
-    concurrency:
-      group: prebuild-${{ github.workflow }}-${{ github.ref }}
-      cancel-in-progress: false
-
-    # Cache manifest only; no tag a host could deploy is pushed from here.
     permissions:
       contents: read
-      packages: write
-
-    env:
-      IMAGE: ghcr.io/${{ github.repository }}
 
     steps:
       - name: Check out repository
@@ -596,65 +304,61 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Set up Docker Buildx
-        # v4.2.0
-        uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c
-      - name: Log in to GitHub Container Registry
-        # v4.6.0
-        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f
+      - name: Set up the toolchain and its caches
+        id: setup
+        uses: ./.github/actions/setup
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      # DHI requires authentication even on the free Community tier.
-      - name: Authenticate to Docker Hardened Images
-        # v4.6.0
-        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f
+          go-cache: checks
+          pnpm: "true"
+          playwright: "true"
+      - name: Compile what the race detector and the linter read
+        if: steps.setup.outputs.go-cache-hit != 'true'
+        run: |
+          set -eu
+
+          TEST_RUN='^$' mise run --force test-race
+          mise run --force lint
+      - name: Download the Go modules
+        if: steps.setup.outputs.gomod-hit != 'true'
+        run: mise exec -- go mod download
+      - name: Install the UI dependency tree and the browser
+        if: steps.setup.outputs.pnpm-hit != 'true' || steps.setup.outputs.playwright-hit != 'true'
+        run: mise run --force ui-browser-install
+      - name: Save the Go build cache
+        if: steps.setup.outputs.go-cache-hit != 'true'
+        # v6.1.0
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          registry: dhi.io
-          username: ${{ secrets.DHI_USERNAME }}
-          password: ${{ secrets.DHI_TOKEN }}
-      # Must match `publish`'s build exactly: a layer is reused only when the
-      # hash matches, and SOURCE_REVISION feeds the last, most expensive one.
-      - name: Warm the build cache
-        # v7.3.0
-        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a
+          path: .cache
+          key: ${{ steps.setup.outputs.go-cache-key }}
+      - name: Save the Go module cache
+        if: steps.setup.outputs.gomod-hit != 'true'
+        # v6.1.0
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          context: .
-          platforms: linux/amd64
-          build-args: |
-            SOURCE_REVISION=${{ github.sha }}
-          push: false
-          cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache
-          cache-to: type=registry,ref=${{ env.IMAGE }}:buildcache,mode=max,image-manifest=true,oci-mediatypes=true
+          path: ~/go/pkg/mod
+          key: ${{ steps.setup.outputs.gomod-key }}
+      - name: Save the pnpm store
+        if: steps.setup.outputs.pnpm-hit != 'true'
+        # v6.1.0
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ env.PNPM_STORE }}
+          key: ${{ steps.setup.outputs.pnpm-key }}
+      - name: Save the Playwright browser
+        if: steps.setup.outputs.playwright-hit != 'true'
+        # v6.1.0
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.setup.outputs.playwright-key }}
 
   publish:
     name: Publish
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    needs:
-      - changes
-      - lint
-      - test
-      - race
-      - security
-      - ui
-      - build
-      - prebuild
-    # `prebuild` is in `needs` for ordering only, not as a condition: if it
-    # failed, this job just does the whole build itself instead of blocking a
-    # merge over a warm cache that never happened.
-    if: >-
-      !cancelled() &&
-      github.event_name == 'push' &&
-      needs.changes.result == 'success' &&
-      (needs.lint.result == 'success' || needs.lint.result == 'skipped') &&
-      (needs.test.result == 'success' || needs.test.result == 'skipped') &&
-      (needs.race.result == 'success' || needs.race.result == 'skipped') &&
-      (needs.security.result == 'success' || needs.security.result == 'skipped') &&
-      (needs.ui.result == 'success' || needs.ui.result == 'skipped') &&
-      (needs.build.result == 'success' || needs.build.result == 'skipped') &&
-      needs.changes.outputs.image == 'true'
+    needs: changes
+    if: github.event_name == 'push' && needs.changes.outputs.image == 'true'
 
     # Keyed by branch, not commit: two pushes to it in quick succession must
     # not publish in parallel, where the older one could land last.
@@ -726,10 +430,8 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           annotations: ${{ steps.meta.outputs.annotations }}
           cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache
-          # `a && b || c` picks c whenever b is falsy, including an empty
-          # string — so this must read success, not the skip case, or it
-          # would export on every run instead of only when prebuild didn't.
-          cache-to: ${{ needs.prebuild.result != 'success' && format('type=registry,ref={0}:buildcache,mode=max,image-manifest=true,oci-mediatypes=true', env.IMAGE) || '' }}
+          # A failed export costs the next build its layers, not this one its image.
+          cache-to: type=registry,ref=${{ env.IMAGE }}:buildcache,mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true
       - name: Report the published digest
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
@@ -840,12 +542,9 @@ jobs:
       - lint
       - test
       - race
-      - security
       - ui
-      - coverage
-      - build
+      - caches
       - image
-      - prebuild
       - publish
       - deploy
     if: always()
@@ -859,12 +558,9 @@ jobs:
           LINT_RESULT: ${{ needs.lint.result }}
           TEST_RESULT: ${{ needs.test.result }}
           RACE_RESULT: ${{ needs.race.result }}
-          SECURITY_RESULT: ${{ needs.security.result }}
           UI_RESULT: ${{ needs.ui.result }}
-          COVERAGE_RESULT: ${{ needs.coverage.result }}
-          BUILD_RESULT: ${{ needs.build.result }}
+          CACHES_RESULT: ${{ needs.caches.result }}
           IMAGE_RESULT: ${{ needs.image.result }}
-          PREBUILD_RESULT: ${{ needs.prebuild.result }}
           PUBLISH_RESULT: ${{ needs.publish.result }}
           DEPLOY_RESULT: ${{ needs.deploy.result }}
         run: |
@@ -883,28 +579,21 @@ jobs:
             echo "| Lint | ${LINT_RESULT} |"
             echo "| Test | ${TEST_RESULT} |"
             echo "| Race | ${RACE_RESULT} |"
-            echo "| Security | ${SECURITY_RESULT} |"
             echo "| UI | ${UI_RESULT} |"
-            echo "| Coverage | ${COVERAGE_RESULT} |"
-            echo "| Build | ${BUILD_RESULT} |"
+            echo "| Caches | ${CACHES_RESULT} |"
             echo "| Image | ${IMAGE_RESULT} |"
-            echo "| Prebuild | ${PREBUILD_RESULT} |"
             echo "| Publish | ${PUBLISH_RESULT} |"
             echo "| Deploy | ${DEPLOY_RESULT} |"
           } >> "$GITHUB_STEP_SUMMARY"
-      # `prebuild` is reported but not judged: it publishes and gates
-      # nothing, so its failure only costs `publish` a few extra minutes.
-      # `coverage` is not judged either: the ruleset reads Codecov's own
-      # status for that, not this job.
+      # `caches` is reported but not judged: it gates nothing, and its failure
+      # only costs later runs the time it would have saved them.
       - name: Validate CI results
         env:
           CHANGES_RESULT: ${{ needs.changes.result }}
           LINT_RESULT: ${{ needs.lint.result }}
           TEST_RESULT: ${{ needs.test.result }}
           RACE_RESULT: ${{ needs.race.result }}
-          SECURITY_RESULT: ${{ needs.security.result }}
           UI_RESULT: ${{ needs.ui.result }}
-          BUILD_RESULT: ${{ needs.build.result }}
           IMAGE_RESULT: ${{ needs.image.result }}
           PUBLISH_RESULT: ${{ needs.publish.result }}
           DEPLOY_RESULT: ${{ needs.deploy.result }}
@@ -912,8 +601,8 @@ jobs:
           set -eu
 
           for result in "$CHANGES_RESULT" "$LINT_RESULT" "$TEST_RESULT" \
-            "$RACE_RESULT" "$SECURITY_RESULT" "$UI_RESULT" "$BUILD_RESULT" "$IMAGE_RESULT" \
-            "$PUBLISH_RESULT" "$DEPLOY_RESULT"; do
+            "$RACE_RESULT" "$UI_RESULT" "$IMAGE_RESULT" "$PUBLISH_RESULT" \
+            "$DEPLOY_RESULT"; do
             case "$result" in
               success|skipped) ;;
               *)

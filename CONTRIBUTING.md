@@ -23,10 +23,10 @@ it from [mise.jdx.dev](https://mise.jdx.dev) first; `mise tasks` then lists
 everything this repository offers.
 
 `mise run quick` runs everything the full gate runs except the checks it
-defers — `build-check`, `test-race`, `vulncheck`, `ui-audit`,
+defers — `test-race`, `vulncheck`, `ui-audit`,
 `ui-browser-install`, `ui-browser-test` and `ui-storybook-test` — so it stays worth running on every iteration and is not
 itself a full gate. Run the full gate yourself with `mise run check` when a
-change implicates one of those: the release build, concurrent code, a
+change implicates one of those: concurrent code, a
 dependency, or the browser suite.
 [The delivery specification](docs/specs/delivery.md#the-authoritative-gate-is-github-actions)
 says why each is deferred.
@@ -79,8 +79,8 @@ leaving installed.
 
 ## Coverage
 
-Neither `quick` nor `check` measures coverage. `mise run coverage` is what you
-run to read a change with its untested parts visible.
+`quick` does not measure coverage; `check` does, as CI does. `mise run coverage`
+is what you run to read a change with its untested parts visible.
 
 ~~~sh
 mise run coverage

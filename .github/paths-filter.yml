@@ -5,6 +5,7 @@ lint:
 # container smoke test to their probe port and hardening, so those non-Go
 # files are inputs of a Go test too.
 go:
+  - ".github/actions/**"
   - ".github/paths-filter.yml"
   - ".github/workflows/ci.yml"
   - ".golangci.yml"
@@ -22,6 +23,7 @@ go:
 
 # Also the stack the browser suite runs against: dev/demoapi over internal/demo.
 ui:
+  - ".github/actions/**"
   - ".github/paths-filter.yml"
   - ".github/workflows/ci.yml"
   - ".mise.toml"
@@ -38,6 +40,7 @@ ui:
 # leaves `latest` naming an earlier commit, by design, not stalled.
 image:
   - ".dockerignore"
+  - ".github/actions/**"
   - ".github/paths-filter.yml"
   - ".github/workflows/ci.yml"
   - ".mise.toml"
@@ -51,9 +54,10 @@ image:
 
 # Narrower than `image`: only what changes the pull-request proving build and
 # its smoke test, since re-proving an untouched Dockerfile costs minutes for
-# nothing `build` hasn't already established.
+# nothing `test` hasn't already established.
 container:
   - ".dockerignore"
+  - ".github/actions/**"
   - ".github/paths-filter.yml"
   - ".github/workflows/ci.yml"
   - "Dockerfile"
