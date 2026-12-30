@@ -6,6 +6,7 @@ lint:
 # files are inputs of a Go test too.
 go:
   - ".github/actions/**"
+  - ".github/scripts/**"
   - ".github/paths-filter.yml"
   - ".github/workflows/ci.yml"
   - ".golangci.yml"

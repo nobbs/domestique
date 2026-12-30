@@ -1,18 +1,21 @@
 #!/usr/bin/env bash
-# Names a later commit of the branch that makes this run's <job> unnecessary, or
-# prints nothing. "succeeded": that commit's job succeeded; "coming": or still may.
+# Prints a later commit of the branch that makes this run's job unnecessary, or
+# nothing: for publish, one that published or still may; for deploy, one deployed.
 #
-#   superseded.sh <job name> succeeded|coming
+#   superseded.sh publish|deploy
 #
 # Reads GH_TOKEN, GITHUB_REPOSITORY, GITHUB_SHA and GITHUB_REF_NAME.
 set -euo pipefail
 
-job="$1"
-case "$2" in
-  succeeded) match='.conclusion == "success"' ;;
-  coming) match='.conclusion == "success" or .status != "completed"' ;;
+case "${1:-}" in
+  publish)
+    # The build step, not the job: a publish that stepped aside succeeds too.
+    match='.name == "Publish" and (.status != "completed" or
+      any(.steps[]; .name == "Build and publish image" and .conclusion == "success"))'
+    ;;
+  deploy) match='.name == "Deploy" and .conclusion == "success"' ;;
   *)
-    echo "superseded.sh: want succeeded or coming, got '$2'" >&2
+    echo "superseded.sh: want publish or deploy, got '${1:-}'" >&2
     exit 2
     ;;
 esac
@@ -26,7 +29,7 @@ for sha in ${later}; do
     --jq '.workflow_runs[].id')"
   for run in ${runs}; do
     found="$(gh api "${repo}/actions/runs/${run}/jobs?per_page=100" \
-      --jq "any(.jobs[]; .name == \"${job}\" and (${match}))")"
+      --jq "any(.jobs[]; ${match})")"
     if [[ "${found}" == "true" ]]; then
       echo "${sha}"
       exit 0

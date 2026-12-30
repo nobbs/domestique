@@ -393,7 +393,7 @@ jobs:
         run: |
           set -eu
 
-          superseded="$(.github/scripts/superseded.sh Publish coming)"
+          superseded="$(.github/scripts/superseded.sh publish)"
           echo "superseded=${superseded}" >> "$GITHUB_OUTPUT"
           if [ -n "${superseded}" ]; then
             echo "Not published: the later ${superseded} is, or is about to be." | tee -a "$GITHUB_STEP_SUMMARY"
@@ -522,7 +522,7 @@ jobs:
         run: |
           set -eu
 
-          superseded="$(.github/scripts/superseded.sh Deploy succeeded)"
+          superseded="$(.github/scripts/superseded.sh deploy)"
           echo "superseded=${superseded}" >> "$GITHUB_OUTPUT"
           if [ -n "${superseded}" ]; then
             echo "Not deployed: the later ${superseded} already is." | tee -a "$GITHUB_STEP_SUMMARY"

@@ -830,8 +830,9 @@ no provenance. Rollback means selecting a published digest and restarting the
 container; it does not restore SQLite state or bypass the reauthorisation and
 safe-adoption rules.
 
-Publish automation receives `contents: read` and `packages: write` and nothing
-else. It receives no application secrets beyond the Docker Hardened Images pull
+Publish automation receives `contents: read`, `packages: write`, and
+`actions: read` to see what later commits have published, and nothing else. It
+receives no application secrets beyond the Docker Hardened Images pull
 credential the build cannot proceed without, and does not contact live provider
 accounts.
 
