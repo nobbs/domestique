@@ -26,11 +26,14 @@ const initialisationFloor = 10 * time.Second
 
 // Options configures a Client.
 type Options struct {
-	HTTPClient   *http.Client
-	Now          func() time.Time
-	Domain       string
-	ClientID     string
-	RedirectURL  string
+	HTTPClient  *http.Client
+	Now         func() time.Time
+	Domain      string
+	ClientID    string
+	RedirectURL string
+	// Connection names the tenant connection a sign-in goes straight to, skipping
+	// Auth0's own login page. Empty shows that page.
+	Connection   string
 	ClientSecret []byte
 }
 
@@ -60,6 +63,7 @@ type Client struct {
 	domain          string
 	clientID        string
 	redirectURL     string
+	connection      string
 	clientSecret    []byte
 	mu              sync.Mutex
 }
@@ -96,6 +100,7 @@ func New(options *Options) (*Client, error) {
 		clientID:     clientID,
 		clientSecret: bytes.Clone(options.ClientSecret),
 		redirectURL:  redirectURL,
+		connection:   strings.TrimSpace(options.Connection),
 		httpClient:   httpClient,
 		now:          now,
 	}, nil
@@ -149,6 +154,9 @@ func (c *Client) AuthorizationURL(_ context.Context, state, nonce, codeVerifier 
 		"nonce":                 {nonce},
 		"code_challenge":        {base64.RawURLEncoding.EncodeToString(challenge[:])},
 		"code_challenge_method": {"S256"},
+	}
+	if c.connection != "" {
+		query.Set("connection", c.connection)
 	}
 	authorizeURL.RawQuery = query.Encode()
 

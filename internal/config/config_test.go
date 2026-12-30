@@ -374,6 +374,17 @@ func TestLoadReadsAuth0(t *testing.T) {
 	assert.Equal(t, testAuth0Domain, settings.Auth.Auth0.Domain, "Domain")
 	assert.Equal(t, "client-id", settings.Auth.Auth0.ClientID, "ClientID")
 	assert.Equal(t, []byte(testClientSecret), settings.Auth.Auth0.ClientSecret(), "ClientSecret()")
+	assert.Empty(t, settings.Auth.Auth0.Connection, "Connection is optional")
+}
+
+func TestLoadReadsTheAuth0Connection(t *testing.T) {
+	configPath, _ := writeValidConfiguration(t, t.TempDir())
+	replaceInFile(t, configPath, `client_id = "client-id"`, "client_id = \"client-id\"\nconnection = \"example-social\"")
+	t.Setenv(configFileEnv, configPath)
+
+	settings, err := Load()
+	require.NoError(t, err)
+	assert.Equal(t, "example-social", settings.Auth.Auth0.Connection, "Connection")
 }
 
 // The sign-in provider is the only gate this service has, so a half-configured

@@ -16,6 +16,7 @@ import (
 	"github.com/nobbs/domestique/internal/activity"
 	"github.com/nobbs/domestique/internal/auth0"
 	"github.com/nobbs/domestique/internal/claude"
+	"github.com/nobbs/domestique/internal/config"
 	"github.com/nobbs/domestique/internal/httpapi"
 	"github.com/nobbs/domestique/internal/komoot"
 	"github.com/nobbs/domestique/internal/ridemodel"
@@ -38,6 +39,22 @@ const oauthCallbackPath = "/oauth/wahoo/callback"
 // signInCallbackPath is where the sign-in provider returns a browser. Fixed for
 // the same reason: the Auth0 application registers one redirect URL.
 const signInCallbackPath = "/auth/callback"
+
+// newSignInClient builds the configured Auth0 tenant as a sign-in provider.
+func newSignInClient(settings *config.Settings) (*auth0.Client, error) {
+	client, err := auth0.New(&auth0.Options{
+		Domain:       settings.Auth.Auth0.Domain,
+		ClientID:     settings.Auth.Auth0.ClientID,
+		Connection:   settings.Auth.Auth0.Connection,
+		ClientSecret: settings.Auth.Auth0.ClientSecret(),
+		RedirectURL:  settings.HTTP.BrowserOriginURL + signInCallbackPath,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("building the auth0 client: %w", err)
+	}
+
+	return client, nil
+}
 
 // signInProvider adapts the Auth0 client to session.Provider, which is kept to
 // primitives so that package never imports this adapter.

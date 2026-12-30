@@ -160,15 +160,6 @@ type Options struct {
 	// this service at. Only scheme and host are read; it is the one allowed origin.
 	BrowserOriginURL string
 
-	// Auth0Domain is the configured tenant's bare host, e.g. "example.eu.auth0.com".
-	// It names the one cross-origin redirect the sign-in pages' CSP allows: a
-	// browser enforces form-action against the whole redirect chain a form
-	// submission follows, not just its immediate action, so StartLogin's 303 to
-	// the authorization endpoint is silently refused without it. Optional like
-	// tileOrigins below, and for the same reason: a missing value degrades the
-	// header rather than failing every unrelated caller's construction.
-	Auth0Domain string
-
 	// StoppingTypes are the provider workout types a rider's own stopping habit
 	// is read from: the rides that stop for something. Empty offers no habit.
 	StoppingTypes []int
@@ -232,7 +223,6 @@ type Handler struct {
 	buildRevision       string
 	buildImageDigest    string
 	browserOrigin       string
-	authOrigin          string
 	stoppingTypes       []int
 	indoorTypes         []int
 }
@@ -267,10 +257,6 @@ func New(
 	if err != nil {
 		return nil, err
 	}
-	var authOrigin string
-	if domain := strings.TrimSpace(options.Auth0Domain); domain != "" {
-		authOrigin = "https://" + domain
-	}
 	// The settings are not re-checked here: they arrive already validated by the
 	// same rules an edit through this handler is held to.
 	if options.Settings == nil {
@@ -297,7 +283,6 @@ func New(
 		buildRevision:       publishableRevision(options.BuildRevision),
 		buildImageDigest:    publishableDigest(options.BuildImageDigest),
 		browserOrigin:       browserOrigin,
-		authOrigin:          authOrigin,
 		surfaceIndex:        options.SurfaceIndexFunc,
 		rideModelValidation: options.RideModelValidationFunc,
 		rideModelStatus:     options.RideModelStatusFunc,
@@ -727,21 +712,13 @@ func (h *Handler) clearCookie(writer http.ResponseWriter, name string) {
 //
 // Nothing served before an identity exists names a tile origin — the sign-in
 // routes, a build artefact, or a request this service refused. The sign-in
-// routes also allow one form: 'self'
-// posts to /auth/start, whose 303 carries the same submission on to the
-// configured Auth0 tenant. form-action governs the whole redirect chain a
-// submission follows, not only its immediate action, so the tenant is named
-// there or a browser refuses to follow it.
+// routes also allow one form, posted to /auth/start on this origin.
 func (h *Handler) contentSecurityPolicy(path string, identified bool) string {
 	formAction := "form-action 'none'"
 	scriptSrc := "script-src 'self'"
 	var tileOrigins []string
-	signIn := strings.HasPrefix(path, "/auth/")
-	if signIn {
+	if strings.HasPrefix(path, "/auth/") {
 		formAction = "form-action 'self'"
-		if h.authOrigin != "" {
-			formAction += " " + h.authOrigin
-		}
 	}
 	// The configured map is named to a caller whose identity has been established
 	// and to no other. Everything else — a build artefact, a sign-in page, a

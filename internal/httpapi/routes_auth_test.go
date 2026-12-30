@@ -63,10 +63,7 @@ func TestSignInPageCarriesTheFormPolicy(t *testing.T) {
 		t.Context(), http.MethodGet, "/auth/login", http.NoBody))
 	policy := page.Header().Get("Content-Security-Policy")
 	assert.Contains(t, policy, "script-src 'self'")
-	// The actual production bug: form-action governs the whole redirect chain a
-	// form submission follows, not only its immediate action, so a browser
-	// refuses to follow StartLogin's 303 to the tenant unless it is named here.
-	assert.Contains(t, policy, "form-action 'self' https://"+testAuth0Domain)
+	assert.Contains(t, policy, "form-action 'self';")
 	// No identity has been proved yet, so the configured map is not named to it.
 	assert.NotContains(t, policy, "tiles.example.test")
 
@@ -75,28 +72,6 @@ func TestSignInPageCarriesTheFormPolicy(t *testing.T) {
 	appPolicy := app.Header().Get("Content-Security-Policy")
 	assert.Contains(t, appPolicy, "form-action 'none'")
 	assert.Contains(t, appPolicy, "tiles.example.test")
-}
-
-// A handler built without Auth0Domain degrades the header rather than failing
-// construction — the same choice this file already makes when a basemap's
-// style URL cannot be reduced to a tile origin.
-func TestAuthPolicyDegradesWithoutAuth0Domain(t *testing.T) {
-	t.Parallel()
-
-	handler, err := New(
-		&Options{
-			contract:         testContract,
-			Alerts:           &fakeAlerts{},
-			Tasks:            &fakeTasks{},
-			Settings:         settingsWith(testBasemaps()),
-			Sessions:         newFakeSessions(),
-			BrowserOriginURL: testBrowserOriginURL,
-		},
-		&fakeOAuth{}, &fakeState{}, &fakeSync{accepted: true}, &fakeAssets{}, &fakeWeather{}, &fakeWeatherGrid{},
-	)
-	require.NoError(t, err, "New()")
-
-	assert.Contains(t, handler.contentSecurityPolicy("/auth/login", false), "form-action 'self';")
 }
 
 // The weather-grid overlay never renders before an identity exists, so its
@@ -234,7 +209,10 @@ func TestStartLoginRefusesAnUnusableAuthorizationURL(t *testing.T) {
 	}
 }
 
-func TestStartLoginRedirectsToTheProviderAndRemembersTheState(t *testing.T) {
+// The answer must not be a redirect: form-action governs every hop a form
+// submission is redirected through, so a browser would refuse the first one
+// outside the policy, and a sign-in crosses the tenant and its identity provider.
+func TestStartLoginSendsTheBrowserToTheProviderAndRemembersTheState(t *testing.T) {
 	t.Parallel()
 
 	sessions := newFakeSessions()
@@ -243,8 +221,9 @@ func TestStartLoginRedirectsToTheProviderAndRemembersTheState(t *testing.T) {
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, loginRequest(t, http.MethodPost, "/auth/start"))
 
-	require.Equal(t, http.StatusSeeOther, response.Code)
-	assert.Equal(t, sessions.login.AuthorizationURL, response.Header().Get("Location"))
+	require.Equal(t, http.StatusOK, response.Code)
+	assert.Empty(t, response.Header().Get("Location"))
+	assert.Equal(t, "0;url="+sessions.login.AuthorizationURL, response.Header().Get("Refresh"))
 	cookie := setCookie(t, response, loginCookie)
 	require.NotNil(t, cookie, "the pending state was not carried in a cookie")
 	assert.Equal(t, sessions.login.State, cookie.Value)

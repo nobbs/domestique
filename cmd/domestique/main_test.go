@@ -764,11 +764,10 @@ func TestStartAnalysisRegistersNothingWithoutAToken(t *testing.T) {
 	assert.Empty(t, definitions)
 }
 
-// With a token the analysis is registered, its home made beside the state, and
-// the instant it was enabled recorded once.
-func TestStartAnalysisRegistersTheTaskWithAToken(t *testing.T) {
-	directory := t.TempDir()
-	store := testStore(t, directory)
+// configureForTest points config.Load at a complete configuration in directory.
+func configureForTest(t *testing.T, directory string) {
+	t.Helper()
+
 	keyPath := filepath.Join(directory, "state-key")
 	secretPath := filepath.Join(directory, "client-secret")
 	require.NoError(t, os.WriteFile(keyPath, []byte(strings.Repeat("A", 43)+"\n"), 0o600))
@@ -787,6 +786,31 @@ database_path = %q
 encryption_key_file = %q
 `, secretPath, filepath.Join(directory, "state.db"), keyPath)), 0o600))
 	t.Setenv("DOMESTIQUE_CONFIG_FILE", configPath)
+}
+
+// The configured connection has to survive the wiring to reach the browser.
+func TestSignInClientGoesToTheConfiguredConnection(t *testing.T) {
+	configureForTest(t, t.TempDir())
+	t.Setenv("DOMESTIQUE_AUTH__AUTH0__CONNECTION", "example-social")
+	settings, err := config.Load()
+	require.NoError(t, err, "config.Load()")
+
+	client, err := newSignInClient(settings)
+	require.NoError(t, err)
+	location, err := client.AuthorizationURL(t.Context(), "state", "nonce", "verifier")
+	require.NoError(t, err)
+	assert.Contains(t, location, "connection=example-social")
+
+	_, err = newSignInClient(&config.Settings{})
+	require.Error(t, err, "a service that cannot authenticate anyone was still built")
+}
+
+// With a token the analysis is registered, its home made beside the state, and
+// the instant it was enabled recorded once.
+func TestStartAnalysisRegistersTheTaskWithAToken(t *testing.T) {
+	directory := t.TempDir()
+	store := testStore(t, directory)
+	configureForTest(t, directory)
 	t.Setenv("DOMESTIQUE_ANALYSIS__CLAUDE_TOKEN", "claude-token")
 	settings, err := config.Load()
 	require.NoError(t, err, "config.Load()")

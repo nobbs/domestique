@@ -1,6 +1,6 @@
 /**
  * The sign-in and sign-out round trip, through the real gate: the application
- * document at `/auth/login`, the `/auth/start` redirect, and the fake issuer
+ * document at `/auth/login`, the `/auth/start` hand-off, and the fake issuer
  * `dev/demoapi` stands up for a demo.
  *
  * These tests sign in for themselves rather than using `offlinePage`: its

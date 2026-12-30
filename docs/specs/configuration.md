@@ -59,6 +59,8 @@ browser_origin_url = "https://domestique.example.com"
 domain = "yourtenant.eu.auth0.com"
 client_id = "the application's client ID"
 client_secret_file = "/run/secrets/auth0_client_secret"
+# Optional: goes straight to one connection, skipping Auth0's login page.
+# connection = "github"
 
 [state]
 database_path = "/var/lib/domestique/state.db"
@@ -243,6 +245,10 @@ application dependency.
   - `client_id` and `domain` are not secrets: the tenant host and the client
     ID are public identifiers, and verification uses Auth0's published signing
     keys, so they are ordinary configuration values rather than secret files.
+  - `connection` is optional and names one connection enabled for the
+    application. A sign-in then goes straight to that provider instead of
+    showing Auth0's own login page. It chooses a route, not who is let in: the
+    tenant's Action still decides that. Absent, Auth0 shows its page.
 - Who may sign in, and who among them holds cross-subject rights, is not a
   file setting: a post-login Action in the tenant asserts two namespaced ID
   token claims, and this service does no more than read them. The `sub` claim
