@@ -33,15 +33,13 @@ jobs:
 
     steps:
       - name: Check out repository
-        # v7.0.1
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
       - name: Detect changed paths
         id: filter
-        # v4.0.2
-        uses: dorny/paths-filter@7b450fff21473bca461d4b92ce414b9d0420d706
+        uses: dorny/paths-filter@7b450fff21473bca461d4b92ce414b9d0420d706 # v4.0.2
         with:
           filters: .github/paths-filter.yml
 
@@ -57,8 +55,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        # v7.0.1
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Set up the toolchain and its caches
@@ -88,8 +85,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        # v7.0.1
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Set up the toolchain and its caches
@@ -102,14 +98,12 @@ jobs:
         run: mise run --force ci-test
       - name: Save the Go build cache
         if: github.event_name == 'push' && steps.setup.outputs.go-cache-hit != 'true'
-        # v6.1.0
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache
           key: ${{ steps.setup.outputs.go-cache-key }}
       - name: Upload Go coverage
-        # v7.0.0
-        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f
+        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: .coverage/go.out
@@ -118,8 +112,7 @@ jobs:
           plugins: noop
           fail_ci_if_error: false
       - name: Upload UI coverage
-        # v7.0.0
-        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f
+        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: .coverage/ui/lcov.info
@@ -129,8 +122,7 @@ jobs:
           fail_ci_if_error: false
       - name: Upload Go test results
         if: ${{ !cancelled() }}
-        # v7.0.0
-        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f
+        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: .test-results/go.xml
@@ -141,8 +133,7 @@ jobs:
           fail_ci_if_error: false
       - name: Upload UI test results
         if: ${{ !cancelled() }}
-        # v7.0.0
-        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f
+        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: .test-results/ui/vitest.xml
@@ -165,8 +156,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        # v7.0.1
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Set up the toolchain and its caches
@@ -188,8 +178,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        # v7.0.1
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Set up the toolchain and its caches
@@ -202,8 +191,7 @@ jobs:
         run: mise run --force ci-ui
       - name: Upload UI test results
         if: ${{ !cancelled() }}
-        # v7.0.0
-        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f
+        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: .test-results/ui/browser.xml,.test-results/ui/storybook.xml
@@ -214,8 +202,7 @@ jobs:
           fail_ci_if_error: false
       - name: Upload the browser suite's failure artefacts
         if: failure()
-        # v7.0.1
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: playwright-ui
           path: .playwright/
@@ -241,32 +228,27 @@ jobs:
 
     steps:
       - name: Check out repository
-        # v7.0.1
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Install pinned toolchain
-        # v4.2.5
-        uses: jdx/mise-action@3c2e0cf82a5b2e5249f0d3635a4d83d0ae861518
+        uses: jdx/mise-action@3c2e0cf82a5b2e5249f0d3635a4d83d0ae861518 # v4.2.5
         with:
           version: 2026.12.20
           install: true
           cache: true
       - name: Set up Docker Buildx
-        # v4.2.0
-        uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c
+        uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
       # The build cache lives in the private GHCR package; reading it needs auth.
       - name: Log in to GitHub Container Registry
-        # v4.6.0
-        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       # DHI requires authentication even on the free Community tier.
       - name: Authenticate to Docker Hardened Images
-        # v4.6.0
-        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
         with:
           registry: dhi.io
           username: ${{ secrets.DHI_USERNAME }}
@@ -300,8 +282,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        # v7.0.1
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Set up the toolchain and its caches
@@ -326,29 +307,25 @@ jobs:
         run: mise run --force ui-browser-install
       - name: Save the Go build cache
         if: steps.setup.outputs.go-cache-hit != 'true'
-        # v6.1.0
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .cache
           key: ${{ steps.setup.outputs.go-cache-key }}
       - name: Save the Go module cache
         if: steps.setup.outputs.gomod-hit != 'true'
-        # v6.1.0
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/go/pkg/mod
           key: ${{ steps.setup.outputs.gomod-key }}
       - name: Save the pnpm store
         if: steps.setup.outputs.pnpm-hit != 'true'
-        # v6.1.0
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.PNPM_STORE }}
           key: ${{ steps.setup.outputs.pnpm-key }}
       - name: Save the Playwright browser
         if: steps.setup.outputs.playwright-hit != 'true'
-        # v6.1.0
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: ${{ steps.setup.outputs.playwright-key }}
@@ -382,8 +359,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        # v7.0.1
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Look for a later commit that publishes
@@ -400,12 +376,10 @@ jobs:
           fi
       - name: Set up Docker Buildx
         if: steps.order.outputs.superseded == ''
-        # v4.2.0
-        uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c
+        uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
       - name: Log in to GitHub Container Registry
         if: steps.order.outputs.superseded == ''
-        # v4.6.0
-        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -413,8 +387,7 @@ jobs:
       # DHI requires authentication even on the free Community tier.
       - name: Authenticate to Docker Hardened Images
         if: steps.order.outputs.superseded == ''
-        # v4.6.0
-        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
         with:
           registry: dhi.io
           username: ${{ secrets.DHI_USERNAME }}
@@ -423,8 +396,7 @@ jobs:
       - name: Compute tags, labels and annotations
         if: steps.order.outputs.superseded == ''
         id: meta
-        # v6.2.0
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.IMAGE }}
           flavor: latest=false
@@ -434,8 +406,7 @@ jobs:
       - name: Build and publish image
         if: steps.order.outputs.superseded == ''
         id: build
-        # v7.3.0
-        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a
+        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
         with:
           context: .
           platforms: linux/amd64
@@ -507,8 +478,7 @@ jobs:
 
     steps:
       - name: Check out the deploy script
-        # v7.0.1
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: |
             deploy/domestique-deploy.sh
@@ -531,8 +501,7 @@ jobs:
       # tag:domestique, as one named account.
       - name: Join the tailnet
         if: steps.order.outputs.superseded == ''
-        # v4.1.3
-        uses: tailscale/github-action@780049a30b6ff5c378a9e7b389d15ece7a204888
+        uses: tailscale/github-action@780049a30b6ff5c378a9e7b389d15ece7a204888 # v4.1.3
         with:
           oauth-client-id: ${{ vars.TS_DEPLOY_CLIENT_ID }}
           audience: ${{ vars.TS_DEPLOY_AUDIENCE }}
