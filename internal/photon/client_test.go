@@ -33,7 +33,7 @@ func serving(t *testing.T, handler http.HandlerFunc) (*photon.Client, *httptest.
 	t.Helper()
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
-	client, err := photon.New(&photon.Options{BaseURL: server.URL, MinInterval: time.Nanosecond})
+	client, err := photon.New(&photon.Options{BaseURL: server.URL, MinInterval: time.Nanosecond, Transport: server.Client().Transport})
 	require.NoError(t, err)
 
 	return client, server
@@ -166,7 +166,7 @@ func TestReverseRefusesACoordinateOffTheEarth(t *testing.T) {
 func TestReverseReportsAnUnreachableGeocoder(t *testing.T) {
 	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
-	client, err := photon.New(&photon.Options{BaseURL: server.URL})
+	client, err := photon.New(&photon.Options{BaseURL: server.URL, Transport: server.Client().Transport})
 	require.NoError(t, err)
 	server.Close()
 
@@ -183,7 +183,7 @@ func TestReversePacesRequests(t *testing.T) {
 		write(t, writer, answer(`"name":"Somewhere"`))
 	}))
 	t.Cleanup(server.Close)
-	client, err := photon.New(&photon.Options{BaseURL: server.URL, MinInterval: 40 * time.Millisecond})
+	client, err := photon.New(&photon.Options{BaseURL: server.URL, MinInterval: 40 * time.Millisecond, Transport: server.Client().Transport})
 	require.NoError(t, err)
 
 	started := time.Now()
