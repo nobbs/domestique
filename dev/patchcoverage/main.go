@@ -351,14 +351,14 @@ func merge(file map[int]status, line int, reached bool) status {
 func parsePosition(position string) (file string, first, last int, err error) {
 	const module = "github.com/nobbs/domestique/"
 
-	colon := strings.LastIndex(position, ":")
-	if colon < 0 {
+	path, columns, found := strings.CutLast(position, ":")
+	if !found {
 		return "", 0, 0, fmt.Errorf("block position %q names no file", position)
 	}
 
-	file = strings.TrimPrefix(position[:colon], module)
+	file = strings.TrimPrefix(path, module)
 
-	span := strings.Split(position[colon+1:], ",")
+	span := strings.Split(columns, ",")
 	if len(span) != 2 {
 		return "", 0, 0, fmt.Errorf("block position %q is not a span", position)
 	}
