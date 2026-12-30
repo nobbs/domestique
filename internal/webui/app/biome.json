@@ -1,5 +1,5 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.5.10/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
   "files": {
     "includes": ["**/*.ts", "**/*.tsx", "**/*.json", "!dist", "!node_modules", "!storybook-static"]
   },
@@ -78,6 +78,9 @@
       "includes": ["src/components/Button.tsx", "src/components/ui/**"],
       "linter": {
         "rules": {
+          "correctness": {
+            "noComponentHookFactories": "off"
+          },
           "style": {
             "noRestrictedImports": "off"
           }

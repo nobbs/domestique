@@ -328,8 +328,6 @@ export function SearchPalette({ themeChoice }: { themeChoice: ThemeChoice }) {
           onKeyDown={onKeyDown}
         >
           {/* Not a label: it holds the chips' own buttons, and a label would press the first. */}
-          {/* biome-ignore lint/a11y/noStaticElementInteractions: a pointer convenience; the field itself takes focus from the keyboard */}
-          {/* biome-ignore lint/a11y/useKeyWithClickEvents: as above */}
           <div
             onClick={(event) => {
               if (event.target === event.currentTarget) {
