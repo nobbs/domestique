@@ -32,7 +32,7 @@
     "maplibre-gl": "^6.23.1",
     "polygon-clipping": "^0.15.7",
     "react": "^19.3.1",
-    "react-day-picker": "^10.0.1",
+    "react-day-picker": "^10.0.3",
     "react-dom": "^19.3.1",
     "react-map-gl": "^8.2.0",
     "react-router": "^8.5.1",
