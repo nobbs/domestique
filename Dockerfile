@@ -72,7 +72,7 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
 FROM dhi.io/alpine-base:3.24-dev@sha256:7ca419b2638d89cc4951e344911059fd667adf185f34bb2a88b9ec4f54e63268 AS claude
 
 # renovate: datasource=npm depName=@anthropic-ai/claude-code
-ARG CLAUDE_VERSION=2.1.270
+ARG CLAUDE_VERSION=2.1.358
 
 USER root
 ADD https://downloads.claude.ai/claude-code-releases/${CLAUDE_VERSION}/manifest.json /tmp/manifest.json
