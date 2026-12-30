@@ -464,7 +464,8 @@ The validation workflow must:
   contract is answered by a container that ran rather than by a build that
   succeeded;
 - deploy what it published to the Tailnet host, over Tailscale SSH, passing the
-  digest and nothing else, on every publish;
+  digest and nothing else, on every publish, unless a newer commit of the branch
+  has already been deployed;
 - aggregate every job into a single required check that is green only when each
   dependency succeeded or was skipped by a path filter. That check speaks only
   for the jobs this workflow runs. A verdict produced outside it — the coverage
@@ -794,6 +795,12 @@ The publish job:
 3. attaches BuildKit's software bill of materials and `mode=max` provenance
    attestations to the index; and
 4. repeats none of the gate, which the pull request passed before it merged.
+
+Publishes and deployments of the branch each run one at a time, and none is
+cancelled to make room for another. A run that falls behind still publishes, so
+`latest` can name the older commit until the next publish, but it leaves the
+host alone once a newer commit has been deployed. Re-running an old deployment
+is therefore not a way to roll back; the host's own rollback is.
 
 The deployment that follows it hands the Tailnet host that same index digest and
 nothing else. The host composes the reference from the repository it is

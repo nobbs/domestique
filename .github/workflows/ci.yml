@@ -360,11 +360,12 @@ jobs:
     needs: changes
     if: github.event_name == 'push' && needs.changes.outputs.image == 'true'
 
-    # Keyed by branch, not commit: two pushes to it in quick succession must
-    # not publish in parallel, where the older one could land last.
+    # Keyed by branch, not commit, so pushes in quick succession publish one at
+    # a time. `queue: max` because the default cancels a waiting publish.
     concurrency:
       group: publish-${{ github.workflow }}-${{ github.ref }}
       cancel-in-progress: false
+      queue: max
 
     permissions:
       contents: read
@@ -469,19 +470,56 @@ jobs:
 
     environment: production
 
-    # Deploys follow publishes in commit order; cancelling one mid-flight
-    # would leave the host between two digests.
+    # One at a time, never cancelled: that would leave the host between two
+    # digests. The queue is in arrival order; the first step guards commit order.
     concurrency:
       group: deploy-${{ github.workflow }}-${{ github.ref }}
       cancel-in-progress: false
+      queue: max
 
     # Workload identity federation: a short-lived token GitHub mints for this
     # repository, not a stored credential.
     permissions:
       contents: read
+      deployments: read
       id-token: write
 
     steps:
+      # Newer means later on the branch and deployed with success: a newer commit
+      # that published nothing, or failed, must not hold this one back.
+      - name: Look for a newer commit already deployed
+        id: order
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -eu
+
+          newer="$(gh api --paginate "repos/${REPO}/compare/${SHA}...${BRANCH}?per_page=100" \
+            --jq '.commits[].sha')"
+          deployments="$(gh api "repos/${REPO}/deployments?environment=production&per_page=100" \
+            --jq '.[] | "\(.id) \(.sha)"')"
+
+          superseded=""
+          while read -r id sha; do
+            case "${newer}" in
+              *"${sha}"*) ;;
+              *) continue ;;
+            esac
+            succeeded="$(gh api "repos/${REPO}/deployments/${id}/statuses?per_page=100" \
+              --jq 'any(.[]; .state == "success")')"
+            if [ "${succeeded}" = "true" ]; then
+              superseded="${sha}"
+              break
+            fi
+          done <<< "${deployments}"
+
+          echo "superseded=${superseded}" >> "$GITHUB_OUTPUT"
+          if [ -n "${superseded}" ]; then
+            echo "Not deployed: the newer ${superseded} already is." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Check out the deploy script
         # v7.0.1
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -492,6 +530,7 @@ jobs:
       # Tailscale ACL restricts this ephemeral tag:github node to port 22 of
       # tag:domestique, as one named account.
       - name: Join the tailnet
+        if: steps.order.outputs.superseded == ''
         # v4.1.3
         uses: tailscale/github-action@780049a30b6ff5c378a9e7b389d15ece7a204888
         with:
@@ -503,6 +542,7 @@ jobs:
       # script; a host whose copy predates --install-self needs it installed
       # by hand once, before this ever reaches it.
       - name: Install the deploy script
+        if: steps.order.outputs.superseded == ''
         env:
           DEPLOY_HOST: ${{ vars.DOMESTIQUE_HOST }}
           DEPLOY_USER: ${{ vars.DOMESTIQUE_DEPLOY_USER }}
@@ -515,6 +555,7 @@ jobs:
       # Only the digest crosses the boundary; the host composes the
       # reference, pins it, restarts, and rolls back on a failed health gate.
       - name: Deploy the published digest
+        if: steps.order.outputs.superseded == ''
         env:
           DEPLOY_HOST: ${{ vars.DOMESTIQUE_HOST }}
           DEPLOY_USER: ${{ vars.DOMESTIQUE_DEPLOY_USER }}

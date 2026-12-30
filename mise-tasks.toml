@@ -27,7 +27,7 @@ run = "shellcheck deploy/*.sh dev/*.sh"
 # actionlint runs the pinned shellcheck for its `run:` blocks too.
 [workflow-lint]
 description = "Lint the GitHub Actions workflows"
-sources = [".github/workflows/*.yml"]
+sources = [".github/workflows/*.yml", ".github/actionlint.yaml"]
 outputs = { auto = true }
 run = "actionlint .github/workflows/*.yml"
 
