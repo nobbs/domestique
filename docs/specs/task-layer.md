@@ -76,15 +76,21 @@ refused attempt reports `skipped`. Most tasks here would rather run again later
 than pile attempts on the same state.
 
 The activity tasks (`activity:record`, `activity:poll`, `zwift:poll`,
-`activity:derive`, `activity:analyse`) are the exception: their later is too far
-away. A rider's ride arrives once, by webhook, and the schedules that would pick
-it up again start in the same instant as each other. So an attempt of theirs that
+`activity:derive`, `activity:analyse`) and `ridemodel:calibrate` are the
+exception: their later is too far away. A rider's ride arrives once, by webhook,
+and the schedules that would pick it up again start in the same instant as each
+other. A calibration falls due in the same instant as an hourly derivation, and
+one refused then would lose its week. So an attempt of theirs that
 the schedule, a chain or the webhook asked for **parks** instead: it waits,
 unrecorded, and starts as soon as a release leaves what it needs free. At most
 one attempt waits per task and argument, a later request joining it. An operator
 asking is still refused at once, so the answer to pressing Run is immediate.
 Parked attempts live in memory only: a restart forgets them, and the next
 scheduled poll is the backstop, which parking also keeps from losing its race.
+
+`ridemodel:predict` does not park. Its later is near, because every successful
+source read asks for it again, and parked it would be offered that read's release
+ahead of `sync:target`, which does not park and would be refused.
 
 Resources describe state, not tasks. Everything that reads or writes the trusted
 inventory takes `inventory`, whichever task asked, so no two of those overlap. A

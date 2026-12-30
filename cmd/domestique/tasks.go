@@ -731,8 +731,9 @@ func rideModelCalibrateTask(
 	corpus rideCorpus, model coefficientHolder, enabled func(string) func() bool, now func() time.Time,
 ) task.Definition {
 	return task.Definition{
-		Name:    taskRideModelCalibrate,
-		Enabled: enabled(taskRideModelCalibrate),
+		Name:         taskRideModelCalibrate,
+		ParkWhenHeld: true,
+		Enabled:      enabled(taskRideModelCalibrate),
 		Resources: func(string) []task.Resource {
 			return []task.Resource{{Name: resourceActivities, Exclusive: true}}
 		},
