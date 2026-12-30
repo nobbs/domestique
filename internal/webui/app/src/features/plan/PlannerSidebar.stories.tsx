@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { getGetPlanDeliveryQueryKey } from "../../api/generated";
 import type { PlanRoutePreview } from "../../api/types";
 import { StoryProviders } from "../../storybook/fixtures";
+import { seedQuery } from "../../test/seedQuery";
 import { PlannerSidebar } from "./PlannerSidebar";
 import { initialPlannerState, type PlannerWaypoint } from "./planner";
 
@@ -11,7 +12,7 @@ import { initialPlannerState, type PlannerWaypoint } from "./planner";
 function NoDeliveries({ children }: { children: ReactNode }) {
   const client = useQueryClient();
   for (const planId of [4, 5]) {
-    client.setQueryData(getGetPlanDeliveryQueryKey(planId), { data: { targets: [] } });
+    seedQuery(client, getGetPlanDeliveryQueryKey(planId), { data: { targets: [] } });
   }
   return children;
 }

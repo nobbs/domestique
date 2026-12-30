@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { statusQuery, webUIConfigQuery } from "../../api/queries";
 import type { Status, TargetStatus, WebUIConfig } from "../../api/types";
 import { stubPendingFetch } from "../../test/network";
+import { seedQuery } from "../../test/seedQuery";
 import { TargetConvergenceCard } from "./TargetConvergenceCard";
 
 afterEach(() => {
@@ -59,8 +60,8 @@ function renderConvergence(value: Status, configValue: WebUIConfig = config()) {
       mutations: { retry: false },
     },
   });
-  client.setQueryData(statusQuery().queryKey, value);
-  client.setQueryData(webUIConfigQuery().queryKey, configValue);
+  seedQuery(client, statusQuery().queryKey, value);
+  seedQuery(client, webUIConfigQuery().queryKey, configValue);
 
   return render(
     <QueryClientProvider client={client}>
@@ -458,7 +459,7 @@ describe("TargetConvergenceCard", () => {
         mutations: { retry: false },
       },
     });
-    client.setQueryData(statusQuery().queryKey, status(true, []));
+    seedQuery(client, statusQuery().queryKey, status(true, []));
     // webUIConfigQuery is deliberately left unseeded, and its request left
     // unanswered, which is what a still-loading identity is.
     stubPendingFetch();
@@ -488,7 +489,7 @@ describe("TargetConvergenceCard", () => {
         mutations: { retry: false },
       },
     });
-    client.setQueryData(statusQuery().queryKey, status(true, []));
+    seedQuery(client, statusQuery().queryKey, status(true, []));
     // webUIConfigQuery is deliberately left unseeded, so it fetches and fails.
 
     render(

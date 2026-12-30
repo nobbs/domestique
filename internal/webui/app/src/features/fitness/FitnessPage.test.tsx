@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { statusQuery, webUIConfigQuery } from "../../api/queries";
 import type { Activity, Fitness, FitnessDay, FitnessScaleOutlook, Status } from "../../api/types";
+import { seedQuery } from "../../test/seedQuery";
 import { FitnessPage } from "./FitnessPage";
 
 function day(date: string, overrides: Partial<FitnessDay> = {}): FitnessDay {
@@ -70,8 +71,8 @@ function show(fitness: Fitness = TIMELINE, activities: Activity[] = []) {
     defaultOptions: { queries: { retry: false } },
   });
   // PageShell's own chrome reads these; the timeline is what the stub answers.
-  client.setQueryData(statusQuery().queryKey, STATUS);
-  client.setQueryData(webUIConfigQuery().queryKey, {
+  seedQuery(client, statusQuery().queryKey, STATUS);
+  seedQuery(client, webUIConfigQuery().queryKey, {
     basemaps: [
       { name: "Streets", styleUrl: "https://tiles.example/style", darkCartography: false },
     ],
@@ -275,7 +276,7 @@ describe("FitnessPage decoupling", () => {
       }),
     );
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    client.setQueryData(statusQuery().queryKey, STATUS);
+    seedQuery(client, statusQuery().queryKey, STATUS);
     render(
       <QueryClientProvider client={client}>
         <MemoryRouter>

@@ -24,6 +24,7 @@ import type { ForecastSample } from "../../lib/forecastSamples";
 import type { MeasureKey } from "../../lib/measures";
 import { cumulativeMetres } from "../../lib/profile";
 import { MAX_STATIC_ARROWS } from "../../lib/windField";
+import { seedQuery } from "../../test/seedQuery";
 
 /** A custom layer as the map receives it, plus where it was asked to go. */
 interface LayerRecord {
@@ -122,7 +123,7 @@ function show(options: {
   const points = options.points === undefined ? NORTHERLY : options.points;
   if (points) {
     const forecast: WeatherForecast = { points };
-    client.setQueryData(weatherQuery(samples).queryKey, forecast);
+    seedQuery(client, weatherQuery(samples).queryKey, forecast);
   }
   if (options.reducedMotion) {
     vi.stubGlobal(

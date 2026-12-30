@@ -23,6 +23,7 @@ import { forecastSamples } from "../../lib/forecastSamples";
 import { formatClock } from "../../lib/format";
 import { PADDING } from "../../lib/plotAxis";
 import { cumulativeMetres } from "../../lib/profile";
+import { seedQuery } from "../../test/seedQuery";
 import { ForecastStrip } from "./ForecastStrip";
 
 /** A due-east road, so `wind.ts` has an unambiguous bearing to project against. */
@@ -66,7 +67,7 @@ function renderStrip(options: {
   const distances = cumulativeMetres(coordinates);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   if (options.seed) {
-    client.setQueryData(weatherQuery(samples).queryKey, options.seed);
+    seedQuery(client, weatherQuery(samples).queryKey, options.seed);
   }
   return render(
     <QueryClientProvider client={client}>
@@ -326,7 +327,7 @@ describe("ForecastStrip", () => {
     const coordinates = road();
     const samples = forecastSamples(coordinates, movingTime(coordinates), START_AT);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    client.setQueryData(weatherQuery(samples).queryKey, forecastFor(samples.length));
+    seedQuery(client, weatherQuery(samples).queryKey, forecastFor(samples.length));
     const distances = cumulativeMetres(coordinates);
 
     const { container, rerender } = render(
@@ -361,7 +362,7 @@ describe("ForecastStrip", () => {
     const coordinates = road();
     const samples = forecastSamples(coordinates, movingTime(coordinates), START_AT);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    client.setQueryData(weatherQuery(samples).queryKey, forecastFor(samples.length));
+    seedQuery(client, weatherQuery(samples).queryKey, forecastFor(samples.length));
 
     render(
       <QueryClientProvider client={client}>

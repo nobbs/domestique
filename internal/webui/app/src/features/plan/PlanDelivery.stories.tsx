@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { getGetPlanDeliveryQueryKey, type PlanTargetDelivery } from "../../api/generated";
+import { seedQuery } from "../../test/seedQuery";
 import { PlanDeliveryTrigger } from "./PlanDelivery";
 
 const PLAN_ID = 4;
@@ -9,7 +10,7 @@ function client(targets: PlanTargetDelivery[]) {
   const next = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
-  next.setQueryData(getGetPlanDeliveryQueryKey(PLAN_ID), { data: { targets } });
+  seedQuery(next, getGetPlanDeliveryQueryKey(PLAN_ID), { data: { targets } });
 
   return next;
 }

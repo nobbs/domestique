@@ -3,13 +3,14 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { webUIConfigQuery } from "../api/queries";
+import { seedQuery } from "../test/seedQuery";
 import { ImpersonationBanner } from "./ImpersonationBanner";
 
 function renderBanner(impersonating: boolean) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
-  client.setQueryData(webUIConfigQuery().queryKey, {
+  seedQuery(client, webUIConfigQuery().queryKey, {
     basemaps: [],
     sourceBaseUrls: {},
     timezone: "Europe/Berlin",

@@ -26,6 +26,7 @@ import type { ScalarSample } from "../../lib/conditionsField";
 import type { ForecastSample } from "../../lib/forecastSamples";
 import { MEASURES, type MeasureKey } from "../../lib/measures";
 import { cumulativeMetres } from "../../lib/profile";
+import { seedQuery } from "../../test/seedQuery";
 
 /** The geometry types `polygon-clipping` does not export at runtime. */
 type Pair = [number, number];
@@ -143,7 +144,7 @@ function show(options: {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   if (options.seed !== false && options.points) {
     const forecast: WeatherForecast = { points: options.points };
-    client.setQueryData(weatherQuery(samples).queryKey, forecast);
+    seedQuery(client, weatherQuery(samples).queryKey, forecast);
   }
 
   return render(

@@ -1518,9 +1518,7 @@ export type WeatherGridReferenceTimeParameter = string;
 export type WeatherGridValidTimeParameter = string;
 
 export type GetTaskRunsParams = {
-  /**
-   * Narrows the page to one registered task. A name this build does not register is refused rather than answered with an empty page.
-   */
+  /** Narrows the page to one registered task. A name this build does not register is refused rather than answered with an empty page. */
   task?: string;
   after?: string;
   /**
@@ -1540,81 +1538,55 @@ export type GetSyncRunsParams = {
 };
 
 export type GetActivitiesParams = {
-  /**
-   * Inclusive start of the window. Left out, the window has no lower bound and reaches every stored activity.
-   */
+  /** Inclusive start of the window. Left out, the window has no lower bound and reaches every stored activity. */
   from?: string;
-  /**
-   * Exclusive end of the window. Defaults to now.
-   */
+  /** Exclusive end of the window. Defaults to now. */
   to?: string;
-  /**
-   * The target to read. Omitted means the caller's own. A target the caller does not own is answered not found rather than forbidden, so the surface never confirms which targets exist.
-   */
+  /** The target to read. Omitted means the caller's own. A target the caller does not own is answered not found rather than forbidden, so the surface never confirms which targets exist. */
   target?: string;
 };
 
 export type GetFitnessParams = {
-  /**
-   * Whose timeline. Omitted is the caller's own; an administrator may name another target, and anyone else naming one is answered 404.
-   */
+  /** Whose timeline. Omitted is the caller's own; an administrator may name another target, and anyone else naming one is answered 404. */
   target?: string;
-  /**
-   * The first day to return. Earlier days still shape the averages.
-   */
+  /** The first day to return. Earlier days still shape the averages. */
   from?: string;
-  /**
-   * The day after the last to return.
-   */
+  /** The day after the last to return. */
   to?: string;
 };
 
 export type ReanalyseActivityParams = {
-  /**
-   * The target the ride belongs to. Omitted means the caller's own.
-   */
+  /** The target the ride belongs to. Omitted means the caller's own. */
   target?: string;
 };
 
 export type GetActivityTrackParams = {
-  /**
-   * The target to read. Omitted means the caller's own.
-   */
+  /** The target to read. Omitted means the caller's own. */
   target?: string;
 };
 
 export type GetActivitySeriesParams = {
-  /**
-   * The target to read. Omitted means the caller's own.
-   */
+  /** The target to read. Omitted means the caller's own. */
   target?: string;
 };
 
 export type GetActivitySplitsParams = {
-  /**
-   * The target to read. Omitted means the caller's own.
-   */
+  /** The target to read. Omitted means the caller's own. */
   target?: string;
 };
 
 export type GetActivityHeartRateDistributionParams = {
-  /**
-   * The target to read. Omitted means the caller's own.
-   */
+  /** The target to read. Omitted means the caller's own. */
   target?: string;
 };
 
 export type GetRouteClimbsParams = {
-  /**
-   * The target to read. Omitted means the caller's own. A target the caller does not own is answered not found rather than forbidden, so an address says nothing about whose it is.
-   */
+  /** The target to read. Omitted means the caller's own. A target the caller does not own is answered not found rather than forbidden, so an address says nothing about whose it is. */
   target?: string;
 };
 
 export type GetRouteActivitiesParams = {
-  /**
-   * The target to read. Omitted means the caller's own. A target the caller does not own is answered not found rather than forbidden, so the surface never confirms which targets exist.
-   */
+  /** The target to read. Omitted means the caller's own. A target the caller does not own is answered not found rather than forbidden, so the surface never confirms which targets exist. */
   target?: string;
 };
 
@@ -1665,16 +1637,12 @@ export type SnapPlaceParams = {
 };
 
 export type ReplacePlanHeaders = {
-  /**
-   * The plan's version as last read, as a plain decimal string this service echoes back rather than interprets as an HTTP entity tag.
-   */
+  /** The plan's version as last read, as a plain decimal string this service echoes back rather than interprets as an HTTP entity tag. */
   "If-Match": IfMatchParameter;
 };
 
 export type DeletePlanHeaders = {
-  /**
-   * The plan's version as last read, as a plain decimal string this service echoes back rather than interprets as an HTTP entity tag.
-   */
+  /** The plan's version as last read, as a plain decimal string this service echoes back rather than interprets as an HTTP entity tag. */
   "If-Match": IfMatchParameter;
 };
 
@@ -1693,6 +1661,41 @@ export type GetWeatherGridObjectParams = {
 };
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+const getHeaders = (
+  ...sources: (
+    | RequestInit["headers"]
+    | Record<string, string | number | boolean | bigint | readonly string[] | undefined>
+  )[]
+) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries =
+      source instanceof Headers
+        ? source.entries()
+        : Symbol.iterator in source
+          ? Array.from(
+              source as Iterable<Iterable<string>>,
+              (entry) => Array.from(entry) as [string, string],
+            )
+          : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(
+              source,
+            );
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase()))
+        layer.push([name, typeof value === "object" ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<
+    RequestInit["headers"],
+    Record<string, unknown>
+  >;
+};
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
   const result = { queryKey } as T & { queryKey: K };
@@ -1754,7 +1757,12 @@ export const getStatus = async (
 };
 
 export const getGetStatusQueryKey = () => {
-  return [`/v1/status`] as const;
+  const queryKey = [`/v1/status`] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getStatus>>,
+    ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>
+  >;
 };
 
 export const getGetStatusQueryOptions = <
@@ -1775,7 +1783,7 @@ export const getGetStatusQueryOptions = <
     Awaited<ReturnType<typeof getStatus>>,
     TError,
     TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getStatus>>, TError> };
 };
 
 export type GetStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getStatus>>>;
@@ -1800,7 +1808,9 @@ export function useGetStatus<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getStatus>>, TError>;
+};
 export function useGetStatus<
   TData = Awaited<ReturnType<typeof getStatus>>,
   TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>,
@@ -1818,7 +1828,9 @@ export function useGetStatus<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getStatus>>, TError>;
+};
 export function useGetStatus<
   TData = Awaited<ReturnType<typeof getStatus>>,
   TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>,
@@ -1828,8 +1840,9 @@ export function useGetStatus<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getStatus>>, TError>;
+};
 export function useGetStatus<
   TData = Awaited<ReturnType<typeof getStatus>>,
   TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>,
@@ -1839,11 +1852,13 @@ export function useGetStatus<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getStatus>>, TError>;
+} {
   const queryOptions = getGetStatusQueryOptions(options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getStatus>>, TError>;
   };
 
   return withQueryKey(query, queryOptions.queryKey);
@@ -1888,7 +1903,12 @@ export const listTasks = async (
 };
 
 export const getListTasksQueryKey = () => {
-  return [`/v1/tasks`] as const;
+  const queryKey = [`/v1/tasks`] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof listTasks>>,
+    ErrorType<UnauthorizedResponse | ForbiddenResponse>
+  >;
 };
 
 export const getListTasksQueryOptions = <
@@ -1909,12 +1929,13 @@ export const getListTasksQueryOptions = <
     Awaited<ReturnType<typeof listTasks>>,
     TError,
     TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTasks>>, TError> };
 };
 
 export type ListTasksQueryResult = NonNullable<Awaited<ReturnType<typeof listTasks>>>;
 export type ListTasksQueryError = ErrorType<UnauthorizedResponse | ForbiddenResponse>;
 
+/** Every background activity this build registers, in the order a status page reads best. */
 export function useListTasks<
   TData = Awaited<ReturnType<typeof listTasks>>,
   TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>,
@@ -1932,7 +1953,10 @@ export function useListTasks<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTasks>>, TError>;
+};
+/** Every background activity this build registers, in the order a status page reads best. */
 export function useListTasks<
   TData = Awaited<ReturnType<typeof listTasks>>,
   TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>,
@@ -1950,7 +1974,10 @@ export function useListTasks<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTasks>>, TError>;
+};
+/** Every background activity this build registers, in the order a status page reads best. */
 export function useListTasks<
   TData = Awaited<ReturnType<typeof listTasks>>,
   TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>,
@@ -1960,8 +1987,10 @@ export function useListTasks<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTasks>>, TError>;
+};
+/** Every background activity this build registers, in the order a status page reads best. */
 export function useListTasks<
   TData = Awaited<ReturnType<typeof listTasks>>,
   TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>,
@@ -1971,11 +2000,13 @@ export function useListTasks<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTasks>>, TError>;
+} {
   const queryOptions = getListTasksQueryOptions(options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listTasks>>, TError>;
   };
 
   return withQueryKey(query, queryOptions.queryKey);
@@ -2030,24 +2061,17 @@ export const getSetTaskScheduleUrl = (name: string) => {
 
 /**
  * Sets whether the schedule may start this task. It governs unattended runs only: a task switched off still runs when an operator asks for it.
+ * @param name The task's registered name, such as sync or surface:index.
  */
 export const setTaskSchedule = async (
   name: string,
   taskScheduleUpdate: TaskScheduleUpdate,
   options?: Parameters<typeof domestiqueRequest>[1],
 ): Promise<setTaskScheduleResponseSuccess> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Array.isArray(h)) return Object.fromEntries(h);
-    return h;
-  };
   return domestiqueRequest<setTaskScheduleResponseSuccess>(getSetTaskScheduleUrl(name), {
     ...options,
     method: "PUT",
-    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
     body: JSON.stringify(taskScheduleUpdate),
   });
 };
@@ -2107,8 +2131,13 @@ export type SetTaskScheduleMutationError = ErrorType<
   | NotFoundResponse
   | UnavailableResponse
 >;
-export type SetTaskScheduleMutationVariables = { name: string; data: TaskScheduleUpdate };
+export type SetTaskScheduleMutationVariables = {
+  /** The task's registered name, such as sync or surface:index. */
+  name: string;
+  data: TaskScheduleUpdate;
+};
 
+/** Sets whether the schedule may start this task. It governs unattended runs only: a task switched off still runs when an operator asks for it. */
 export const useSetTaskSchedule = <
   TError = ErrorType<
     | InvalidRequestResponse
@@ -2181,6 +2210,7 @@ export const getRunTaskUrl = (name: string) => {
 
 /**
  * Starts one attempt of a task and reports whether it was accepted. An accepted attempt continues independently of this request.
+ * @param name The task's registered name, such as sync or surface:index.
  */
 export const runTask = async (
   name: string,
@@ -2237,8 +2267,12 @@ export type RunTaskMutationResult = NonNullable<Awaited<ReturnType<typeof runTas
 export type RunTaskMutationError = ErrorType<
   UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | TaskInProgressResponse
 >;
-export type RunTaskMutationVariables = { name: string };
+export type RunTaskMutationVariables = {
+  /** The task's registered name, such as sync or surface:index. */
+  name: string;
+};
 
+/** Starts one attempt of a task and reports whether it was accepted. An accepted attempt continues independently of this request. */
 export const useRunTask = <
   TError = ErrorType<
     UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | TaskInProgressResponse
@@ -2307,6 +2341,8 @@ export const getRunTaskArgumentUrl = (name: string, argument: string) => {
 
 /**
  * Starts one attempt of a task over one argument, such as a single target slot. Otherwise identical to running it with none. The `404` is about the task name; an unconfigured argument is the task's own to interpret and is accepted.
+ * @param name The task's registered name, such as sync or surface:index.
+ * @param argument What the attempt is over, such as a target slot name.
  */
 export const runTaskArgument = async (
   name: string,
@@ -2366,8 +2402,14 @@ export type RunTaskArgumentMutationResult = NonNullable<
 export type RunTaskArgumentMutationError = ErrorType<
   UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | TaskInProgressResponse
 >;
-export type RunTaskArgumentMutationVariables = { name: string; argument: string };
+export type RunTaskArgumentMutationVariables = {
+  /** The task's registered name, such as sync or surface:index. */
+  name: string;
+  /** What the attempt is over, such as a target slot name. */
+  argument: string;
+};
 
+/** Starts one attempt of a task over one argument, such as a single target slot. Otherwise identical to running it with none. The `404` is about the task name; an unconfigured argument is the task's own to interpret and is accepted. */
 export const useRunTaskArgument = <
   TError = ErrorType<
     UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | TaskInProgressResponse
@@ -2458,11 +2500,25 @@ export const getTaskRuns = async (
 };
 
 export const getGetTaskRunsInfiniteQueryKey = (params?: GetTaskRunsParams) => {
-  return ["infinite", `/v1/tasks/runs`, ...(params ? [params] : [])] as const;
+  const queryKey = ["infinite", `/v1/tasks/runs`, ...(params ? [params] : [])] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    InfiniteData<Awaited<ReturnType<typeof getTaskRuns>>, GetTaskRunsParams["after"]>,
+    ErrorType<
+      InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
+    >
+  >;
 };
 
 export const getGetTaskRunsQueryKey = (params?: GetTaskRunsParams) => {
-  return [`/v1/tasks/runs`, ...(params ? [params] : [])] as const;
+  const queryKey = [`/v1/tasks/runs`, ...(params ? [params] : [])] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getTaskRuns>>,
+    ErrorType<
+      InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
+    >
+  >;
 };
 
 export const getGetTaskRunsInfiniteQueryOptions = <
@@ -2495,7 +2551,7 @@ export const getGetTaskRunsInfiniteQueryOptions = <
     GetTaskRunsParams["after"]
   > = ({ signal, pageParam }) =>
     getTaskRuns(
-      { ...params, after: (pageParam ?? params?.after) as string },
+      { ...params, ...(pageParam != null ? { after: pageParam } : {}) },
       { signal, ...requestOptions },
     );
 
@@ -2505,7 +2561,13 @@ export const getGetTaskRunsInfiniteQueryOptions = <
     TData,
     QueryKey,
     GetTaskRunsParams["after"]
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
+  > & {
+    queryKey: DataTag<
+      QueryKey,
+      InfiniteData<Awaited<ReturnType<typeof getTaskRuns>>, GetTaskRunsParams["after"]>,
+      TError
+    >;
+  };
 };
 
 export type GetTaskRunsInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof getTaskRuns>>>;
@@ -2513,6 +2575,7 @@ export type GetTaskRunsInfiniteQueryError = ErrorType<
   InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
 >;
 
+/** What the background activities have been doing, newest first: one page of the recorded history, over every task or over one named task. */
 export function useGetTaskRunsInfinite<
   TData = InfiniteData<Awaited<ReturnType<typeof getTaskRuns>>, GetTaskRunsParams["after"]>,
   TError = ErrorType<
@@ -2542,7 +2605,14 @@ export function useGetTaskRunsInfinite<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<
+    QueryKey,
+    InfiniteData<Awaited<ReturnType<typeof getTaskRuns>>, GetTaskRunsParams["after"]>,
+    TError
+  >;
+};
+/** What the background activities have been doing, newest first: one page of the recorded history, over every task or over one named task. */
 export function useGetTaskRunsInfinite<
   TData = InfiniteData<Awaited<ReturnType<typeof getTaskRuns>>, GetTaskRunsParams["after"]>,
   TError = ErrorType<
@@ -2572,7 +2642,14 @@ export function useGetTaskRunsInfinite<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<
+    QueryKey,
+    InfiniteData<Awaited<ReturnType<typeof getTaskRuns>>, GetTaskRunsParams["after"]>,
+    TError
+  >;
+};
+/** What the background activities have been doing, newest first: one page of the recorded history, over every task or over one named task. */
 export function useGetTaskRunsInfinite<
   TData = InfiniteData<Awaited<ReturnType<typeof getTaskRuns>>, GetTaskRunsParams["after"]>,
   TError = ErrorType<
@@ -2593,8 +2670,14 @@ export function useGetTaskRunsInfinite<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<
+    QueryKey,
+    InfiniteData<Awaited<ReturnType<typeof getTaskRuns>>, GetTaskRunsParams["after"]>,
+    TError
+  >;
+};
+/** What the background activities have been doing, newest first: one page of the recorded history, over every task or over one named task. */
 export function useGetTaskRunsInfinite<
   TData = InfiniteData<Awaited<ReturnType<typeof getTaskRuns>>, GetTaskRunsParams["after"]>,
   TError = ErrorType<
@@ -2615,13 +2698,25 @@ export function useGetTaskRunsInfinite<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<
+    QueryKey,
+    InfiniteData<Awaited<ReturnType<typeof getTaskRuns>>, GetTaskRunsParams["after"]>,
+    TError
+  >;
+} {
   const queryOptions = getGetTaskRunsInfiniteQueryOptions(params, options);
 
   const query = useInfiniteQuery(queryOptions, queryClient) as UseInfiniteQueryResult<
     TData,
     TError
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
+  > & {
+    queryKey: DataTag<
+      QueryKey,
+      InfiniteData<Awaited<ReturnType<typeof getTaskRuns>>, GetTaskRunsParams["after"]>,
+      TError
+    >;
+  };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -2649,7 +2744,7 @@ export const getGetTaskRunsQueryOptions = <
     Awaited<ReturnType<typeof getTaskRuns>>,
     TError,
     TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTaskRuns>>, TError> };
 };
 
 export type GetTaskRunsQueryResult = NonNullable<Awaited<ReturnType<typeof getTaskRuns>>>;
@@ -2657,6 +2752,7 @@ export type GetTaskRunsQueryError = ErrorType<
   InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
 >;
 
+/** What the background activities have been doing, newest first: one page of the recorded history, over every task or over one named task. */
 export function useGetTaskRuns<
   TData = Awaited<ReturnType<typeof getTaskRuns>>,
   TError = ErrorType<
@@ -2677,7 +2773,10 @@ export function useGetTaskRuns<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTaskRuns>>, TError>;
+};
+/** What the background activities have been doing, newest first: one page of the recorded history, over every task or over one named task. */
 export function useGetTaskRuns<
   TData = Awaited<ReturnType<typeof getTaskRuns>>,
   TError = ErrorType<
@@ -2698,7 +2797,10 @@ export function useGetTaskRuns<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTaskRuns>>, TError>;
+};
+/** What the background activities have been doing, newest first: one page of the recorded history, over every task or over one named task. */
 export function useGetTaskRuns<
   TData = Awaited<ReturnType<typeof getTaskRuns>>,
   TError = ErrorType<
@@ -2711,8 +2813,10 @@ export function useGetTaskRuns<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTaskRuns>>, TError>;
+};
+/** What the background activities have been doing, newest first: one page of the recorded history, over every task or over one named task. */
 export function useGetTaskRuns<
   TData = Awaited<ReturnType<typeof getTaskRuns>>,
   TError = ErrorType<
@@ -2725,11 +2829,13 @@ export function useGetTaskRuns<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTaskRuns>>, TError>;
+} {
   const queryOptions = getGetTaskRunsQueryOptions(params, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getTaskRuns>>, TError>;
   };
 
   return withQueryKey(query, queryOptions.queryKey);
@@ -2797,11 +2903,25 @@ export const getSyncRuns = async (
 };
 
 export const getGetSyncRunsInfiniteQueryKey = (params?: GetSyncRunsParams) => {
-  return ["infinite", `/v1/sync/runs`, ...(params ? [params] : [])] as const;
+  const queryKey = ["infinite", `/v1/sync/runs`, ...(params ? [params] : [])] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    InfiniteData<Awaited<ReturnType<typeof getSyncRuns>>, GetSyncRunsParams["after"]>,
+    ErrorType<
+      InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
+    >
+  >;
 };
 
 export const getGetSyncRunsQueryKey = (params?: GetSyncRunsParams) => {
-  return [`/v1/sync/runs`, ...(params ? [params] : [])] as const;
+  const queryKey = [`/v1/sync/runs`, ...(params ? [params] : [])] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getSyncRuns>>,
+    ErrorType<
+      InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
+    >
+  >;
 };
 
 export const getGetSyncRunsInfiniteQueryOptions = <
@@ -2834,7 +2954,7 @@ export const getGetSyncRunsInfiniteQueryOptions = <
     GetSyncRunsParams["after"]
   > = ({ signal, pageParam }) =>
     getSyncRuns(
-      { ...params, after: (pageParam ?? params?.after) as string },
+      { ...params, ...(pageParam != null ? { after: pageParam } : {}) },
       { signal, ...requestOptions },
     );
 
@@ -2844,7 +2964,13 @@ export const getGetSyncRunsInfiniteQueryOptions = <
     TData,
     QueryKey,
     GetSyncRunsParams["after"]
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
+  > & {
+    queryKey: DataTag<
+      QueryKey,
+      InfiniteData<Awaited<ReturnType<typeof getSyncRuns>>, GetSyncRunsParams["after"]>,
+      TError
+    >;
+  };
 };
 
 export type GetSyncRunsInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof getSyncRuns>>>;
@@ -2881,7 +3007,13 @@ export function useGetSyncRunsInfinite<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): DefinedUseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<
+    QueryKey,
+    InfiniteData<Awaited<ReturnType<typeof getSyncRuns>>, GetSyncRunsParams["after"]>,
+    TError
+  >;
+};
 export function useGetSyncRunsInfinite<
   TData = InfiniteData<Awaited<ReturnType<typeof getSyncRuns>>, GetSyncRunsParams["after"]>,
   TError = ErrorType<
@@ -2911,7 +3043,13 @@ export function useGetSyncRunsInfinite<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<
+    QueryKey,
+    InfiniteData<Awaited<ReturnType<typeof getSyncRuns>>, GetSyncRunsParams["after"]>,
+    TError
+  >;
+};
 export function useGetSyncRunsInfinite<
   TData = InfiniteData<Awaited<ReturnType<typeof getSyncRuns>>, GetSyncRunsParams["after"]>,
   TError = ErrorType<
@@ -2932,8 +3070,13 @@ export function useGetSyncRunsInfinite<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<
+    QueryKey,
+    InfiniteData<Awaited<ReturnType<typeof getSyncRuns>>, GetSyncRunsParams["after"]>,
+    TError
+  >;
+};
 export function useGetSyncRunsInfinite<
   TData = InfiniteData<Awaited<ReturnType<typeof getSyncRuns>>, GetSyncRunsParams["after"]>,
   TError = ErrorType<
@@ -2954,13 +3097,25 @@ export function useGetSyncRunsInfinite<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseInfiniteQueryResult<TData, TError> & {
+  queryKey: DataTag<
+    QueryKey,
+    InfiniteData<Awaited<ReturnType<typeof getSyncRuns>>, GetSyncRunsParams["after"]>,
+    TError
+  >;
+} {
   const queryOptions = getGetSyncRunsInfiniteQueryOptions(params, options);
 
   const query = useInfiniteQuery(queryOptions, queryClient) as UseInfiniteQueryResult<
     TData,
     TError
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
+  > & {
+    queryKey: DataTag<
+      QueryKey,
+      InfiniteData<Awaited<ReturnType<typeof getSyncRuns>>, GetSyncRunsParams["after"]>,
+      TError
+    >;
+  };
 
   return withQueryKey(query, queryOptions.queryKey);
 }
@@ -2988,7 +3143,7 @@ export const getGetSyncRunsQueryOptions = <
     Awaited<ReturnType<typeof getSyncRuns>>,
     TError,
     TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSyncRuns>>, TError> };
 };
 
 export type GetSyncRunsQueryResult = NonNullable<Awaited<ReturnType<typeof getSyncRuns>>>;
@@ -3016,7 +3171,9 @@ export function useGetSyncRuns<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSyncRuns>>, TError>;
+};
 export function useGetSyncRuns<
   TData = Awaited<ReturnType<typeof getSyncRuns>>,
   TError = ErrorType<
@@ -3037,7 +3194,9 @@ export function useGetSyncRuns<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSyncRuns>>, TError>;
+};
 export function useGetSyncRuns<
   TData = Awaited<ReturnType<typeof getSyncRuns>>,
   TError = ErrorType<
@@ -3050,8 +3209,9 @@ export function useGetSyncRuns<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSyncRuns>>, TError>;
+};
 export function useGetSyncRuns<
   TData = Awaited<ReturnType<typeof getSyncRuns>>,
   TError = ErrorType<
@@ -3064,11 +3224,13 @@ export function useGetSyncRuns<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSyncRuns>>, TError>;
+} {
   const queryOptions = getGetSyncRunsQueryOptions(params, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSyncRuns>>, TError>;
   };
 
   return withQueryKey(query, queryOptions.queryKey);
@@ -3145,7 +3307,18 @@ export const getActivities = async (
 };
 
 export const getGetActivitiesQueryKey = (params?: GetActivitiesParams) => {
-  return [`/v1/activities`, ...(params ? [params] : [])] as const;
+  const queryKey = [`/v1/activities`, ...(params ? [params] : [])] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getActivities>>,
+    ErrorType<
+      | InvalidRequestResponse
+      | UnauthorizedResponse
+      | ForbiddenResponse
+      | NotFoundResponse
+      | UnavailableResponse
+    >
+  >;
 };
 
 export const getGetActivitiesQueryOptions = <
@@ -3175,7 +3348,7 @@ export const getGetActivitiesQueryOptions = <
     Awaited<ReturnType<typeof getActivities>>,
     TError,
     TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getActivities>>, TError> };
 };
 
 export type GetActivitiesQueryResult = NonNullable<Awaited<ReturnType<typeof getActivities>>>;
@@ -3187,6 +3360,7 @@ export type GetActivitiesQueryError = ErrorType<
   | UnavailableResponse
 >;
 
+/** The recorded activities of one target, newest first. A caller reads only the target they own; an admin may name any. The window is half-open on the start time with no maximum span, and no more than 5000 activities are served in one response. */
 export function useGetActivities<
   TData = Awaited<ReturnType<typeof getActivities>>,
   TError = ErrorType<
@@ -3211,7 +3385,10 @@ export function useGetActivities<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getActivities>>, TError>;
+};
+/** The recorded activities of one target, newest first. A caller reads only the target they own; an admin may name any. The window is half-open on the start time with no maximum span, and no more than 5000 activities are served in one response. */
 export function useGetActivities<
   TData = Awaited<ReturnType<typeof getActivities>>,
   TError = ErrorType<
@@ -3236,7 +3413,10 @@ export function useGetActivities<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getActivities>>, TError>;
+};
+/** The recorded activities of one target, newest first. A caller reads only the target they own; an admin may name any. The window is half-open on the start time with no maximum span, and no more than 5000 activities are served in one response. */
 export function useGetActivities<
   TData = Awaited<ReturnType<typeof getActivities>>,
   TError = ErrorType<
@@ -3253,8 +3433,10 @@ export function useGetActivities<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getActivities>>, TError>;
+};
+/** The recorded activities of one target, newest first. A caller reads only the target they own; an admin may name any. The window is half-open on the start time with no maximum span, and no more than 5000 activities are served in one response. */
 export function useGetActivities<
   TData = Awaited<ReturnType<typeof getActivities>>,
   TError = ErrorType<
@@ -3271,11 +3453,13 @@ export function useGetActivities<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getActivities>>, TError>;
+} {
   const queryOptions = getGetActivitiesQueryOptions(params, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getActivities>>, TError>;
   };
 
   return withQueryKey(query, queryOptions.queryKey);
@@ -3354,7 +3538,18 @@ export const getFitness = async (
 };
 
 export const getGetFitnessQueryKey = (params?: GetFitnessParams) => {
-  return [`/v1/activities/fitness`, ...(params ? [params] : [])] as const;
+  const queryKey = [`/v1/activities/fitness`, ...(params ? [params] : [])] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getFitness>>,
+    ErrorType<
+      | InvalidRequestResponse
+      | UnauthorizedResponse
+      | ForbiddenResponse
+      | NotFoundResponse
+      | UnavailableResponse
+    >
+  >;
 };
 
 export const getGetFitnessQueryOptions = <
@@ -3384,7 +3579,7 @@ export const getGetFitnessQueryOptions = <
     Awaited<ReturnType<typeof getFitness>>,
     TError,
     TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getFitness>>, TError> };
 };
 
 export type GetFitnessQueryResult = NonNullable<Awaited<ReturnType<typeof getFitness>>>;
@@ -3396,6 +3591,7 @@ export type GetFitnessQueryError = ErrorType<
   | UnavailableResponse
 >;
 
+/** The rider's fitness, fatigue and form over time: one row per day, on both of the scales a ride's load is measured on. Scoped exactly as the activity list is. */
 export function useGetFitness<
   TData = Awaited<ReturnType<typeof getFitness>>,
   TError = ErrorType<
@@ -3420,7 +3616,10 @@ export function useGetFitness<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getFitness>>, TError>;
+};
+/** The rider's fitness, fatigue and form over time: one row per day, on both of the scales a ride's load is measured on. Scoped exactly as the activity list is. */
 export function useGetFitness<
   TData = Awaited<ReturnType<typeof getFitness>>,
   TError = ErrorType<
@@ -3445,7 +3644,10 @@ export function useGetFitness<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getFitness>>, TError>;
+};
+/** The rider's fitness, fatigue and form over time: one row per day, on both of the scales a ride's load is measured on. Scoped exactly as the activity list is. */
 export function useGetFitness<
   TData = Awaited<ReturnType<typeof getFitness>>,
   TError = ErrorType<
@@ -3462,8 +3664,10 @@ export function useGetFitness<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getFitness>>, TError>;
+};
+/** The rider's fitness, fatigue and form over time: one row per day, on both of the scales a ride's load is measured on. Scoped exactly as the activity list is. */
 export function useGetFitness<
   TData = Awaited<ReturnType<typeof getFitness>>,
   TError = ErrorType<
@@ -3480,11 +3684,13 @@ export function useGetFitness<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getFitness>>, TError>;
+} {
   const queryOptions = getGetFitnessQueryOptions(params, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getFitness>>, TError>;
   };
 
   return withQueryKey(query, queryOptions.queryKey);
@@ -3637,6 +3843,7 @@ export type ReanalyseActivityMutationVariables = {
   params?: ReanalyseActivityParams;
 };
 
+/** Admin-only. Asks a language model once more about one derived ride of the target the activity list would serve, whenever it started. The new answer replaces what stood only when it fits the bound; a failed request leaves the stored analysis in place. Not found when no Claude token is configured, and for a ride that target holds no derived figures for. */
 export const useReanalyseActivity = <
   TError = ErrorType<
     | InvalidRequestResponse
@@ -3747,7 +3954,18 @@ export const getGetActivityTrackQueryKey = (
   activityId: ActivityID,
   params?: GetActivityTrackParams,
 ) => {
-  return [`/v1/activities/${activityId}/track`, ...(params ? [params] : [])] as const;
+  const queryKey = [`/v1/activities/${activityId}/track`, ...(params ? [params] : [])] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getActivityTrack>>,
+    ErrorType<
+      | InvalidRequestResponse
+      | UnauthorizedResponse
+      | ForbiddenResponse
+      | NotFoundResponse
+      | UnavailableResponse
+    >
+  >;
 };
 
 export const getGetActivityTrackQueryOptions = <
@@ -3780,7 +3998,7 @@ export const getGetActivityTrackQueryOptions = <
     enabled: activityId !== null && activityId !== undefined,
     ...queryOptions,
   } as UseQueryOptions<Awaited<ReturnType<typeof getActivityTrack>>, TError, TData> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getActivityTrack>>, TError>;
   };
 };
 
@@ -3793,6 +4011,7 @@ export type GetActivityTrackQueryError = ErrorType<
   | UnavailableResponse
 >;
 
+/** One activity's recorded track, as a GeoJSON Feature. A caller reads only an activity of the target they own; an admin may name any target. An activity with fewer than two positioned samples has a null geometry and no box, and `properties.state` says why: its samples are not stored yet, too few of them carried a position, or its file did not decode. An activity of another target, and one this service has no summary for, are both answered not found. */
 export function useGetActivityTrack<
   TData = Awaited<ReturnType<typeof getActivityTrack>>,
   TError = ErrorType<
@@ -3818,7 +4037,10 @@ export function useGetActivityTrack<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getActivityTrack>>, TError>;
+};
+/** One activity's recorded track, as a GeoJSON Feature. A caller reads only an activity of the target they own; an admin may name any target. An activity with fewer than two positioned samples has a null geometry and no box, and `properties.state` says why: its samples are not stored yet, too few of them carried a position, or its file did not decode. An activity of another target, and one this service has no summary for, are both answered not found. */
 export function useGetActivityTrack<
   TData = Awaited<ReturnType<typeof getActivityTrack>>,
   TError = ErrorType<
@@ -3844,7 +4066,10 @@ export function useGetActivityTrack<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getActivityTrack>>, TError>;
+};
+/** One activity's recorded track, as a GeoJSON Feature. A caller reads only an activity of the target they own; an admin may name any target. An activity with fewer than two positioned samples has a null geometry and no box, and `properties.state` says why: its samples are not stored yet, too few of them carried a position, or its file did not decode. An activity of another target, and one this service has no summary for, are both answered not found. */
 export function useGetActivityTrack<
   TData = Awaited<ReturnType<typeof getActivityTrack>>,
   TError = ErrorType<
@@ -3862,8 +4087,10 @@ export function useGetActivityTrack<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getActivityTrack>>, TError>;
+};
+/** One activity's recorded track, as a GeoJSON Feature. A caller reads only an activity of the target they own; an admin may name any target. An activity with fewer than two positioned samples has a null geometry and no box, and `properties.state` says why: its samples are not stored yet, too few of them carried a position, or its file did not decode. An activity of another target, and one this service has no summary for, are both answered not found. */
 export function useGetActivityTrack<
   TData = Awaited<ReturnType<typeof getActivityTrack>>,
   TError = ErrorType<
@@ -3881,11 +4108,13 @@ export function useGetActivityTrack<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getActivityTrack>>, TError>;
+} {
   const queryOptions = getGetActivityTrackQueryOptions(activityId, params, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getActivityTrack>>, TError>;
   };
 
   return withQueryKey(query, queryOptions.queryKey);
@@ -3977,7 +4206,21 @@ export const getGetActivitySeriesQueryKey = (
   series: ActivitySeriesName,
   params?: GetActivitySeriesParams,
 ) => {
-  return [`/v1/activities/${activityId}/series/${series}`, ...(params ? [params] : [])] as const;
+  const queryKey = [
+    `/v1/activities/${activityId}/series/${series}`,
+    ...(params ? [params] : []),
+  ] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getActivitySeries>>,
+    ErrorType<
+      | InvalidRequestResponse
+      | UnauthorizedResponse
+      | ForbiddenResponse
+      | NotFoundResponse
+      | UnavailableResponse
+    >
+  >;
 };
 
 export const getGetActivitySeriesQueryOptions = <
@@ -4013,7 +4256,7 @@ export const getGetActivitySeriesQueryOptions = <
       activityId !== null && activityId !== undefined && series !== null && series !== undefined,
     ...queryOptions,
   } as UseQueryOptions<Awaited<ReturnType<typeof getActivitySeries>>, TError, TData> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getActivitySeries>>, TError>;
   };
 };
 
@@ -4028,6 +4271,7 @@ export type GetActivitySeriesQueryError = ErrorType<
   | UnavailableResponse
 >;
 
+/** One named series of an activity's recorded samples, indexed 1:1 with the coordinates that activity's track is served as. One request names one series and receives that series alone; nothing of this is bundled into the track response or into any listing. Scoped exactly as the track is: a caller reads only an activity of the target they own, and an admin may name any target. A series no sample of the ride recorded is answered not found, so a bicycle with no meter is told apart from a meter that dropped out; a `speed` no pair of samples could yield — a ride that recorded no distance — answers the same way rather than as a column of nulls. */
 export function useGetActivitySeries<
   TData = Awaited<ReturnType<typeof getActivitySeries>>,
   TError = ErrorType<
@@ -4054,7 +4298,10 @@ export function useGetActivitySeries<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getActivitySeries>>, TError>;
+};
+/** One named series of an activity's recorded samples, indexed 1:1 with the coordinates that activity's track is served as. One request names one series and receives that series alone; nothing of this is bundled into the track response or into any listing. Scoped exactly as the track is: a caller reads only an activity of the target they own, and an admin may name any target. A series no sample of the ride recorded is answered not found, so a bicycle with no meter is told apart from a meter that dropped out; a `speed` no pair of samples could yield — a ride that recorded no distance — answers the same way rather than as a column of nulls. */
 export function useGetActivitySeries<
   TData = Awaited<ReturnType<typeof getActivitySeries>>,
   TError = ErrorType<
@@ -4081,7 +4328,10 @@ export function useGetActivitySeries<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getActivitySeries>>, TError>;
+};
+/** One named series of an activity's recorded samples, indexed 1:1 with the coordinates that activity's track is served as. One request names one series and receives that series alone; nothing of this is bundled into the track response or into any listing. Scoped exactly as the track is: a caller reads only an activity of the target they own, and an admin may name any target. A series no sample of the ride recorded is answered not found, so a bicycle with no meter is told apart from a meter that dropped out; a `speed` no pair of samples could yield — a ride that recorded no distance — answers the same way rather than as a column of nulls. */
 export function useGetActivitySeries<
   TData = Awaited<ReturnType<typeof getActivitySeries>>,
   TError = ErrorType<
@@ -4100,8 +4350,10 @@ export function useGetActivitySeries<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getActivitySeries>>, TError>;
+};
+/** One named series of an activity's recorded samples, indexed 1:1 with the coordinates that activity's track is served as. One request names one series and receives that series alone; nothing of this is bundled into the track response or into any listing. Scoped exactly as the track is: a caller reads only an activity of the target they own, and an admin may name any target. A series no sample of the ride recorded is answered not found, so a bicycle with no meter is told apart from a meter that dropped out; a `speed` no pair of samples could yield — a ride that recorded no distance — answers the same way rather than as a column of nulls. */
 export function useGetActivitySeries<
   TData = Awaited<ReturnType<typeof getActivitySeries>>,
   TError = ErrorType<
@@ -4120,11 +4372,13 @@ export function useGetActivitySeries<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getActivitySeries>>, TError>;
+} {
   const queryOptions = getGetActivitySeriesQueryOptions(activityId, series, params, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getActivitySeries>>, TError>;
   };
 
   return withQueryKey(query, queryOptions.queryKey);
@@ -4213,7 +4467,18 @@ export const getGetActivitySplitsQueryKey = (
   activityId: ActivityID,
   params?: GetActivitySplitsParams,
 ) => {
-  return [`/v1/activities/${activityId}/splits`, ...(params ? [params] : [])] as const;
+  const queryKey = [`/v1/activities/${activityId}/splits`, ...(params ? [params] : [])] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getActivitySplits>>,
+    ErrorType<
+      | InvalidRequestResponse
+      | UnauthorizedResponse
+      | ForbiddenResponse
+      | NotFoundResponse
+      | UnavailableResponse
+    >
+  >;
 };
 
 export const getGetActivitySplitsQueryOptions = <
@@ -4246,7 +4511,7 @@ export const getGetActivitySplitsQueryOptions = <
     enabled: activityId !== null && activityId !== undefined,
     ...queryOptions,
   } as UseQueryOptions<Awaited<ReturnType<typeof getActivitySplits>>, TError, TData> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getActivitySplits>>, TError>;
   };
 };
 
@@ -4261,6 +4526,7 @@ export type GetActivitySplitsQueryError = ErrorType<
   | UnavailableResponse
 >;
 
+/** One activity cut into kilometres, in the order they were ridden. Cut by the bicycle's own odometer rather than by the distance between recorded positions, so the table agrees with the distance the ride is listed at. The seconds are moving ones: a pair of samples the odometer did not advance over is a rider standing still, and is left out. Scoped exactly as the track is: a caller reads only an activity of the target they own, and an admin may name any target. A ride whose samples are not stored, or that recorded no distance to cut by, is served an empty list rather than an error. */
 export function useGetActivitySplits<
   TData = Awaited<ReturnType<typeof getActivitySplits>>,
   TError = ErrorType<
@@ -4286,7 +4552,10 @@ export function useGetActivitySplits<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getActivitySplits>>, TError>;
+};
+/** One activity cut into kilometres, in the order they were ridden. Cut by the bicycle's own odometer rather than by the distance between recorded positions, so the table agrees with the distance the ride is listed at. The seconds are moving ones: a pair of samples the odometer did not advance over is a rider standing still, and is left out. Scoped exactly as the track is: a caller reads only an activity of the target they own, and an admin may name any target. A ride whose samples are not stored, or that recorded no distance to cut by, is served an empty list rather than an error. */
 export function useGetActivitySplits<
   TData = Awaited<ReturnType<typeof getActivitySplits>>,
   TError = ErrorType<
@@ -4312,7 +4581,10 @@ export function useGetActivitySplits<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getActivitySplits>>, TError>;
+};
+/** One activity cut into kilometres, in the order they were ridden. Cut by the bicycle's own odometer rather than by the distance between recorded positions, so the table agrees with the distance the ride is listed at. The seconds are moving ones: a pair of samples the odometer did not advance over is a rider standing still, and is left out. Scoped exactly as the track is: a caller reads only an activity of the target they own, and an admin may name any target. A ride whose samples are not stored, or that recorded no distance to cut by, is served an empty list rather than an error. */
 export function useGetActivitySplits<
   TData = Awaited<ReturnType<typeof getActivitySplits>>,
   TError = ErrorType<
@@ -4330,8 +4602,10 @@ export function useGetActivitySplits<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getActivitySplits>>, TError>;
+};
+/** One activity cut into kilometres, in the order they were ridden. Cut by the bicycle's own odometer rather than by the distance between recorded positions, so the table agrees with the distance the ride is listed at. The seconds are moving ones: a pair of samples the odometer did not advance over is a rider standing still, and is left out. Scoped exactly as the track is: a caller reads only an activity of the target they own, and an admin may name any target. A ride whose samples are not stored, or that recorded no distance to cut by, is served an empty list rather than an error. */
 export function useGetActivitySplits<
   TData = Awaited<ReturnType<typeof getActivitySplits>>,
   TError = ErrorType<
@@ -4349,11 +4623,13 @@ export function useGetActivitySplits<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getActivitySplits>>, TError>;
+} {
   const queryOptions = getGetActivitySplitsQueryOptions(activityId, params, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getActivitySplits>>, TError>;
   };
 
   return withQueryKey(query, queryOptions.queryKey);
@@ -4443,10 +4719,21 @@ export const getGetActivityHeartRateDistributionQueryKey = (
   activityId: ActivityID,
   params?: GetActivityHeartRateDistributionParams,
 ) => {
-  return [
+  const queryKey = [
     `/v1/activities/${activityId}/heartRateDistribution`,
     ...(params ? [params] : []),
   ] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getActivityHeartRateDistribution>>,
+    ErrorType<
+      | InvalidRequestResponse
+      | UnauthorizedResponse
+      | ForbiddenResponse
+      | NotFoundResponse
+      | UnavailableResponse
+    >
+  >;
 };
 
 export const getGetActivityHeartRateDistributionQueryOptions = <
@@ -4486,7 +4773,13 @@ export const getGetActivityHeartRateDistributionQueryOptions = <
     Awaited<ReturnType<typeof getActivityHeartRateDistribution>>,
     TError,
     TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
+  > & {
+    queryKey: DataTag<
+      QueryKey,
+      Awaited<ReturnType<typeof getActivityHeartRateDistribution>>,
+      TError
+    >;
+  };
 };
 
 export type GetActivityHeartRateDistributionQueryResult = NonNullable<
@@ -4500,6 +4793,7 @@ export type GetActivityHeartRateDistributionQueryError = ErrorType<
   | UnavailableResponse
 >;
 
+/** How long one activity held each whole heart rate, counted by the same rule its time in zones is: each sample stands until the next one, and one followed by a gap over ten seconds counts for nothing, over the series with readings above the rider's maximum interpolated across. Served only for a ride whose zones are served, so the two always describe the same samples. Scoped exactly as the track is: a caller reads only an activity of the target they own, and an admin may name any target. Nothing about it is stored; it is a fold over the samples at read time. A ride with no zones, or whose samples are not stored, is not found. */
 export function useGetActivityHeartRateDistribution<
   TData = Awaited<ReturnType<typeof getActivityHeartRateDistribution>>,
   TError = ErrorType<
@@ -4527,7 +4821,10 @@ export function useGetActivityHeartRateDistribution<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getActivityHeartRateDistribution>>, TError>;
+};
+/** How long one activity held each whole heart rate, counted by the same rule its time in zones is: each sample stands until the next one, and one followed by a gap over ten seconds counts for nothing, over the series with readings above the rider's maximum interpolated across. Served only for a ride whose zones are served, so the two always describe the same samples. Scoped exactly as the track is: a caller reads only an activity of the target they own, and an admin may name any target. Nothing about it is stored; it is a fold over the samples at read time. A ride with no zones, or whose samples are not stored, is not found. */
 export function useGetActivityHeartRateDistribution<
   TData = Awaited<ReturnType<typeof getActivityHeartRateDistribution>>,
   TError = ErrorType<
@@ -4555,7 +4852,10 @@ export function useGetActivityHeartRateDistribution<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getActivityHeartRateDistribution>>, TError>;
+};
+/** How long one activity held each whole heart rate, counted by the same rule its time in zones is: each sample stands until the next one, and one followed by a gap over ten seconds counts for nothing, over the series with readings above the rider's maximum interpolated across. Served only for a ride whose zones are served, so the two always describe the same samples. Scoped exactly as the track is: a caller reads only an activity of the target they own, and an admin may name any target. Nothing about it is stored; it is a fold over the samples at read time. A ride with no zones, or whose samples are not stored, is not found. */
 export function useGetActivityHeartRateDistribution<
   TData = Awaited<ReturnType<typeof getActivityHeartRateDistribution>>,
   TError = ErrorType<
@@ -4575,8 +4875,10 @@ export function useGetActivityHeartRateDistribution<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getActivityHeartRateDistribution>>, TError>;
+};
+/** How long one activity held each whole heart rate, counted by the same rule its time in zones is: each sample stands until the next one, and one followed by a gap over ten seconds counts for nothing, over the series with readings above the rider's maximum interpolated across. Served only for a ride whose zones are served, so the two always describe the same samples. Scoped exactly as the track is: a caller reads only an activity of the target they own, and an admin may name any target. Nothing about it is stored; it is a fold over the samples at read time. A ride with no zones, or whose samples are not stored, is not found. */
 export function useGetActivityHeartRateDistribution<
   TData = Awaited<ReturnType<typeof getActivityHeartRateDistribution>>,
   TError = ErrorType<
@@ -4596,11 +4898,17 @@ export function useGetActivityHeartRateDistribution<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getActivityHeartRateDistribution>>, TError>;
+} {
   const queryOptions = getGetActivityHeartRateDistributionQueryOptions(activityId, params, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
+    queryKey: DataTag<
+      QueryKey,
+      Awaited<ReturnType<typeof getActivityHeartRateDistribution>>,
+      TError
+    >;
   };
 
   return withQueryKey(query, queryOptions.queryKey);
@@ -4651,7 +4959,12 @@ export const getRoutes = async (
 };
 
 export const getGetRoutesQueryKey = () => {
-  return [`/v1/routes`] as const;
+  const queryKey = [`/v1/routes`] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getRoutes>>,
+    ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>
+  >;
 };
 
 export const getGetRoutesQueryOptions = <
@@ -4672,7 +4985,7 @@ export const getGetRoutesQueryOptions = <
     Awaited<ReturnType<typeof getRoutes>>,
     TError,
     TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRoutes>>, TError> };
 };
 
 export type GetRoutesQueryResult = NonNullable<Awaited<ReturnType<typeof getRoutes>>>;
@@ -4697,7 +5010,9 @@ export function useGetRoutes<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRoutes>>, TError>;
+};
 export function useGetRoutes<
   TData = Awaited<ReturnType<typeof getRoutes>>,
   TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>,
@@ -4715,7 +5030,9 @@ export function useGetRoutes<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRoutes>>, TError>;
+};
 export function useGetRoutes<
   TData = Awaited<ReturnType<typeof getRoutes>>,
   TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>,
@@ -4725,8 +5042,9 @@ export function useGetRoutes<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRoutes>>, TError>;
+};
 export function useGetRoutes<
   TData = Awaited<ReturnType<typeof getRoutes>>,
   TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>,
@@ -4736,11 +5054,13 @@ export function useGetRoutes<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRoutes>>, TError>;
+} {
   const queryOptions = getGetRoutesQueryOptions(options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRoutes>>, TError>;
   };
 
   return withQueryKey(query, queryOptions.queryKey);
@@ -4813,7 +5133,20 @@ export const getGetRouteQueryKey = (
   sourceRouteId: number,
   stageOrder: number,
 ) => {
-  return [`/v1/providers/${provider}/sourceRoutes/${sourceRouteId}/routes/${stageOrder}`] as const;
+  const queryKey = [
+    `/v1/providers/${provider}/sourceRoutes/${sourceRouteId}/routes/${stageOrder}`,
+  ] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getRoute>>,
+    ErrorType<
+      | InvalidRequestResponse
+      | UnauthorizedResponse
+      | ForbiddenResponse
+      | NotFoundResponse
+      | UnavailableResponse
+    >
+  >;
 };
 
 export const getGetRouteQueryOptions = <
@@ -4854,7 +5187,7 @@ export const getGetRouteQueryOptions = <
       stageOrder !== undefined,
     ...queryOptions,
   } as UseQueryOptions<Awaited<ReturnType<typeof getRoute>>, TError, TData> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRoute>>, TError>;
   };
 };
 
@@ -4893,7 +5226,9 @@ export function useGetRoute<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRoute>>, TError>;
+};
 export function useGetRoute<
   TData = Awaited<ReturnType<typeof getRoute>>,
   TError = ErrorType<
@@ -4920,7 +5255,9 @@ export function useGetRoute<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRoute>>, TError>;
+};
 export function useGetRoute<
   TData = Awaited<ReturnType<typeof getRoute>>,
   TError = ErrorType<
@@ -4939,8 +5276,9 @@ export function useGetRoute<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRoute>>, TError>;
+};
 export function useGetRoute<
   TData = Awaited<ReturnType<typeof getRoute>>,
   TError = ErrorType<
@@ -4959,11 +5297,13 @@ export function useGetRoute<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRoute>>, TError>;
+} {
   const queryOptions = getGetRouteQueryOptions(provider, sourceRouteId, stageOrder, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRoute>>, TError>;
   };
 
   return withQueryKey(query, queryOptions.queryKey);
@@ -5040,9 +5380,20 @@ export const getGetRouteGeometryQueryKey = (
   sourceRouteId: number,
   stageOrder: number,
 ) => {
-  return [
+  const queryKey = [
     `/v1/providers/${provider}/sourceRoutes/${sourceRouteId}/routes/${stageOrder}/geometry`,
   ] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getRouteGeometry>>,
+    ErrorType<
+      | InvalidRequestResponse
+      | UnauthorizedResponse
+      | ForbiddenResponse
+      | NotFoundResponse
+      | UnavailableResponse
+    >
+  >;
 };
 
 export const getGetRouteGeometryQueryOptions = <
@@ -5083,7 +5434,7 @@ export const getGetRouteGeometryQueryOptions = <
       stageOrder !== undefined,
     ...queryOptions,
   } as UseQueryOptions<Awaited<ReturnType<typeof getRouteGeometry>>, TError, TData> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRouteGeometry>>, TError>;
   };
 };
 
@@ -5122,7 +5473,9 @@ export function useGetRouteGeometry<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRouteGeometry>>, TError>;
+};
 export function useGetRouteGeometry<
   TData = Awaited<ReturnType<typeof getRouteGeometry>>,
   TError = ErrorType<
@@ -5149,7 +5502,9 @@ export function useGetRouteGeometry<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRouteGeometry>>, TError>;
+};
 export function useGetRouteGeometry<
   TData = Awaited<ReturnType<typeof getRouteGeometry>>,
   TError = ErrorType<
@@ -5168,8 +5523,9 @@ export function useGetRouteGeometry<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRouteGeometry>>, TError>;
+};
 export function useGetRouteGeometry<
   TData = Awaited<ReturnType<typeof getRouteGeometry>>,
   TError = ErrorType<
@@ -5188,7 +5544,9 @@ export function useGetRouteGeometry<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRouteGeometry>>, TError>;
+} {
   const queryOptions = getGetRouteGeometryQueryOptions(
     provider,
     sourceRouteId,
@@ -5197,7 +5555,7 @@ export function useGetRouteGeometry<
   );
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRouteGeometry>>, TError>;
   };
 
   return withQueryKey(query, queryOptions.queryKey);
@@ -5292,10 +5650,21 @@ export const getGetRouteClimbsQueryKey = (
   stageOrder: number,
   params?: GetRouteClimbsParams,
 ) => {
-  return [
+  const queryKey = [
     `/v1/providers/${provider}/sourceRoutes/${sourceRouteId}/routes/${stageOrder}/climbs`,
     ...(params ? [params] : []),
   ] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getRouteClimbs>>,
+    ErrorType<
+      | InvalidRequestResponse
+      | UnauthorizedResponse
+      | ForbiddenResponse
+      | NotFoundResponse
+      | UnavailableResponse
+    >
+  >;
 };
 
 export const getGetRouteClimbsQueryOptions = <
@@ -5338,7 +5707,7 @@ export const getGetRouteClimbsQueryOptions = <
       stageOrder !== undefined,
     ...queryOptions,
   } as UseQueryOptions<Awaited<ReturnType<typeof getRouteClimbs>>, TError, TData> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRouteClimbs>>, TError>;
   };
 };
 
@@ -5351,6 +5720,7 @@ export type GetRouteClimbsQueryError = ErrorType<
   | UnavailableResponse
 >;
 
+/** The route's sustained climbs in the order they are ridden, each with the caller's own attempts at it, quickest first. Scoped exactly as the activity list is: a caller reads only the target they own, and so reads their own attempts and never another rider's. A route the library does not hold is not found; a route with no climbs, or one nobody has ridden, is an empty list rather than a missing page. */
 export function useGetRouteClimbs<
   TData = Awaited<ReturnType<typeof getRouteClimbs>>,
   TError = ErrorType<
@@ -5378,7 +5748,10 @@ export function useGetRouteClimbs<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRouteClimbs>>, TError>;
+};
+/** The route's sustained climbs in the order they are ridden, each with the caller's own attempts at it, quickest first. Scoped exactly as the activity list is: a caller reads only the target they own, and so reads their own attempts and never another rider's. A route the library does not hold is not found; a route with no climbs, or one nobody has ridden, is an empty list rather than a missing page. */
 export function useGetRouteClimbs<
   TData = Awaited<ReturnType<typeof getRouteClimbs>>,
   TError = ErrorType<
@@ -5406,7 +5779,10 @@ export function useGetRouteClimbs<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRouteClimbs>>, TError>;
+};
+/** The route's sustained climbs in the order they are ridden, each with the caller's own attempts at it, quickest first. Scoped exactly as the activity list is: a caller reads only the target they own, and so reads their own attempts and never another rider's. A route the library does not hold is not found; a route with no climbs, or one nobody has ridden, is an empty list rather than a missing page. */
 export function useGetRouteClimbs<
   TData = Awaited<ReturnType<typeof getRouteClimbs>>,
   TError = ErrorType<
@@ -5426,8 +5802,10 @@ export function useGetRouteClimbs<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRouteClimbs>>, TError>;
+};
+/** The route's sustained climbs in the order they are ridden, each with the caller's own attempts at it, quickest first. Scoped exactly as the activity list is: a caller reads only the target they own, and so reads their own attempts and never another rider's. A route the library does not hold is not found; a route with no climbs, or one nobody has ridden, is an empty list rather than a missing page. */
 export function useGetRouteClimbs<
   TData = Awaited<ReturnType<typeof getRouteClimbs>>,
   TError = ErrorType<
@@ -5447,7 +5825,9 @@ export function useGetRouteClimbs<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRouteClimbs>>, TError>;
+} {
   const queryOptions = getGetRouteClimbsQueryOptions(
     provider,
     sourceRouteId,
@@ -5457,7 +5837,7 @@ export function useGetRouteClimbs<
   );
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRouteClimbs>>, TError>;
   };
 
   return withQueryKey(query, queryOptions.queryKey);
@@ -5552,10 +5932,21 @@ export const getGetRouteActivitiesQueryKey = (
   stageOrder: number,
   params?: GetRouteActivitiesParams,
 ) => {
-  return [
+  const queryKey = [
     `/v1/providers/${provider}/sourceRoutes/${sourceRouteId}/routes/${stageOrder}/activities`,
     ...(params ? [params] : []),
   ] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getRouteActivities>>,
+    ErrorType<
+      | InvalidRequestResponse
+      | UnauthorizedResponse
+      | ForbiddenResponse
+      | NotFoundResponse
+      | UnavailableResponse
+    >
+  >;
 };
 
 export const getGetRouteActivitiesQueryOptions = <
@@ -5598,7 +5989,7 @@ export const getGetRouteActivitiesQueryOptions = <
       stageOrder !== undefined,
     ...queryOptions,
   } as UseQueryOptions<Awaited<ReturnType<typeof getRouteActivities>>, TError, TData> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRouteActivities>>, TError>;
   };
 };
 
@@ -5613,6 +6004,7 @@ export type GetRouteActivitiesQueryError = ErrorType<
   | UnavailableResponse
 >;
 
+/** The rides one target rode on this route, newest first. Scoped exactly as the activity list is: a caller reads only the target they own, and so reads their own history of a route and never another rider's. A route the library does not hold is not found, as it is on every other address under a route; a route nobody has ridden is an empty list. */
 export function useGetRouteActivities<
   TData = Awaited<ReturnType<typeof getRouteActivities>>,
   TError = ErrorType<
@@ -5640,7 +6032,10 @@ export function useGetRouteActivities<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRouteActivities>>, TError>;
+};
+/** The rides one target rode on this route, newest first. Scoped exactly as the activity list is: a caller reads only the target they own, and so reads their own history of a route and never another rider's. A route the library does not hold is not found, as it is on every other address under a route; a route nobody has ridden is an empty list. */
 export function useGetRouteActivities<
   TData = Awaited<ReturnType<typeof getRouteActivities>>,
   TError = ErrorType<
@@ -5670,7 +6065,10 @@ export function useGetRouteActivities<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRouteActivities>>, TError>;
+};
+/** The rides one target rode on this route, newest first. Scoped exactly as the activity list is: a caller reads only the target they own, and so reads their own history of a route and never another rider's. A route the library does not hold is not found, as it is on every other address under a route; a route nobody has ridden is an empty list. */
 export function useGetRouteActivities<
   TData = Awaited<ReturnType<typeof getRouteActivities>>,
   TError = ErrorType<
@@ -5690,8 +6088,10 @@ export function useGetRouteActivities<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRouteActivities>>, TError>;
+};
+/** The rides one target rode on this route, newest first. Scoped exactly as the activity list is: a caller reads only the target they own, and so reads their own history of a route and never another rider's. A route the library does not hold is not found, as it is on every other address under a route; a route nobody has ridden is an empty list. */
 export function useGetRouteActivities<
   TData = Awaited<ReturnType<typeof getRouteActivities>>,
   TError = ErrorType<
@@ -5711,7 +6111,9 @@ export function useGetRouteActivities<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRouteActivities>>, TError>;
+} {
   const queryOptions = getGetRouteActivitiesQueryOptions(
     provider,
     sourceRouteId,
@@ -5721,7 +6123,7 @@ export function useGetRouteActivities<
   );
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRouteActivities>>, TError>;
   };
 
   return withQueryKey(query, queryOptions.queryKey);
@@ -5941,18 +6343,10 @@ export const previewPlanRoute = async (
   planRouteRequest: PlanRouteRequest,
   options?: Parameters<typeof domestiqueRequest>[1],
 ): Promise<previewPlanRouteResponseSuccess> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Array.isArray(h)) return Object.fromEntries(h);
-    return h;
-  };
   return domestiqueRequest<previewPlanRouteResponseSuccess>(getPreviewPlanRouteUrl(), {
     ...options,
     method: "POST",
-    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
     body: JSON.stringify(planRouteRequest),
   });
 };
@@ -6016,6 +6410,7 @@ export type PreviewPlanRouteMutationError = ErrorType<
 >;
 export type PreviewPlanRouteMutationVariables = { data: PlanRouteRequest };
 
+/** Routes a set of waypoints over the configured engine and returns the normalised geometry with its distance and ascent, storing nothing. Origin-checked like every state-changing request, storing nothing notwithstanding, because it makes the service do outbound work. */
 export const usePreviewPlanRoute = <
   TError = ErrorType<
     | InvalidRequestResponse
@@ -6125,7 +6520,19 @@ export const reversePlace = async (
 };
 
 export const getReversePlaceQueryKey = (params?: ReversePlaceParams) => {
-  return [`/v1/places/reverse`, ...(params ? [params] : [])] as const;
+  const queryKey = [`/v1/places/reverse`, ...(params ? [params] : [])] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof reversePlace>>,
+    ErrorType<
+      | InvalidRequestResponse
+      | UnauthorizedResponse
+      | ForbiddenResponse
+      | NotFoundResponse
+      | ProviderUnavailableResponse
+      | UnavailableResponse
+    >
+  >;
 };
 
 export const getReversePlaceQueryOptions = <
@@ -6156,7 +6563,7 @@ export const getReversePlaceQueryOptions = <
     Awaited<ReturnType<typeof reversePlace>>,
     TError,
     TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof reversePlace>>, TError> };
 };
 
 export type ReversePlaceQueryResult = NonNullable<Awaited<ReturnType<typeof reversePlace>>>;
@@ -6169,6 +6576,7 @@ export type ReversePlaceQueryError = ErrorType<
   | UnavailableResponse
 >;
 
+/** What the place at a coordinate is called, for naming a plan's waypoints where a pair of coordinates says nothing. Answers an absent name where the geocoder knows of no place there, which is an answer and not a failure. Registered only where a geocoder is configured; absent, the address is not served at all. */
 export function useReversePlace<
   TData = Awaited<ReturnType<typeof reversePlace>>,
   TError = ErrorType<
@@ -6194,7 +6602,10 @@ export function useReversePlace<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof reversePlace>>, TError>;
+};
+/** What the place at a coordinate is called, for naming a plan's waypoints where a pair of coordinates says nothing. Answers an absent name where the geocoder knows of no place there, which is an answer and not a failure. Registered only where a geocoder is configured; absent, the address is not served at all. */
 export function useReversePlace<
   TData = Awaited<ReturnType<typeof reversePlace>>,
   TError = ErrorType<
@@ -6220,7 +6631,10 @@ export function useReversePlace<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof reversePlace>>, TError>;
+};
+/** What the place at a coordinate is called, for naming a plan's waypoints where a pair of coordinates says nothing. Answers an absent name where the geocoder knows of no place there, which is an answer and not a failure. Registered only where a geocoder is configured; absent, the address is not served at all. */
 export function useReversePlace<
   TData = Awaited<ReturnType<typeof reversePlace>>,
   TError = ErrorType<
@@ -6238,8 +6652,10 @@ export function useReversePlace<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof reversePlace>>, TError>;
+};
+/** What the place at a coordinate is called, for naming a plan's waypoints where a pair of coordinates says nothing. Answers an absent name where the geocoder knows of no place there, which is an answer and not a failure. Registered only where a geocoder is configured; absent, the address is not served at all. */
 export function useReversePlace<
   TData = Awaited<ReturnType<typeof reversePlace>>,
   TError = ErrorType<
@@ -6257,11 +6673,13 @@ export function useReversePlace<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof reversePlace>>, TError>;
+} {
   const queryOptions = getReversePlaceQueryOptions(params, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof reversePlace>>, TError>;
   };
 
   return withQueryKey(query, queryOptions.queryKey);
@@ -6346,7 +6764,19 @@ export const searchPlaces = async (
 };
 
 export const getSearchPlacesQueryKey = (params?: SearchPlacesParams) => {
-  return [`/v1/places/search`, ...(params ? [params] : [])] as const;
+  const queryKey = [`/v1/places/search`, ...(params ? [params] : [])] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof searchPlaces>>,
+    ErrorType<
+      | InvalidRequestResponse
+      | UnauthorizedResponse
+      | ForbiddenResponse
+      | NotFoundResponse
+      | ProviderUnavailableResponse
+      | UnavailableResponse
+    >
+  >;
 };
 
 export const getSearchPlacesQueryOptions = <
@@ -6377,7 +6807,7 @@ export const getSearchPlacesQueryOptions = <
     Awaited<ReturnType<typeof searchPlaces>>,
     TError,
     TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchPlaces>>, TError> };
 };
 
 export type SearchPlacesQueryResult = NonNullable<Awaited<ReturnType<typeof searchPlaces>>>;
@@ -6390,6 +6820,7 @@ export type SearchPlacesQueryError = ErrorType<
   | UnavailableResponse
 >;
 
+/** The places whose name or address matches a query, for adding a plan's waypoints by name. Nearest to the given point first where one is given; the point biases the answer and never confines it. No match is an empty list, not a failure. Registered only where a geocoder is configured; absent, the address is not served at all. */
 export function useSearchPlaces<
   TData = Awaited<ReturnType<typeof searchPlaces>>,
   TError = ErrorType<
@@ -6415,7 +6846,10 @@ export function useSearchPlaces<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchPlaces>>, TError>;
+};
+/** The places whose name or address matches a query, for adding a plan's waypoints by name. Nearest to the given point first where one is given; the point biases the answer and never confines it. No match is an empty list, not a failure. Registered only where a geocoder is configured; absent, the address is not served at all. */
 export function useSearchPlaces<
   TData = Awaited<ReturnType<typeof searchPlaces>>,
   TError = ErrorType<
@@ -6441,7 +6875,10 @@ export function useSearchPlaces<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchPlaces>>, TError>;
+};
+/** The places whose name or address matches a query, for adding a plan's waypoints by name. Nearest to the given point first where one is given; the point biases the answer and never confines it. No match is an empty list, not a failure. Registered only where a geocoder is configured; absent, the address is not served at all. */
 export function useSearchPlaces<
   TData = Awaited<ReturnType<typeof searchPlaces>>,
   TError = ErrorType<
@@ -6459,8 +6896,10 @@ export function useSearchPlaces<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchPlaces>>, TError>;
+};
+/** The places whose name or address matches a query, for adding a plan's waypoints by name. Nearest to the given point first where one is given; the point biases the answer and never confines it. No match is an empty list, not a failure. Registered only where a geocoder is configured; absent, the address is not served at all. */
 export function useSearchPlaces<
   TData = Awaited<ReturnType<typeof searchPlaces>>,
   TError = ErrorType<
@@ -6478,11 +6917,13 @@ export function useSearchPlaces<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchPlaces>>, TError>;
+} {
   const queryOptions = getSearchPlacesQueryOptions(params, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchPlaces>>, TError>;
   };
 
   return withQueryKey(query, queryOptions.queryKey);
@@ -6559,7 +7000,18 @@ export const snapPlace = async (
 };
 
 export const getSnapPlaceQueryKey = (params?: SnapPlaceParams) => {
-  return [`/v1/places/snap`, ...(params ? [params] : [])] as const;
+  const queryKey = [`/v1/places/snap`, ...(params ? [params] : [])] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof snapPlace>>,
+    ErrorType<
+      | InvalidRequestResponse
+      | UnauthorizedResponse
+      | ForbiddenResponse
+      | NotFoundResponse
+      | UnavailableResponse
+    >
+  >;
 };
 
 export const getSnapPlaceQueryOptions = <
@@ -6589,7 +7041,7 @@ export const getSnapPlaceQueryOptions = <
     Awaited<ReturnType<typeof snapPlace>>,
     TError,
     TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof snapPlace>>, TError> };
 };
 
 export type SnapPlaceQueryResult = NonNullable<Awaited<ReturnType<typeof snapPlace>>>;
@@ -6601,6 +7053,7 @@ export type SnapPlaceQueryError = ErrorType<
   | UnavailableResponse
 >;
 
+/** The point of the nearest way a planned waypoint lies beside, so a pin dropped a little off a road lands on it. Answers the coordinate it was given, unmoved, where no way lies close enough or no surface map has been built; that is an answer and not a failure. */
 export function useSnapPlace<
   TData = Awaited<ReturnType<typeof snapPlace>>,
   TError = ErrorType<
@@ -6625,7 +7078,10 @@ export function useSnapPlace<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof snapPlace>>, TError>;
+};
+/** The point of the nearest way a planned waypoint lies beside, so a pin dropped a little off a road lands on it. Answers the coordinate it was given, unmoved, where no way lies close enough or no surface map has been built; that is an answer and not a failure. */
 export function useSnapPlace<
   TData = Awaited<ReturnType<typeof snapPlace>>,
   TError = ErrorType<
@@ -6650,7 +7106,10 @@ export function useSnapPlace<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof snapPlace>>, TError>;
+};
+/** The point of the nearest way a planned waypoint lies beside, so a pin dropped a little off a road lands on it. Answers the coordinate it was given, unmoved, where no way lies close enough or no surface map has been built; that is an answer and not a failure. */
 export function useSnapPlace<
   TData = Awaited<ReturnType<typeof snapPlace>>,
   TError = ErrorType<
@@ -6667,8 +7126,10 @@ export function useSnapPlace<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof snapPlace>>, TError>;
+};
+/** The point of the nearest way a planned waypoint lies beside, so a pin dropped a little off a road lands on it. Answers the coordinate it was given, unmoved, where no way lies close enough or no surface map has been built; that is an answer and not a failure. */
 export function useSnapPlace<
   TData = Awaited<ReturnType<typeof snapPlace>>,
   TError = ErrorType<
@@ -6685,11 +7146,13 @@ export function useSnapPlace<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof snapPlace>>, TError>;
+} {
   const queryOptions = getSnapPlaceQueryOptions(params, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof snapPlace>>, TError>;
   };
 
   return withQueryKey(query, queryOptions.queryKey);
@@ -6749,7 +7212,12 @@ export const listPlans = async (
 };
 
 export const getListPlansQueryKey = () => {
-  return [`/v1/plans`] as const;
+  const queryKey = [`/v1/plans`] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof listPlans>>,
+    ErrorType<UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | UnavailableResponse>
+  >;
 };
 
 export const getListPlansQueryOptions = <
@@ -6772,7 +7240,7 @@ export const getListPlansQueryOptions = <
     Awaited<ReturnType<typeof listPlans>>,
     TError,
     TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPlans>>, TError> };
 };
 
 export type ListPlansQueryResult = NonNullable<Awaited<ReturnType<typeof listPlans>>>;
@@ -6780,6 +7248,7 @@ export type ListPlansQueryError = ErrorType<
   UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | UnavailableResponse
 >;
 
+/** Every plan, draft and published, with its summary. Carries no geometry: a plan's geometry is served only by its own address. */
 export function useListPlans<
   TData = Awaited<ReturnType<typeof listPlans>>,
   TError = ErrorType<
@@ -6799,7 +7268,10 @@ export function useListPlans<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPlans>>, TError>;
+};
+/** Every plan, draft and published, with its summary. Carries no geometry: a plan's geometry is served only by its own address. */
 export function useListPlans<
   TData = Awaited<ReturnType<typeof listPlans>>,
   TError = ErrorType<
@@ -6819,7 +7291,10 @@ export function useListPlans<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPlans>>, TError>;
+};
+/** Every plan, draft and published, with its summary. Carries no geometry: a plan's geometry is served only by its own address. */
 export function useListPlans<
   TData = Awaited<ReturnType<typeof listPlans>>,
   TError = ErrorType<
@@ -6831,8 +7306,10 @@ export function useListPlans<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPlans>>, TError>;
+};
+/** Every plan, draft and published, with its summary. Carries no geometry: a plan's geometry is served only by its own address. */
 export function useListPlans<
   TData = Awaited<ReturnType<typeof listPlans>>,
   TError = ErrorType<
@@ -6844,11 +7321,13 @@ export function useListPlans<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPlans>>, TError>;
+} {
   const queryOptions = getListPlansQueryOptions(options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listPlans>>, TError>;
   };
 
   return withQueryKey(query, queryOptions.queryKey);
@@ -6914,18 +7393,10 @@ export const createPlan = async (
   planWrite: PlanWrite,
   options?: Parameters<typeof domestiqueRequest>[1],
 ): Promise<createPlanResponseSuccess> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Array.isArray(h)) return Object.fromEntries(h);
-    return h;
-  };
   return domestiqueRequest<createPlanResponseSuccess>(getCreatePlanUrl(), {
     ...options,
     method: "POST",
-    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
     body: JSON.stringify(planWrite),
   });
 };
@@ -6987,6 +7458,7 @@ export type CreatePlanMutationError = ErrorType<
 >;
 export type CreatePlanMutationVariables = { data: PlanWrite };
 
+/** Routes the waypoints server-side and stores a new plan as a draft, regardless of the published field this request carries. */
 export const useCreatePlan = <
   TError = ErrorType<
     | InvalidRequestResponse
@@ -7075,7 +7547,18 @@ export const getPlan = async (
 };
 
 export const getGetPlanQueryKey = (planId: number) => {
-  return [`/v1/plans/${planId}`] as const;
+  const queryKey = [`/v1/plans/${planId}`] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getPlan>>,
+    ErrorType<
+      | InvalidRequestResponse
+      | UnauthorizedResponse
+      | ForbiddenResponse
+      | NotFoundResponse
+      | UnavailableResponse
+    >
+  >;
 };
 
 export const getGetPlanQueryOptions = <
@@ -7107,7 +7590,7 @@ export const getGetPlanQueryOptions = <
     enabled: planId !== null && planId !== undefined,
     ...queryOptions,
   } as UseQueryOptions<Awaited<ReturnType<typeof getPlan>>, TError, TData> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getPlan>>, TError>;
   };
 };
 
@@ -7144,7 +7627,9 @@ export function useGetPlan<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getPlan>>, TError>;
+};
 export function useGetPlan<
   TData = Awaited<ReturnType<typeof getPlan>>,
   TError = ErrorType<
@@ -7169,7 +7654,9 @@ export function useGetPlan<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getPlan>>, TError>;
+};
 export function useGetPlan<
   TData = Awaited<ReturnType<typeof getPlan>>,
   TError = ErrorType<
@@ -7186,8 +7673,9 @@ export function useGetPlan<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getPlan>>, TError>;
+};
 export function useGetPlan<
   TData = Awaited<ReturnType<typeof getPlan>>,
   TError = ErrorType<
@@ -7204,11 +7692,13 @@ export function useGetPlan<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getPlan>>, TError>;
+} {
   const queryOptions = getGetPlanQueryOptions(planId, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getPlan>>, TError>;
   };
 
   return withQueryKey(query, queryOptions.queryKey);
@@ -7282,18 +7772,10 @@ export const replacePlan = async (
   headers: ReplacePlanHeaders,
   options?: Parameters<typeof domestiqueRequest>[1],
 ): Promise<replacePlanResponseSuccess> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Array.isArray(h)) return Object.fromEntries(h);
-    return h;
-  };
   return domestiqueRequest<replacePlanResponseSuccess>(getReplacePlanUrl(planId), {
     ...options,
     method: "PUT",
-    headers: { "Content-Type": "application/json", ...headers, ...getHeaders(options?.headers) },
+    headers: getHeaders({ "Content-Type": "application/json" }, headers, options?.headers),
     body: JSON.stringify(planWrite),
   });
 };
@@ -7361,6 +7843,7 @@ export type ReplacePlanMutationVariables = {
   headers: ReplacePlanHeaders;
 };
 
+/** Replaces one plan whole, published state included, routing the waypoints server-side again. The version last read travels as If-Match; a stale version is refused with 412 so one admin cannot overwrite what another has just changed. */
 export const useReplacePlan = <
   TError = ErrorType<
     | InvalidRequestResponse
@@ -7453,18 +7936,10 @@ export const deletePlan = async (
   headers: DeletePlanHeaders,
   options?: Parameters<typeof domestiqueRequest>[1],
 ): Promise<deletePlanResponseSuccess> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Array.isArray(h)) return Object.fromEntries(h);
-    return h;
-  };
   return domestiqueRequest<deletePlanResponseSuccess>(getDeletePlanUrl(planId), {
     ...options,
     method: "DELETE",
-    headers: { ...headers, ...getHeaders(options?.headers) },
+    headers: getHeaders(headers, options?.headers),
   });
 };
 
@@ -7525,6 +8000,7 @@ export type DeletePlanMutationError = ErrorType<
 >;
 export type DeletePlanMutationVariables = { planId: number; headers: DeletePlanHeaders };
 
+/** Removes one plan. The version last read travels as If-Match; a stale version is refused with 412. */
 export const useDeletePlan = <
   TError = ErrorType<
     | InvalidRequestResponse
@@ -7616,7 +8092,18 @@ export const getPlanDelivery = async (
 };
 
 export const getGetPlanDeliveryQueryKey = (planId: number) => {
-  return [`/v1/plans/${planId}/delivery`] as const;
+  const queryKey = [`/v1/plans/${planId}/delivery`] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getPlanDelivery>>,
+    ErrorType<
+      | InvalidRequestResponse
+      | UnauthorizedResponse
+      | ForbiddenResponse
+      | NotFoundResponse
+      | UnavailableResponse
+    >
+  >;
 };
 
 export const getGetPlanDeliveryQueryOptions = <
@@ -7648,7 +8135,7 @@ export const getGetPlanDeliveryQueryOptions = <
     enabled: planId !== null && planId !== undefined,
     ...queryOptions,
   } as UseQueryOptions<Awaited<ReturnType<typeof getPlanDelivery>>, TError, TData> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getPlanDelivery>>, TError>;
   };
 };
 
@@ -7661,6 +8148,7 @@ export type GetPlanDeliveryQueryError = ErrorType<
   | UnavailableResponse
 >;
 
+/** Where each connected rider's Wahoo account stands with one plan: the current revision held, a write or removal owed, the last push failed, or no copy and none owed. Read from stored state; no rider's account is asked. */
 export function useGetPlanDelivery<
   TData = Awaited<ReturnType<typeof getPlanDelivery>>,
   TError = ErrorType<
@@ -7685,7 +8173,10 @@ export function useGetPlanDelivery<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getPlanDelivery>>, TError>;
+};
+/** Where each connected rider's Wahoo account stands with one plan: the current revision held, a write or removal owed, the last push failed, or no copy and none owed. Read from stored state; no rider's account is asked. */
 export function useGetPlanDelivery<
   TData = Awaited<ReturnType<typeof getPlanDelivery>>,
   TError = ErrorType<
@@ -7710,7 +8201,10 @@ export function useGetPlanDelivery<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getPlanDelivery>>, TError>;
+};
+/** Where each connected rider's Wahoo account stands with one plan: the current revision held, a write or removal owed, the last push failed, or no copy and none owed. Read from stored state; no rider's account is asked. */
 export function useGetPlanDelivery<
   TData = Awaited<ReturnType<typeof getPlanDelivery>>,
   TError = ErrorType<
@@ -7727,8 +8221,10 @@ export function useGetPlanDelivery<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getPlanDelivery>>, TError>;
+};
+/** Where each connected rider's Wahoo account stands with one plan: the current revision held, a write or removal owed, the last push failed, or no copy and none owed. Read from stored state; no rider's account is asked. */
 export function useGetPlanDelivery<
   TData = Awaited<ReturnType<typeof getPlanDelivery>>,
   TError = ErrorType<
@@ -7745,11 +8241,13 @@ export function useGetPlanDelivery<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getPlanDelivery>>, TError>;
+} {
   const queryOptions = getGetPlanDeliveryQueryOptions(planId, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getPlanDelivery>>, TError>;
   };
 
   return withQueryKey(query, queryOptions.queryKey);
@@ -7800,7 +8298,12 @@ export const getSettings = async (
 };
 
 export const getGetSettingsQueryKey = () => {
-  return [`/v1/settings`] as const;
+  const queryKey = [`/v1/settings`] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getSettings>>,
+    ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>
+  >;
 };
 
 export const getGetSettingsQueryOptions = <
@@ -7821,7 +8324,7 @@ export const getGetSettingsQueryOptions = <
     Awaited<ReturnType<typeof getSettings>>,
     TError,
     TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSettings>>, TError> };
 };
 
 export type GetSettingsQueryResult = NonNullable<Awaited<ReturnType<typeof getSettings>>>;
@@ -7846,7 +8349,9 @@ export function useGetSettings<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSettings>>, TError>;
+};
 export function useGetSettings<
   TData = Awaited<ReturnType<typeof getSettings>>,
   TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>,
@@ -7864,7 +8369,9 @@ export function useGetSettings<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSettings>>, TError>;
+};
 export function useGetSettings<
   TData = Awaited<ReturnType<typeof getSettings>>,
   TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>,
@@ -7874,8 +8381,9 @@ export function useGetSettings<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSettings>>, TError>;
+};
 export function useGetSettings<
   TData = Awaited<ReturnType<typeof getSettings>>,
   TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>,
@@ -7885,11 +8393,13 @@ export function useGetSettings<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSettings>>, TError>;
+} {
   const queryOptions = getGetSettingsQueryOptions(options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getSettings>>, TError>;
   };
 
   return withQueryKey(query, queryOptions.queryKey);
@@ -7943,18 +8453,10 @@ export const setWahooApplication = async (
   wahooApplicationUpdate: WahooApplicationUpdate,
   options?: Parameters<typeof domestiqueRequest>[1],
 ): Promise<setWahooApplicationResponseSuccess> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Array.isArray(h)) return Object.fromEntries(h);
-    return h;
-  };
   return domestiqueRequest<setWahooApplicationResponseSuccess>(getSetWahooApplicationUrl(), {
     ...options,
     method: "PUT",
-    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
     body: JSON.stringify(wahooApplicationUpdate),
   });
 };
@@ -8008,6 +8510,7 @@ export type SetWahooApplicationMutationError = ErrorType<
 >;
 export type SetWahooApplicationMutationVariables = { data: WahooApplicationUpdate };
 
+/** Replaces the registered Wahoo application. The target slots are written separately: they are the targets this application writes to, not part of the application itself. */
 export const useSetWahooApplication = <
   TError = ErrorType<
     InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
@@ -8076,24 +8579,17 @@ export const getSetSourceUrl = (provider: "veloplanner" | "komoot") => {
 
 /**
  * Replaces one library and the account it is read with, leaving the other libraries exactly as they are. Turning a library off removes it from the list a run reads; the account it was read with stays stored, so turning it back on does not ask for the credentials again.
+ * @param provider The library this edit is about.
  */
 export const setSource = async (
   provider: "veloplanner" | "komoot",
   sourceUpdate: SourceUpdate,
   options?: Parameters<typeof domestiqueRequest>[1],
 ): Promise<setSourceResponseSuccess> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Array.isArray(h)) return Object.fromEntries(h);
-    return h;
-  };
   return domestiqueRequest<setSourceResponseSuccess>(getSetSourceUrl(provider), {
     ...options,
     method: "PUT",
-    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
     body: JSON.stringify(sourceUpdate),
   });
 };
@@ -8143,8 +8639,13 @@ export type SetSourceMutationBody = SourceUpdate;
 export type SetSourceMutationError = ErrorType<
   InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
 >;
-export type SetSourceMutationVariables = { provider: "veloplanner" | "komoot"; data: SourceUpdate };
+export type SetSourceMutationVariables = {
+  /** The library this edit is about. */
+  provider: "veloplanner" | "komoot";
+  data: SourceUpdate;
+};
 
+/** Replaces one library and the account it is read with, leaving the other libraries exactly as they are. Turning a library off removes it from the list a run reads; the account it was read with stays stored, so turning it back on does not ask for the credentials again. */
 export const useSetSource = <
   TError = ErrorType<
     InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
@@ -8218,18 +8719,10 @@ export const setNotifications = async (
   notificationsUpdate: NotificationsUpdate,
   options?: Parameters<typeof domestiqueRequest>[1],
 ): Promise<setNotificationsResponseSuccess> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Array.isArray(h)) return Object.fromEntries(h);
-    return h;
-  };
   return domestiqueRequest<setNotificationsResponseSuccess>(getSetNotificationsUrl(), {
     ...options,
     method: "PUT",
-    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
     body: JSON.stringify(notificationsUpdate),
   });
 };
@@ -8283,6 +8776,7 @@ export type SetNotificationsMutationError = ErrorType<
 >;
 export type SetNotificationsMutationVariables = { data: NotificationsUpdate };
 
+/** Replaces the notification settings and the Pushover credentials. */
 export const useSetNotifications = <
   TError = ErrorType<
     InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
@@ -8356,18 +8850,10 @@ export const setAlerts = async (
   alertsUpdate: AlertsUpdate,
   options?: Parameters<typeof domestiqueRequest>[1],
 ): Promise<setAlertsResponseSuccess> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Array.isArray(h)) return Object.fromEntries(h);
-    return h;
-  };
   return domestiqueRequest<setAlertsResponseSuccess>(getSetAlertsUrl(), {
     ...options,
     method: "PUT",
-    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
     body: JSON.stringify(alertsUpdate),
   });
 };
@@ -8419,6 +8905,7 @@ export type SetAlertsMutationError = ErrorType<
 >;
 export type SetAlertsMutationVariables = { data: AlertsUpdate };
 
+/** Records which alerts are delivered. Deciding is what creates a record, so an alert left out keeps whatever it had. */
 export const useSetAlerts = <
   TError = ErrorType<
     InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
@@ -8492,18 +8979,10 @@ export const setBasemaps = async (
   basemapsUpdate: BasemapsUpdate,
   options?: Parameters<typeof domestiqueRequest>[1],
 ): Promise<setBasemapsResponseSuccess> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Array.isArray(h)) return Object.fromEntries(h);
-    return h;
-  };
   return domestiqueRequest<setBasemapsResponseSuccess>(getSetBasemapsUrl(), {
     ...options,
     method: "PUT",
-    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
     body: JSON.stringify(basemapsUpdate),
   });
 };
@@ -8555,6 +9034,7 @@ export type SetBasemapsMutationError = ErrorType<
 >;
 export type SetBasemapsMutationVariables = { data: BasemapsUpdate };
 
+/** Replaces the basemap list whole, in the order it is offered. The first is what a browser that has never chosen one loads. */
 export const useSetBasemaps = <
   TError = ErrorType<
     InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
@@ -8628,18 +9108,10 @@ export const setSurface = async (
   surfaceSettings: SurfaceSettings,
   options?: Parameters<typeof domestiqueRequest>[1],
 ): Promise<setSurfaceResponseSuccess> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Array.isArray(h)) return Object.fromEntries(h);
-    return h;
-  };
   return domestiqueRequest<setSurfaceResponseSuccess>(getSetSurfaceUrl(), {
     ...options,
     method: "PUT",
-    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
     body: JSON.stringify(surfaceSettings),
   });
 };
@@ -8691,6 +9163,7 @@ export type SetSurfaceMutationError = ErrorType<
 >;
 export type SetSurfaceMutationVariables = { data: SurfaceSettings };
 
+/** Replaces the surface index's regions and rebuild cadence, and starts a rebuild. */
 export const useSetSurface = <
   TError = ErrorType<
     InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
@@ -8764,18 +9237,10 @@ export const setFeatures = async (
   featureSettings: FeatureSettings,
   options?: Parameters<typeof domestiqueRequest>[1],
 ): Promise<setFeaturesResponseSuccess> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Array.isArray(h)) return Object.fromEntries(h);
-    return h;
-  };
   return domestiqueRequest<setFeaturesResponseSuccess>(getSetFeaturesUrl(), {
     ...options,
     method: "PUT",
-    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
     body: JSON.stringify(featureSettings),
   });
 };
@@ -8827,6 +9292,7 @@ export type SetFeaturesMutationError = ErrorType<
 >;
 export type SetFeaturesMutationVariables = { data: FeatureSettings };
 
+/** Replaces which areas of the service are in use. An area switched off answers not found and its background tasks do not run; everything it stored is kept, and switching it on again needs no restart. */
 export const useSetFeatures = <
   TError = ErrorType<
     InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
@@ -8900,18 +9366,10 @@ export const setTimezone = async (
   timezoneUpdate: TimezoneUpdate,
   options?: Parameters<typeof domestiqueRequest>[1],
 ): Promise<setTimezoneResponseSuccess> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Array.isArray(h)) return Object.fromEntries(h);
-    return h;
-  };
   return domestiqueRequest<setTimezoneResponseSuccess>(getSetTimezoneUrl(), {
     ...options,
     method: "PUT",
-    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
     body: JSON.stringify(timezoneUpdate),
   });
 };
@@ -8963,6 +9421,7 @@ export type SetTimezoneMutationError = ErrorType<
 >;
 export type SetTimezoneMutationVariables = { data: TimezoneUpdate };
 
+/** Replaces the zone this service reads local time in. A zone it cannot load is refused, because a schedule with no local time has no time to run at. */
 export const useSetTimezone = <
   TError = ErrorType<
     InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
@@ -9036,18 +9495,10 @@ export const setSync = async (
   syncSettings: SyncSettings,
   options?: Parameters<typeof domestiqueRequest>[1],
 ): Promise<setSyncResponseSuccess> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Array.isArray(h)) return Object.fromEntries(h);
-    return h;
-  };
   return domestiqueRequest<setSyncResponseSuccess>(getSetSyncUrl(), {
     ...options,
     method: "PUT",
-    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
     body: JSON.stringify(syncSettings),
   });
 };
@@ -9099,6 +9550,7 @@ export type SetSyncMutationError = ErrorType<
 >;
 export type SetSyncMutationVariables = { data: SyncSettings };
 
+/** Replaces the settings a run reads when it starts, including the gate that lets an empty library delete a target's routes. */
 export const useSetSync = <
   TError = ErrorType<
     InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
@@ -9172,7 +9624,12 @@ export const getRiderProfile = async (
 };
 
 export const getGetRiderProfileQueryKey = () => {
-  return [`/v1/settings/rider`] as const;
+  const queryKey = [`/v1/settings/rider`] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getRiderProfile>>,
+    ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>
+  >;
 };
 
 export const getGetRiderProfileQueryOptions = <
@@ -9193,7 +9650,7 @@ export const getGetRiderProfileQueryOptions = <
     Awaited<ReturnType<typeof getRiderProfile>>,
     TError,
     TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRiderProfile>>, TError> };
 };
 
 export type GetRiderProfileQueryResult = NonNullable<Awaited<ReturnType<typeof getRiderProfile>>>;
@@ -9201,6 +9658,7 @@ export type GetRiderProfileQueryError = ErrorType<
   UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
 >;
 
+/** The signed-in rider's own parameters, and what their recent rides suggest two of them could be. Answered for the caller's own subject only: no session reads another rider's profile here, an administrator's included. */
 export function useGetRiderProfile<
   TData = Awaited<ReturnType<typeof getRiderProfile>>,
   TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>,
@@ -9218,7 +9676,10 @@ export function useGetRiderProfile<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRiderProfile>>, TError>;
+};
+/** The signed-in rider's own parameters, and what their recent rides suggest two of them could be. Answered for the caller's own subject only: no session reads another rider's profile here, an administrator's included. */
 export function useGetRiderProfile<
   TData = Awaited<ReturnType<typeof getRiderProfile>>,
   TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>,
@@ -9236,7 +9697,10 @@ export function useGetRiderProfile<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRiderProfile>>, TError>;
+};
+/** The signed-in rider's own parameters, and what their recent rides suggest two of them could be. Answered for the caller's own subject only: no session reads another rider's profile here, an administrator's included. */
 export function useGetRiderProfile<
   TData = Awaited<ReturnType<typeof getRiderProfile>>,
   TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>,
@@ -9246,8 +9710,10 @@ export function useGetRiderProfile<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRiderProfile>>, TError>;
+};
+/** The signed-in rider's own parameters, and what their recent rides suggest two of them could be. Answered for the caller's own subject only: no session reads another rider's profile here, an administrator's included. */
 export function useGetRiderProfile<
   TData = Awaited<ReturnType<typeof getRiderProfile>>,
   TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>,
@@ -9257,11 +9723,13 @@ export function useGetRiderProfile<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRiderProfile>>, TError>;
+} {
   const queryOptions = getGetRiderProfileQueryOptions(options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRiderProfile>>, TError>;
   };
 
   return withQueryKey(query, queryOptions.queryKey);
@@ -9315,18 +9783,10 @@ export const setRiderProfile = async (
   riderParameters: RiderParameters,
   options?: Parameters<typeof domestiqueRequest>[1],
 ): Promise<setRiderProfileResponseSuccess> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Array.isArray(h)) return Object.fromEntries(h);
-    return h;
-  };
   return domestiqueRequest<setRiderProfileResponseSuccess>(getSetRiderProfileUrl(), {
     ...options,
     method: "PUT",
-    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
     body: JSON.stringify(riderParameters),
   });
 };
@@ -9380,6 +9840,7 @@ export type SetRiderProfileMutationError = ErrorType<
 >;
 export type SetRiderProfileMutationVariables = { data: RiderParameters };
 
+/** Replaces the caller's own parameters whole. A parameter left out is cleared rather than kept: this is the rider's whole profile, not a patch of it. */
 export const useSetRiderProfile = <
   TError = ErrorType<
     InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
@@ -9453,20 +9914,12 @@ export const setRiderZwiftCredentials = async (
   riderZwiftCredentialsUpdate: RiderZwiftCredentialsUpdate,
   options?: Parameters<typeof domestiqueRequest>[1],
 ): Promise<setRiderZwiftCredentialsResponseSuccess> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Array.isArray(h)) return Object.fromEntries(h);
-    return h;
-  };
   return domestiqueRequest<setRiderZwiftCredentialsResponseSuccess>(
     getSetRiderZwiftCredentialsUrl(),
     {
       ...options,
       method: "PUT",
-      headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+      headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
       body: JSON.stringify(riderZwiftCredentialsUpdate),
     },
   );
@@ -9521,6 +9974,7 @@ export type SetRiderZwiftCredentialsMutationError = ErrorType<
 >;
 export type SetRiderZwiftCredentialsMutationVariables = { data: RiderZwiftCredentialsUpdate };
 
+/** Writes the caller's own Zwift email and password, over their own subject alone. A field left out of the body keeps whatever is stored; the value is never returned in any form, in this response or any other. */
 export const useSetRiderZwiftCredentials = <
   TError = ErrorType<
     InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
@@ -9641,6 +10095,7 @@ export type DeleteRiderZwiftCredentialsMutationError = ErrorType<
   UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
 >;
 
+/** Removes both of the caller's own Zwift credentials, over their own subject alone. */
 export const useDeleteRiderZwiftCredentials = <
   TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>,
   TContext = unknown,
@@ -9712,20 +10167,12 @@ export const setRiderWahooCredentials = async (
   riderWahooCredentialsUpdate: RiderWahooCredentialsUpdate,
   options?: Parameters<typeof domestiqueRequest>[1],
 ): Promise<setRiderWahooCredentialsResponseSuccess> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Array.isArray(h)) return Object.fromEntries(h);
-    return h;
-  };
   return domestiqueRequest<setRiderWahooCredentialsResponseSuccess>(
     getSetRiderWahooCredentialsUrl(),
     {
       ...options,
       method: "PUT",
-      headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+      headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
       body: JSON.stringify(riderWahooCredentialsUpdate),
     },
   );
@@ -9780,6 +10227,7 @@ export type SetRiderWahooCredentialsMutationError = ErrorType<
 >;
 export type SetRiderWahooCredentialsMutationVariables = { data: RiderWahooCredentialsUpdate };
 
+/** Writes the caller's own Wahoo email and password, over their own subject alone, and forgets any device session or refusal the previous ones earned. They are used only to sign in the way an ELEMNT does and give each synchronised route the provider_id a device keys it by. A field left out of the body keeps whatever is stored; the value is never returned in any form. */
 export const useSetRiderWahooCredentials = <
   TError = ErrorType<
     InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
@@ -9900,6 +10348,7 @@ export type DeleteRiderWahooCredentialsMutationError = ErrorType<
   UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
 >;
 
+/** Removes the caller's own Wahoo email, password and device session, over their own subject alone. */
 export const useDeleteRiderWahooCredentials = <
   TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>,
   TContext = unknown,
@@ -10014,6 +10463,7 @@ export type DisconnectWahooMutationError = ErrorType<
   UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ProviderUnavailableResponse
 >;
 
+/** Withdraws this application's authorization on the caller's own Wahoo account, then forgets the account and its refresh token, over their own target alone. A grant Wahoo already refuses is only forgotten; one Wahoo cannot be asked to withdraw stays connected. Routes already written to the account are left there. */
 export const useDisconnectWahoo = <
   TError = ErrorType<
     UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ProviderUnavailableResponse
@@ -10073,7 +10523,12 @@ export const getWebUIConfig = async (
 };
 
 export const getGetWebUIConfigQueryKey = () => {
-  return [`/v1/webui/config`] as const;
+  const queryKey = [`/v1/webui/config`] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getWebUIConfig>>,
+    ErrorType<UnauthorizedResponse | ForbiddenResponse>
+  >;
 };
 
 export const getGetWebUIConfigQueryOptions = <
@@ -10094,7 +10549,7 @@ export const getGetWebUIConfigQueryOptions = <
     Awaited<ReturnType<typeof getWebUIConfig>>,
     TError,
     TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWebUIConfig>>, TError> };
 };
 
 export type GetWebUIConfigQueryResult = NonNullable<Awaited<ReturnType<typeof getWebUIConfig>>>;
@@ -10117,7 +10572,9 @@ export function useGetWebUIConfig<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWebUIConfig>>, TError>;
+};
 export function useGetWebUIConfig<
   TData = Awaited<ReturnType<typeof getWebUIConfig>>,
   TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>,
@@ -10135,7 +10592,9 @@ export function useGetWebUIConfig<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWebUIConfig>>, TError>;
+};
 export function useGetWebUIConfig<
   TData = Awaited<ReturnType<typeof getWebUIConfig>>,
   TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>,
@@ -10145,8 +10604,9 @@ export function useGetWebUIConfig<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWebUIConfig>>, TError>;
+};
 export function useGetWebUIConfig<
   TData = Awaited<ReturnType<typeof getWebUIConfig>>,
   TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>,
@@ -10156,11 +10616,13 @@ export function useGetWebUIConfig<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWebUIConfig>>, TError>;
+} {
   const queryOptions = getGetWebUIConfigQueryOptions(options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWebUIConfig>>, TError>;
   };
 
   return withQueryKey(query, queryOptions.queryKey);
@@ -10233,7 +10695,17 @@ export const getWeather = async (
 };
 
 export const getGetWeatherQueryKey = (params?: GetWeatherParams) => {
-  return [`/v1/weather`, ...(params ? [params] : [])] as const;
+  const queryKey = [`/v1/weather`, ...(params ? [params] : [])] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getWeather>>,
+    ErrorType<
+      | InvalidRequestResponse
+      | UnauthorizedResponse
+      | ForbiddenResponse
+      | ProviderUnavailableResponse
+    >
+  >;
 };
 
 export const getGetWeatherQueryOptions = <
@@ -10259,7 +10731,7 @@ export const getGetWeatherQueryOptions = <
     Awaited<ReturnType<typeof getWeather>>,
     TError,
     TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWeather>>, TError> };
 };
 
 export type GetWeatherQueryResult = NonNullable<Awaited<ReturnType<typeof getWeather>>>;
@@ -10287,7 +10759,9 @@ export function useGetWeather<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWeather>>, TError>;
+};
 export function useGetWeather<
   TData = Awaited<ReturnType<typeof getWeather>>,
   TError = ErrorType<
@@ -10308,7 +10782,9 @@ export function useGetWeather<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWeather>>, TError>;
+};
 export function useGetWeather<
   TData = Awaited<ReturnType<typeof getWeather>>,
   TError = ErrorType<
@@ -10321,8 +10797,9 @@ export function useGetWeather<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWeather>>, TError>;
+};
 export function useGetWeather<
   TData = Awaited<ReturnType<typeof getWeather>>,
   TError = ErrorType<
@@ -10335,11 +10812,13 @@ export function useGetWeather<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWeather>>, TError>;
+} {
   const queryOptions = getGetWeatherQueryOptions(params, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWeather>>, TError>;
   };
 
   return withQueryKey(query, queryOptions.queryKey);
@@ -10393,7 +10872,12 @@ export const getWeatherGridLatest = async (
 };
 
 export const getGetWeatherGridLatestQueryKey = () => {
-  return [`/v1/weather-grid/latest`] as const;
+  const queryKey = [`/v1/weather-grid/latest`] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getWeatherGridLatest>>,
+    ErrorType<UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse>
+  >;
 };
 
 export const getGetWeatherGridLatestQueryOptions = <
@@ -10414,7 +10898,7 @@ export const getGetWeatherGridLatestQueryOptions = <
     Awaited<ReturnType<typeof getWeatherGridLatest>>,
     TError,
     TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWeatherGridLatest>>, TError> };
 };
 
 export type GetWeatherGridLatestQueryResult = NonNullable<
@@ -10424,6 +10908,7 @@ export type GetWeatherGridLatestQueryError = ErrorType<
   UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse
 >;
 
+/** Relays the model's own capture manifest — its reference time and the valid times it currently publishes — from Open-Meteo's spatial data files, so the browser's reader never reaches a third party directly. */
 export function useGetWeatherGridLatest<
   TData = Awaited<ReturnType<typeof getWeatherGridLatest>>,
   TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse>,
@@ -10443,7 +10928,10 @@ export function useGetWeatherGridLatest<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWeatherGridLatest>>, TError>;
+};
+/** Relays the model's own capture manifest — its reference time and the valid times it currently publishes — from Open-Meteo's spatial data files, so the browser's reader never reaches a third party directly. */
 export function useGetWeatherGridLatest<
   TData = Awaited<ReturnType<typeof getWeatherGridLatest>>,
   TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse>,
@@ -10463,7 +10951,10 @@ export function useGetWeatherGridLatest<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWeatherGridLatest>>, TError>;
+};
+/** Relays the model's own capture manifest — its reference time and the valid times it currently publishes — from Open-Meteo's spatial data files, so the browser's reader never reaches a third party directly. */
 export function useGetWeatherGridLatest<
   TData = Awaited<ReturnType<typeof getWeatherGridLatest>>,
   TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse>,
@@ -10475,8 +10966,10 @@ export function useGetWeatherGridLatest<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWeatherGridLatest>>, TError>;
+};
+/** Relays the model's own capture manifest — its reference time and the valid times it currently publishes — from Open-Meteo's spatial data files, so the browser's reader never reaches a third party directly. */
 export function useGetWeatherGridLatest<
   TData = Awaited<ReturnType<typeof getWeatherGridLatest>>,
   TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse>,
@@ -10488,11 +10981,13 @@ export function useGetWeatherGridLatest<
     request?: SecondParameter<typeof domestiqueRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWeatherGridLatest>>, TError>;
+} {
   const queryOptions = getGetWeatherGridLatestQueryOptions(options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWeatherGridLatest>>, TError>;
   };
 
   return withQueryKey(query, queryOptions.queryKey);
@@ -10576,7 +11071,17 @@ export const getWeatherGridObject = async (
 };
 
 export const getGetWeatherGridObjectQueryKey = (params?: GetWeatherGridObjectParams) => {
-  return [`/v1/weather-grid/object`, ...(params ? [params] : [])] as const;
+  const queryKey = [`/v1/weather-grid/object`, ...(params ? [params] : [])] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getWeatherGridObject>>,
+    ErrorType<
+      | InvalidRequestResponse
+      | UnauthorizedResponse
+      | ForbiddenResponse
+      | ProviderUnavailableResponse
+    >
+  >;
 };
 
 export const getGetWeatherGridObjectQueryOptions = <
@@ -10604,7 +11109,7 @@ export const getGetWeatherGridObjectQueryOptions = <
     Awaited<ReturnType<typeof getWeatherGridObject>>,
     TError,
     TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> };
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWeatherGridObject>>, TError> };
 };
 
 export type GetWeatherGridObjectQueryResult = NonNullable<
@@ -10614,6 +11119,7 @@ export type GetWeatherGridObjectQueryError = ErrorType<
   InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse
 >;
 
+/** Relays one .om file's bytes for the run named by referenceTime and the hour named by validTime. The browser's own reader decides which byte ranges it needs and asks for them with its own Range header, which this operation forwards unchanged. */
 export function useGetWeatherGridObject<
   TData = Awaited<ReturnType<typeof getWeatherGridObject>>,
   TError = ErrorType<
@@ -10636,7 +11142,10 @@ export function useGetWeatherGridObject<
     request?: SecondParameter<typeof domestiqueBinaryRequest>;
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWeatherGridObject>>, TError>;
+};
+/** Relays one .om file's bytes for the run named by referenceTime and the hour named by validTime. The browser's own reader decides which byte ranges it needs and asks for them with its own Range header, which this operation forwards unchanged. */
 export function useGetWeatherGridObject<
   TData = Awaited<ReturnType<typeof getWeatherGridObject>>,
   TError = ErrorType<
@@ -10659,7 +11168,10 @@ export function useGetWeatherGridObject<
     request?: SecondParameter<typeof domestiqueBinaryRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWeatherGridObject>>, TError>;
+};
+/** Relays one .om file's bytes for the run named by referenceTime and the hour named by validTime. The browser's own reader decides which byte ranges it needs and asks for them with its own Range header, which this operation forwards unchanged. */
 export function useGetWeatherGridObject<
   TData = Awaited<ReturnType<typeof getWeatherGridObject>>,
   TError = ErrorType<
@@ -10674,8 +11186,10 @@ export function useGetWeatherGridObject<
     request?: SecondParameter<typeof domestiqueBinaryRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
-
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWeatherGridObject>>, TError>;
+};
+/** Relays one .om file's bytes for the run named by referenceTime and the hour named by validTime. The browser's own reader decides which byte ranges it needs and asks for them with its own Range header, which this operation forwards unchanged. */
 export function useGetWeatherGridObject<
   TData = Awaited<ReturnType<typeof getWeatherGridObject>>,
   TError = ErrorType<
@@ -10690,11 +11204,13 @@ export function useGetWeatherGridObject<
     request?: SecondParameter<typeof domestiqueBinaryRequest>;
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWeatherGridObject>>, TError>;
+} {
   const queryOptions = getGetWeatherGridObjectQueryOptions(params, options);
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>;
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getWeatherGridObject>>, TError>;
   };
 
   return withQueryKey(query, queryOptions.queryKey);

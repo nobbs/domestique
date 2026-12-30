@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { settingsQuery, statusQuery, tasksQuery, webUIConfigQuery } from "../../api/queries";
 import { settings, status, tasks } from "../../storybook/fixtures";
+import { seedQuery } from "../../test/seedQuery";
 import { AdminPage } from "./AdminPage";
 
 function Address() {
@@ -20,10 +21,10 @@ function renderPage(path: string, missing: string[] = []) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
-  client.setQueryData(settingsQuery().queryKey, { ...settings, missing });
-  client.setQueryData(statusQuery().queryKey, status);
-  client.setQueryData(tasksQuery().queryKey, tasks);
-  client.setQueryData(webUIConfigQuery().queryKey, {
+  seedQuery(client, settingsQuery().queryKey, { ...settings, missing });
+  seedQuery(client, statusQuery().queryKey, status);
+  seedQuery(client, tasksQuery().queryKey, tasks);
+  seedQuery(client, webUIConfigQuery().queryKey, {
     basemaps: [],
     sourceBaseUrls: {},
     timezone: "Europe/Berlin",

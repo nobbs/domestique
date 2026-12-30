@@ -16,6 +16,7 @@ import {
   surface,
   weatherSamples,
 } from "../../storybook/fixtures";
+import { seedQuery } from "../../test/seedQuery";
 import { PositionTooltip } from "./PositionTooltip";
 
 const styleUrl = "https://tiles.openfreemap.org/styles/bright";
@@ -53,7 +54,7 @@ function SeedForecast({ fromDegrees, children }: { fromDegrees: number; children
   // seeds its own: writing to the cache while rendering is a side effect, and
   // under StrictMode it is one that repeats.
   useState(() => {
-    client.setQueryData(weatherQuery(weatherSamples).queryKey, {
+    seedQuery(client, weatherQuery(weatherSamples).queryKey, {
       points: weatherSamples.map((entry) => ({
         time: entry.arrivalAt.toISOString(),
         temperatureCelsius: 18,

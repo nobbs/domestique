@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getGetPlanDeliveryQueryKey, type PlanTargetDelivery } from "../../api/generated";
+import { seedQuery } from "../../test/seedQuery";
 import { PlanDeliveryTrigger, pollInterval } from "./PlanDelivery";
 
 afterEach(() => {
@@ -36,7 +37,7 @@ function renderTrigger(targets: PlanTargetDelivery[], published = true, planId =
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
-  client.setQueryData(getGetPlanDeliveryQueryKey(planId), { data: { targets } });
+  seedQuery(client, getGetPlanDeliveryQueryKey(planId), { data: { targets } });
   const fetchMock = stubFetch(targets, planId);
 
   return {

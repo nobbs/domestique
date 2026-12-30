@@ -15,6 +15,7 @@ import { MapViewport } from "../../components/map/MapViewport";
 import { MapWidget } from "../../components/map/MapWidget";
 import type { MeasureKey } from "../../lib/measures";
 import { coordinates, weatherSamples } from "../../storybook/fixtures";
+import { seedQuery } from "../../test/seedQuery";
 import { ConditionsWash } from "./ConditionsWash";
 
 const styles = {
@@ -46,7 +47,7 @@ function Forecast({ children }: { children: ReactNode }) {
     const next = new QueryClient({
       defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
     });
-    next.setQueryData(weatherQuery(weatherSamples).queryKey, { points: ARRIVING_FRONT });
+    seedQuery(next, weatherQuery(weatherSamples).queryKey, { points: ARRIVING_FRONT });
 
     return next;
   });

@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { statusQuery, taskRunsQueryKey, tasksQuery } from "../../../api/queries";
 import type { Status, Task, TaskList } from "../../../api/types";
+import { seedQuery } from "../../../test/seedQuery";
 import { TaskTable } from "./TaskTable";
 
 function taskList(patch: Partial<Record<string, Partial<Task>>> = {}): TaskList {
@@ -53,8 +54,8 @@ function renderTable(tasks: TaskList = taskList(), statusValue: Status = status(
       mutations: { retry: false },
     },
   });
-  client.setQueryData(tasksQuery().queryKey, tasks);
-  client.setQueryData(statusQuery().queryKey, statusValue);
+  seedQuery(client, tasksQuery().queryKey, tasks);
+  seedQuery(client, statusQuery().queryKey, statusValue);
 
   return {
     client,
@@ -216,7 +217,7 @@ describe("TaskTable", () => {
       ),
     );
     const { client } = renderTable();
-    client.setQueryData(taskRunsQueryKey(), { pages: [], pageParams: [] });
+    seedQuery(client, taskRunsQueryKey(), { pages: [], pageParams: [] });
 
     await userEvent.click(screen.getByRole("button", { name: "Run now: sync:source" }));
 

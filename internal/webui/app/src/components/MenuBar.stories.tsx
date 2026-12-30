@@ -4,6 +4,7 @@ import { expect, screen, userEvent, within } from "storybook/test";
 import { statusQuery, webUIConfigQuery } from "../api/queries";
 import type { Status, TargetStatus, WebUIConfig } from "../api/types";
 import { StoryProviders } from "../storybook/fixtures";
+import { seedQuery } from "../test/seedQuery";
 import { MenuBar } from "./MenuBar";
 
 const meta = {
@@ -74,9 +75,9 @@ function withStatus(value?: Status): MenuBarDecorator[] {
        * the session pill with no answer and took it off the end of a bar these
        * stories are supposed to show whole.
        */
-      client.setQueryData(webUIConfigQuery().queryKey, CONFIG);
+      seedQuery(client, webUIConfigQuery().queryKey, CONFIG);
       if (value) {
-        client.setQueryData(statusQuery().queryKey, value);
+        seedQuery(client, statusQuery().queryKey, value);
       }
 
       return (

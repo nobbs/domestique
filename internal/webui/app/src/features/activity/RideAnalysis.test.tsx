@@ -20,6 +20,7 @@ import type {
   TaskList,
   WebUIConfig,
 } from "../../api/types";
+import { seedQuery } from "../../test/seedQuery";
 import { calendarDay } from "../fitness/DecouplingPanel";
 import { firstSentence, fitnessWindowFor, highlightIcon, RideAnalysis } from "./RideAnalysis";
 
@@ -149,11 +150,11 @@ function show(
       mutations: { retry: false },
     },
   });
-  client.setQueryData(webUIConfigQuery().queryKey, config(admin));
-  client.setQueryData(tasksQuery().queryKey, tasks);
+  seedQuery(client, webUIConfigQuery().queryKey, config(admin));
+  seedQuery(client, tasksQuery().queryKey, tasks);
   if (fitness && value.startedAt) {
     const rideDay = calendarDay(value.startedAt, config(admin).timezone);
-    client.setQueryData(fitnessQuery(fitnessWindowFor(rideDay)).queryKey, fitness);
+    seedQuery(client, fitnessQuery(fitnessWindowFor(rideDay)).queryKey, fitness);
   }
 
   return render(

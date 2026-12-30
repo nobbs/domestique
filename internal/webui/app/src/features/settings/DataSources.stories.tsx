@@ -9,6 +9,7 @@ import { expect } from "storybook/test";
 import { webUIConfigQuery } from "../../api/queries";
 import type { WebUIConfig } from "../../api/types";
 import { basemapAttributionQuery, type Credit } from "../../lib/attribution";
+import { seedQuery } from "../../test/seedQuery";
 import { DataSources } from "./DataSources";
 
 const BASEMAPS: WebUIConfig["basemaps"] = [
@@ -26,14 +27,15 @@ function Seeded({ basemaps }: { basemaps: WebUIConfig["basemaps"] }): ReactNode 
     const next = new QueryClient({
       defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
     });
-    next.setQueryData(webUIConfigQuery().queryKey, {
+    seedQuery(next, webUIConfigQuery().queryKey, {
       basemaps,
       sourceBaseUrls: {},
       timezone: "Europe/Berlin",
       identity: { display: "rider@example.test" },
     } as WebUIConfig);
     for (const basemap of basemaps) {
-      next.setQueryData(
+      seedQuery(
+        next,
         basemapAttributionQuery(basemap.styleUrl, basemap.styleUrlDark).queryKey,
         CREDITS[basemap.styleUrl] ?? [],
       );

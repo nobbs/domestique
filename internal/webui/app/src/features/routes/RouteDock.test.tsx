@@ -20,6 +20,7 @@ import {
   surface,
   weatherSamples,
 } from "../../storybook/fixtures";
+import { seedQuery } from "../../test/seedQuery";
 import { RouteDock, type RouteDockProps } from "./RouteDock";
 
 /** Every prop the dock needs, so a test names only the one it is about. */
@@ -56,7 +57,7 @@ function renderDock(overrides: Partial<RouteDockProps> = {}) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
-  client.setQueryData(weatherQuery(weatherSamples).queryKey, {
+  seedQuery(client, weatherQuery(weatherSamples).queryKey, {
     points: weatherSamples.map((sample, index) => ({
       time: sample.arrivalAt.toISOString(),
       temperatureCelsius: 14 + index,
@@ -159,7 +160,7 @@ describe("RouteDock", () => {
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
     });
-    client.setQueryData(weatherQuery(weatherSamples).queryKey, { points: [] });
+    seedQuery(client, weatherQuery(weatherSamples).queryKey, { points: [] });
 
     function Controlled() {
       const [open, setOpen] = useState(true);
@@ -279,7 +280,7 @@ describe("RouteDock", () => {
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
     });
-    client.setQueryData(weatherQuery(weatherSamples).queryKey, { points: [] });
+    seedQuery(client, weatherQuery(weatherSamples).queryKey, { points: [] });
 
     function Controlled() {
       const [open, setOpen] = useState(true);

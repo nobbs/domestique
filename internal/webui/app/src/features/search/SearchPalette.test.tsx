@@ -18,6 +18,7 @@ import type { Route as LibraryRoute, Position, RouteGeometry, WebUIConfig } from
 import { SearchButton } from "../../components/SearchButton";
 import { SearchPaletteProvider } from "../../lib/searchPalette";
 import { stubPendingFetch } from "../../test/network";
+import { seedQuery } from "../../test/seedQuery";
 import { SearchPalette } from "./SearchPalette";
 
 const drawn = vi.hoisted(() => ({ keys: [] as string[], mounts: 0 }));
@@ -129,7 +130,7 @@ function show(
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
   if (listing === "seeded") {
-    client.setQueryData(routesQuery().queryKey, LIBRARY);
+    seedQuery(client, routesQuery().queryKey, LIBRARY);
   } else if (listing === "pending") {
     stubPendingFetch();
   } else {
@@ -138,16 +139,17 @@ function show(
       vi.fn(async () => new Response("{}", { status: 500 })),
     );
   }
-  client.setQueryData(webUIConfigQuery().queryKey, config(planner));
+  seedQuery(client, webUIConfigQuery().queryKey, config(planner));
   if (planner) {
-    client.setQueryData(getListPlansQueryKey(), { data: { plans: PLANS } });
+    seedQuery(client, getListPlansQueryKey(), { data: { plans: PLANS } });
   }
   if (geometry) {
     LIBRARY.forEach((entry, index) => {
       if (geometry === "first" && entry !== KAISERSTUHL) {
         return;
       }
-      client.setQueryData(
+      seedQuery(
+        client,
         routeGeometryQuery(entry.provider, entry.sourceRouteId, entry.stageOrder).queryKey,
         geometryFor(index),
       );

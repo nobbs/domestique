@@ -13,6 +13,7 @@ import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { activitiesQuery, routesQuery, statusQuery, webUIConfigQuery } from "../../api/queries";
 import type { Activity, Route, Status, WebUIConfig } from "../../api/types";
+import { seedQuery } from "../../test/seedQuery";
 import { IDLE_STATUS } from "../../test/status";
 import { ActivitiesPage } from "./ActivitiesPage";
 
@@ -61,14 +62,14 @@ function show(
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
-  client.setQueryData(webUIConfigQuery().queryKey, config());
-  client.setQueryData(statusQuery().queryKey, IDLE_STATUS);
+  seedQuery(client, webUIConfigQuery().queryKey, config());
+  seedQuery(client, statusQuery().queryKey, IDLE_STATUS);
   // The bar's own ⌘K jump reads the library wherever it is mounted.
   if (library) {
-    client.setQueryData(routesQuery().queryKey, library);
+    seedQuery(client, routesQuery().queryKey, library);
   }
   if (activities) {
-    client.setQueryData(activitiesQuery().queryKey, activities);
+    seedQuery(client, activitiesQuery().queryKey, activities);
   }
   render(
     <QueryClientProvider client={client}>
@@ -263,8 +264,8 @@ describe("the activities page", () => {
         surface: { classified: 0, total: 0, incomplete: 0, enrichmentFailures: 0 },
       },
     };
-    client.setQueryData(statusQuery().queryKey, status);
-    client.setQueryData(activitiesQuery().queryKey, []);
+    seedQuery(client, statusQuery().queryKey, status);
+    seedQuery(client, activitiesQuery().queryKey, []);
     render(
       <QueryClientProvider client={client}>
         <MemoryRouter>

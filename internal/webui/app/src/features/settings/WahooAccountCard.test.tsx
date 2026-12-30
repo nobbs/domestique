@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { statusQuery, webUIConfigQuery } from "../../api/queries";
 import type { Status, WebUIConfig } from "../../api/types";
+import { seedQuery } from "../../test/seedQuery";
 import { WahooAccountCard } from "./WahooAccountCard";
 
 afterEach(() => {
@@ -45,8 +46,8 @@ function renderCard(answer: number) {
       mutations: { retry: false },
     },
   });
-  client.setQueryData(statusQuery().queryKey, STATUS);
-  client.setQueryData(webUIConfigQuery().queryKey, {
+  seedQuery(client, statusQuery().queryKey, STATUS);
+  seedQuery(client, webUIConfigQuery().queryKey, {
     basemaps: [],
     sourceBaseUrls: {},
     timezone: "Europe/Berlin",

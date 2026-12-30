@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { statusQuery, tasksQuery, webUIConfigQuery } from "../../api/queries";
 import type { Status, TaskList, WebUIConfig } from "../../api/types";
+import { seedQuery } from "../../test/seedQuery";
 import { activeSummary, idleSummary, SyncControls } from "./SyncControls";
 
 function status(overrides: Partial<Status["sync"]> = {}): Status {
@@ -73,9 +74,9 @@ function renderControls(
       mutations: { retry: false },
     },
   });
-  client.setQueryData(statusQuery().queryKey, value);
-  client.setQueryData(webUIConfigQuery().queryKey, configValue);
-  client.setQueryData(tasksQuery().queryKey, taskList);
+  seedQuery(client, statusQuery().queryKey, value);
+  seedQuery(client, webUIConfigQuery().queryKey, configValue);
+  seedQuery(client, tasksQuery().queryKey, taskList);
 
   return render(
     <QueryClientProvider client={client}>

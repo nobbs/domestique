@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { routesQuery, statusQuery, webUIConfigQuery } from "../../api/queries";
 import type { Route } from "../../api/types";
+import { seedQuery } from "../../test/seedQuery";
 import { IDLE_STATUS } from "../../test/status";
 import { RoutesPage } from "./RoutesPage";
 
@@ -26,8 +27,8 @@ function renderPage(routes?: Route[]) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
-  client.setQueryData(statusQuery().queryKey, IDLE_STATUS);
-  client.setQueryData(webUIConfigQuery().queryKey, {
+  seedQuery(client, statusQuery().queryKey, IDLE_STATUS);
+  seedQuery(client, webUIConfigQuery().queryKey, {
     basemaps: [],
     sourceBaseUrls: {},
     timezone: "Europe/Berlin",
@@ -35,7 +36,7 @@ function renderPage(routes?: Route[]) {
     rides: false,
   });
   if (routes) {
-    client.setQueryData(routesQuery().queryKey, routes);
+    seedQuery(client, routesQuery().queryKey, routes);
   }
   render(
     <QueryClientProvider client={client}>

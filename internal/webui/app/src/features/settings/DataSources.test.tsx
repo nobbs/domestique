@@ -9,6 +9,7 @@ import {
   parseCredits,
   uniqueCredits,
 } from "../../lib/attribution";
+import { seedQuery } from "../../test/seedQuery";
 import { DataSources } from "./DataSources";
 
 function config(basemaps: WebUIConfig["basemaps"], planning = false): WebUIConfig {
@@ -29,9 +30,10 @@ function show(
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
-  client.setQueryData(webUIConfigQuery().queryKey, config(basemaps, planning));
+  seedQuery(client, webUIConfigQuery().queryKey, config(basemaps, planning));
   for (const basemap of basemaps) {
-    client.setQueryData(
+    seedQuery(
+      client,
       basemapAttributionQuery(basemap.styleUrl, basemap.styleUrlDark).queryKey,
       credits[basemap.styleUrl] ?? [],
     );

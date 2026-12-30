@@ -22,6 +22,7 @@ import {
   webUIConfigQuery,
 } from "../../api/queries";
 import type { Activity, Route as LibraryRoute, Position, RouteGeometry } from "../../api/types";
+import { seedQuery } from "../../test/seedQuery";
 import { IDLE_STATUS } from "../../test/status";
 
 vi.mock("./LibraryMap", () => ({
@@ -91,15 +92,15 @@ function renderPage(
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
-  client.setQueryData(routesQuery().queryKey, library);
-  client.setQueryData(activitiesQuery().queryKey, options.activities ?? []);
-  client.setQueryData(riderProfileQuery().queryKey, {
+  seedQuery(client, routesQuery().queryKey, library);
+  seedQuery(client, activitiesQuery().queryKey, options.activities ?? []);
+  seedQuery(client, riderProfileQuery().queryKey, {
     profile: {},
     suggestions: {},
     zwift: { emailSet: false, passwordSet: false },
     wahoo: { emailSet: false, passwordSet: false, signInRefused: false },
   });
-  client.setQueryData(webUIConfigQuery().queryKey, {
+  seedQuery(client, webUIConfigQuery().queryKey, {
     basemaps: [
       { name: "Streets", styleUrl: "https://tiles.example/style.json", darkCartography: false },
     ],
@@ -108,16 +109,18 @@ function renderPage(
     identity: { display: "rider@example.test", admin: false },
     rides: options.rides ?? true,
   });
-  client.setQueryData(statusQuery().queryKey, IDLE_STATUS);
+  seedQuery(client, statusQuery().queryKey, IDLE_STATUS);
   for (const entry of library) {
-    client.setQueryData(
+    seedQuery(
+      client,
       routeClimbsQuery(entry.provider, entry.sourceRouteId, entry.stageOrder).queryKey,
       {
         climbs: [],
       },
     );
     if (options.geometry !== "failed") {
-      client.setQueryData(
+      seedQuery(
+        client,
         routeGeometryQuery(entry.provider, entry.sourceRouteId, entry.stageOrder).queryKey,
         options.geometry ?? GEOMETRY,
       );

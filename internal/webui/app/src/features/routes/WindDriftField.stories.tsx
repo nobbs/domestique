@@ -19,6 +19,7 @@ import { CartographyProvider } from "../../components/map/CartographyContext";
 import { MapViewport } from "../../components/map/MapViewport";
 import { MapWidget } from "../../components/map/MapWidget";
 import { coordinates, weatherSamples } from "../../storybook/fixtures";
+import { seedQuery } from "../../test/seedQuery";
 import { ConditionsWash } from "./ConditionsWash";
 import { WindDriftField } from "./WindDriftField";
 import { useWindRuns, WindRelationTint } from "./WindRelationTint";
@@ -48,7 +49,7 @@ function Forecast({ children }: { children: ReactNode }) {
     const next = new QueryClient({
       defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
     });
-    next.setQueryData(weatherQuery(weatherSamples).queryKey, { points: NORTH_WESTERLY });
+    seedQuery(next, weatherQuery(weatherSamples).queryKey, { points: NORTH_WESTERLY });
 
     return next;
   });
