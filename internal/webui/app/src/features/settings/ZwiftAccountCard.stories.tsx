@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { riderProfileQuery } from "../../api/queries";
 import type { RiderProfile } from "../../api/types";
+import { seedQuery } from "../../test/seedQuery";
 import { ZwiftAccountCard } from "./ZwiftAccountCard";
 
 function Seeded({ zwift }: { zwift: RiderProfile["zwift"] }): ReactNode {
@@ -11,7 +12,7 @@ function Seeded({ zwift }: { zwift: RiderProfile["zwift"] }): ReactNode {
     const next = new QueryClient({
       defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
     });
-    next.setQueryData(riderProfileQuery().queryKey, {
+    seedQuery(next, riderProfileQuery().queryKey, {
       profile: {},
       suggestions: {},
       zwift,

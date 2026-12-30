@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { riderProfileQuery } from "../../api/queries";
 import type { RiderProfile } from "../../api/types";
+import { seedQuery } from "../../test/seedQuery";
 import { WahooDeviceCard } from "./WahooDeviceCard";
 
 function Seeded({ wahoo }: { wahoo: RiderProfile["wahoo"] }): ReactNode {
@@ -11,7 +12,7 @@ function Seeded({ wahoo }: { wahoo: RiderProfile["wahoo"] }): ReactNode {
     const next = new QueryClient({
       defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
     });
-    next.setQueryData(riderProfileQuery().queryKey, {
+    seedQuery(next, riderProfileQuery().queryKey, {
       profile: {},
       suggestions: {},
       zwift: { emailSet: false, passwordSet: false },

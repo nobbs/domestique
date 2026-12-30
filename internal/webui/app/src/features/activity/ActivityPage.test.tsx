@@ -32,6 +32,7 @@ import type {
 } from "../../api/types";
 import type { Profile } from "../../lib/profile";
 import type { AlignedSeries } from "../../lib/rideSeries";
+import { seedQuery } from "../../test/seedQuery";
 import { isPlannerSeed } from "../plan/planner";
 import { ActivityPage } from "./ActivityPage";
 
@@ -188,33 +189,33 @@ function show(
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
-  client.setQueryData(webUIConfigQuery().queryKey, config(admin, planning));
-  client.setQueryData(activitiesQuery().queryKey, [ride]);
+  seedQuery(client, webUIConfigQuery().queryKey, config(admin, planning));
+  seedQuery(client, activitiesQuery().queryKey, [ride]);
   // The bar's own ⌘K jump reads the library wherever it is mounted.
-  client.setQueryData(routesQuery().queryKey, library);
+  seedQuery(client, routesQuery().queryKey, library);
   // The page's own guard: only a run of digits names a ride. Seeding under the
   // id the route actually carries is what keeps a test off the network, since
   // any key the page does not ask for leaves its query to fetch for real.
   const asked = /^\d+$/.test(activityId) ? activityId : null;
   if (asked !== null) {
-    client.setQueryData(activitySplitsQuery(asked).queryKey, { splits });
+    seedQuery(client, activitySplitsQuery(asked).queryKey, { splits });
     if (ride.routeMatch) {
       const { provider, sourceRouteId, stageOrder } = ride.routeMatch;
-      client.setQueryData(routeClimbsQuery(provider, sourceRouteId, stageOrder).queryKey, {
+      seedQuery(client, routeClimbsQuery(provider, sourceRouteId, stageOrder).queryKey, {
         climbs,
       });
     }
     if (recorded) {
-      client.setQueryData(activityTrackQuery(asked).queryKey, recorded);
+      seedQuery(client, activityTrackQuery(asked).queryKey, recorded);
     }
     if (heartRate) {
-      client.setQueryData(activitySeriesQuery(asked, "heartRate").queryKey, {
+      seedQuery(client, activitySeriesQuery(asked, "heartRate").queryKey, {
         series: "heartRate",
         values: heartRate,
       });
     }
     if (aheadOfPrediction) {
-      client.setQueryData(activitySeriesQuery(asked, "aheadOfPrediction").queryKey, {
+      seedQuery(client, activitySeriesQuery(asked, "aheadOfPrediction").queryKey, {
         series: "aheadOfPrediction",
         values: aheadOfPrediction,
       });

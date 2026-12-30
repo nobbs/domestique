@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { statusQuery, syncRunsQueryKey, webUIConfigQuery } from "../../api/queries";
 import type { Status, SyncRun, SyncRunPage, WebUIConfig } from "../../api/types";
+import { seedQuery } from "../../test/seedQuery";
 import { SyncHistory } from "./SyncHistory";
 
 function status(lastCompletedAt: string): Status {
@@ -57,9 +58,9 @@ function renderHistory(page: SyncRunPage, configValue: WebUIConfig = config()) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
-  client.setQueryData(syncRunsQueryKey(), { pages: [page], pageParams: [undefined] });
-  client.setQueryData(statusQuery().queryKey, status("2026-08-18T06:30:00Z"));
-  client.setQueryData(webUIConfigQuery().queryKey, configValue);
+  seedQuery(client, syncRunsQueryKey(), { pages: [page], pageParams: [undefined] });
+  seedQuery(client, statusQuery().queryKey, status("2026-08-18T06:30:00Z"));
+  seedQuery(client, webUIConfigQuery().queryKey, configValue);
   render(
     <QueryClientProvider client={client}>
       <SyncHistory />
@@ -180,7 +181,7 @@ describe("SyncHistory", () => {
     expect(fetchMock).not.toHaveBeenCalled();
 
     act(() => {
-      client.setQueryData(statusQuery().queryKey, status("2026-08-18T07:30:00Z"));
+      seedQuery(client, statusQuery().queryKey, status("2026-08-18T07:30:00Z"));
     });
 
     await waitFor(() =>

@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { riderProfileQuery, statusQuery, webUIConfigQuery } from "../../api/queries";
 import type { Status, TargetStatus, WebUIConfig } from "../../api/types";
+import { seedQuery } from "../../test/seedQuery";
 import { AccountPage } from "./AccountPage";
 
 function target(overrides: Partial<TargetStatus> = {}): TargetStatus {
@@ -71,9 +72,9 @@ function renderPage(
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
-  client.setQueryData(statusQuery().queryKey, status(targets));
-  client.setQueryData(webUIConfigQuery().queryKey, config(admin, rides));
-  client.setQueryData(riderProfileQuery().queryKey, {
+  seedQuery(client, statusQuery().queryKey, status(targets));
+  seedQuery(client, webUIConfigQuery().queryKey, config(admin, rides));
+  seedQuery(client, riderProfileQuery().queryKey, {
     profile: {},
     suggestions: {},
     zwift: { emailSet: false, passwordSet: false },

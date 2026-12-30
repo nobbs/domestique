@@ -5,6 +5,7 @@ import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { taskRunsQueryKey, tasksQuery } from "../../../api/queries";
 import type { TaskList, TaskRun, TaskRunPage } from "../../../api/types";
+import { seedQuery } from "../../../test/seedQuery";
 import { TaskRunFeed } from "./TaskRunFeed";
 
 function tasks(): TaskList {
@@ -39,11 +40,11 @@ function renderFeed(page: TaskRunPage, entry = "/admin/tasks", taskList: TaskLis
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
   const url = new URL(entry, "https://example.test");
-  client.setQueryData(taskRunsQueryKey(url.searchParams.get("task") ?? undefined), {
+  seedQuery(client, taskRunsQueryKey(url.searchParams.get("task") ?? undefined), {
     pages: [page],
     pageParams: [undefined],
   });
-  client.setQueryData(tasksQuery().queryKey, taskList);
+  seedQuery(client, tasksQuery().queryKey, taskList);
 
   return render(
     <QueryClientProvider client={client}>

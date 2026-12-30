@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { statusQuery, webUIConfigQuery } from "../api/queries";
 import type { Status, WebUIConfig } from "../api/types";
+import { seedQuery } from "../test/seedQuery";
 import { IDLE_STATUS } from "../test/status";
 import { MenuBar } from "./MenuBar";
 
@@ -27,8 +28,8 @@ function renderBar(
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
-  client.setQueryData(webUIConfigQuery().queryKey, config(admin, planning));
-  client.setQueryData(statusQuery().queryKey, status);
+  seedQuery(client, webUIConfigQuery().queryKey, config(admin, planning));
+  seedQuery(client, statusQuery().queryKey, status);
 
   return render(
     <QueryClientProvider client={client}>
@@ -143,8 +144,8 @@ describe("with rides switched off", () => {
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
     });
-    client.setQueryData(webUIConfigQuery().queryKey, { ...config(true), rides: false });
-    client.setQueryData(statusQuery().queryKey, IDLE_STATUS);
+    seedQuery(client, webUIConfigQuery().queryKey, { ...config(true), rides: false });
+    seedQuery(client, statusQuery().queryKey, IDLE_STATUS);
     render(
       <QueryClientProvider client={client}>
         <MemoryRouter initialEntries={["/routes"]}>

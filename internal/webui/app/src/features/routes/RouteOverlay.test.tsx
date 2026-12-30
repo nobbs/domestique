@@ -22,6 +22,7 @@ import type { MeasureKey } from "../../lib/measures";
 import type { Profile } from "../../lib/profile";
 import { buildProfile, buildWindowedProfile, cumulativeMetres, sampleAt } from "../../lib/profile";
 import { summariseSurface } from "../../lib/surface";
+import { seedQuery } from "../../test/seedQuery";
 
 interface LayerRecord {
   id: string;
@@ -198,7 +199,7 @@ function show(
   if (props.withForecast) {
     // The wind blows from due east onto a road running due east, which is the
     // one reading whose colour a reader could not mistake for another.
-    client.setQueryData(weatherQuery(samples).queryKey, { points: samples.map(() => point(90)) });
+    seedQuery(client, weatherQuery(samples).queryKey, { points: samples.map(() => point(90)) });
   }
   const jsx = (activeMetres: number | null) => (
     <QueryClientProvider client={client}>

@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { webUIConfigQuery } from "../api/queries";
 import type { WebUIConfig } from "../api/types";
 import { stubPendingFetch } from "../test/network";
+import { seedQuery } from "../test/seedQuery";
 import { useAdmin } from "./identity";
 
 function config(admin: boolean): WebUIConfig {
@@ -21,7 +22,7 @@ function wrapWith(value?: WebUIConfig) {
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
   if (value) {
-    client.setQueryData(webUIConfigQuery().queryKey, value);
+    seedQuery(client, webUIConfigQuery().queryKey, value);
   } else {
     stubPendingFetch();
   }

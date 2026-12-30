@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { activityHeartRateDistributionQuery } from "../../api/queries";
 import type { Activity, ActivityMetrics } from "../../api/types";
+import { seedQuery } from "../../test/seedQuery";
 import { TrainingLoad } from "./TrainingLoad";
 
 /** A two-hour ride carrying the given metrics. */
@@ -53,7 +54,7 @@ const meta = {
       const client = new QueryClient({
         defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
       });
-      client.setQueryData(activityHeartRateDistributionQuery("1").queryKey, distribution());
+      seedQuery(client, activityHeartRateDistributionQuery("1").queryKey, distribution());
       return (
         <QueryClientProvider client={client}>
           <div className="max-w-4xl p-6">

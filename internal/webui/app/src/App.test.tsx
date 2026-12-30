@@ -14,6 +14,7 @@ import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { routesQuery, statusQuery, webUIConfigQuery } from "./api/queries";
 import type { WebUIConfig } from "./api/types";
+import { seedQuery } from "./test/seedQuery";
 import { IDLE_STATUS } from "./test/status";
 
 // The pages behind these routes are a WebGL map and a query client; neither is
@@ -66,12 +67,12 @@ function open(path: string, admin?: boolean, planning = false, rides?: boolean):
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
   if (admin !== undefined) {
-    client.setQueryData(webUIConfigQuery().queryKey, config(admin, planning, rides));
+    seedQuery(client, webUIConfigQuery().queryKey, config(admin, planning, rides));
   }
   // The notice keeps the menu bar, which asks after sync; nothing here is about that.
-  client.setQueryData(statusQuery().queryKey, IDLE_STATUS);
+  seedQuery(client, statusQuery().queryKey, IDLE_STATUS);
   // The menu bar's own ⌘K jump reads the library wherever it is mounted.
-  client.setQueryData(routesQuery().queryKey, []);
+  seedQuery(client, routesQuery().queryKey, []);
 
   render(
     <QueryClientProvider client={client}>

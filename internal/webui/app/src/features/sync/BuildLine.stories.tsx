@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect } from "storybook/test";
 import { statusQuery } from "../../api/queries";
 import { StoryProviders, StubbedFetch, status } from "../../storybook/fixtures";
+import { seedQuery } from "../../test/seedQuery";
 import { BuildLine } from "./BuildLine";
 
 const meta = {
@@ -43,7 +44,7 @@ export const DevelopmentBuild: Story = {
         defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
       });
       const { build: _build, ...withoutBuild } = status;
-      client.setQueryData(statusQuery().queryKey, withoutBuild);
+      seedQuery(client, statusQuery().queryKey, withoutBuild);
 
       return (
         <QueryClientProvider client={client}>

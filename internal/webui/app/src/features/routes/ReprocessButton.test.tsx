@@ -8,6 +8,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
+import { seedQuery } from "../../test/seedQuery";
 import { ReprocessButton } from "./ReprocessButton";
 
 function renderButton() {
@@ -85,7 +86,7 @@ describe("ReprocessButton", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
     const { client } = renderButton();
-    client.setQueryData(routeGeometryQuery("veloplanner", 12, 1).queryKey, {
+    seedQuery(client, routeGeometryQuery("veloplanner", 12, 1).queryKey, {
       bbox: [8, 49, 8.1, 49.1],
       coordinates: [],
     });

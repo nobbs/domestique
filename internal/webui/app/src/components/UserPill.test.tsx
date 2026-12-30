@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { statusQuery, webUIConfigQuery } from "../api/queries";
 import type { Status, TargetStatus, WebUIConfig } from "../api/types";
+import { seedQuery } from "../test/seedQuery";
 import { IDLE_STATUS } from "../test/status";
 import { initialsOf, UserPill } from "./UserPill";
 
@@ -21,8 +22,8 @@ function renderPill(admin: boolean, status: Status = IDLE_STATUS, impersonating 
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
-  client.setQueryData(webUIConfigQuery().queryKey, config(admin, impersonating));
-  client.setQueryData(statusQuery().queryKey, status);
+  seedQuery(client, webUIConfigQuery().queryKey, config(admin, impersonating));
+  seedQuery(client, statusQuery().queryKey, status);
 
   return render(
     <QueryClientProvider client={client}>

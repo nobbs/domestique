@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { statusQuery, syncRunsQueryKey } from "../../api/queries";
 import type { Status, SyncPhaseRun, SyncRun } from "../../api/types";
+import { seedQuery } from "../../test/seedQuery";
 import { noticeRun, RunNotice } from "./RunNotice";
 
 function run(overrides: Partial<SyncRun> = {}): SyncRun {
@@ -125,8 +126,8 @@ function renderNotice(
       mutations: { retry: false },
     },
   });
-  client.setQueryData(statusQuery().queryKey, value);
-  client.setQueryData(syncRunsQueryKey(100), {
+  seedQuery(client, statusQuery().queryKey, value);
+  seedQuery(client, syncRunsQueryKey(100), {
     pages: [{ runs }],
     pageParams: [undefined],
   });
@@ -248,9 +249,9 @@ describe("RunNotice", () => {
         mutations: { retry: false },
       },
     });
-    client.setQueryData(statusQuery().queryKey, status());
+    seedQuery(client, statusQuery().queryKey, status());
     // One page held, and a cursor saying the history goes further back.
-    client.setQueryData(syncRunsQueryKey(100), {
+    seedQuery(client, syncRunsQueryKey(100), {
       pages: [{ runs: [run({ reference: "bbbbbbbbbbbb" })], next: "cursor" }],
       pageParams: [undefined],
     });
@@ -282,7 +283,7 @@ describe("RunNotice", () => {
         mutations: { retry: false },
       },
     });
-    client.setQueryData(statusQuery().queryKey, status());
+    seedQuery(client, statusQuery().queryKey, status());
     render(
       <QueryClientProvider client={client}>
         <MemoryRouter>

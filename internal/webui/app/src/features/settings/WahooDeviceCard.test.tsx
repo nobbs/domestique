@@ -4,13 +4,14 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { riderProfileQuery } from "../../api/queries";
 import type { RiderProfile as RiderProfileView } from "../../api/types";
+import { seedQuery } from "../../test/seedQuery";
 import { WahooDeviceCard } from "./WahooDeviceCard";
 
 function show(view: RiderProfileView) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
-  client.setQueryData(riderProfileQuery().queryKey, view);
+  seedQuery(client, riderProfileQuery().queryKey, view);
   render(
     <QueryClientProvider client={client}>
       <WahooDeviceCard />

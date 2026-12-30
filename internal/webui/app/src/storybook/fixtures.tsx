@@ -32,6 +32,7 @@ import type { Climb } from "../lib/climbs";
 import type { ForecastSample } from "../lib/forecastSamples";
 import { buildProfile, gradientShares } from "../lib/profile";
 import type { SurfaceSummary } from "../lib/surface";
+import { seedQuery } from "../test/seedQuery";
 
 export const coordinates = Array.from({ length: 40 }, (_, index): [number, number, number] => [
   8 + index * 0.001,
@@ -369,26 +370,27 @@ export function StoryProviders({
     const next = new QueryClient({
       defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
     });
-    next.setQueryData(statusQuery().queryKey, status);
-    next.setQueryData(tasksQuery().queryKey, tasks);
-    next.setQueryData(webUIConfigQuery().queryKey, config);
-    next.setQueryData(settingsQuery().queryKey, settings);
-    next.setQueryData(riderProfileQuery().queryKey, riderProfile);
-    next.setQueryData(routesQuery().queryKey, [route]);
-    next.setQueryData(activitiesQuery().queryKey, activities);
-    next.setQueryData(
+    seedQuery(next, statusQuery().queryKey, status);
+    seedQuery(next, tasksQuery().queryKey, tasks);
+    seedQuery(next, webUIConfigQuery().queryKey, config);
+    seedQuery(next, settingsQuery().queryKey, settings);
+    seedQuery(next, riderProfileQuery().queryKey, riderProfile);
+    seedQuery(next, routesQuery().queryKey, [route]);
+    seedQuery(next, activitiesQuery().queryKey, activities);
+    seedQuery(
+      next,
       routeGeometryQuery(route.provider, route.sourceRouteId, route.stageOrder).queryKey,
       routeGeometryFixture,
     );
-    next.setQueryData(syncRunsQueryKey(), {
+    seedQuery(next, syncRunsQueryKey(), {
       pages: [{ runs }],
       pageParams: [undefined],
     });
-    next.setQueryData(taskRunsQueryKey(), {
+    seedQuery(next, taskRunsQueryKey(), {
       pages: [{ runs: taskRuns }],
       pageParams: [undefined],
     });
-    next.setQueryData(weatherQuery(weatherSamples).queryKey, {
+    seedQuery(next, weatherQuery(weatherSamples).queryKey, {
       points: weatherSamples.map((sample, index) => ({
         time: sample.arrivalAt.toISOString(),
         temperatureCelsius: 14 + index,

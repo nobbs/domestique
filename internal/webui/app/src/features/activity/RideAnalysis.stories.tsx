@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fitnessQuery, tasksQuery, webUIConfigQuery } from "../../api/queries";
 import type { Activity } from "../../api/types";
+import { seedQuery } from "../../test/seedQuery";
 import { fitnessWindowFor, RideAnalysis } from "./RideAnalysis";
 
 const RIDE: Activity = {
@@ -53,16 +54,16 @@ const meta = {
       const client = new QueryClient({
         defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
       });
-      client.setQueryData(webUIConfigQuery().queryKey, {
+      seedQuery(client, webUIConfigQuery().queryKey, {
         basemaps: [],
         sourceBaseUrls: {},
         timezone: "UTC",
         identity: { display: "rider@example.test", admin: true },
       });
-      client.setQueryData(tasksQuery().queryKey, {
+      seedQuery(client, tasksQuery().queryKey, {
         tasks: [{ name: "activity:reanalyse", scheduled: false, enabled: true, running: 0 }],
       });
-      client.setQueryData(fitnessQuery(fitnessWindowFor("2026-09-01")).queryKey, {
+      seedQuery(client, fitnessQuery(fitnessWindowFor("2026-09-01")).queryKey, {
         days: [
           {
             date: "2026-09-01",

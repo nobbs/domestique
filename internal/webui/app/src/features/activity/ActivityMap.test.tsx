@@ -11,6 +11,7 @@ import { webUIConfigQuery } from "../../api/queries";
 import type { WebUIConfig } from "../../api/types";
 import { ChromeMap } from "../../storybook/mapMock";
 import { stubPendingFetch } from "../../test/network";
+import { seedQuery } from "../../test/seedQuery";
 import { ActivityMap } from "./ActivityMap";
 
 // The overlay draws the recorded track itself, and a world's own artwork is a
@@ -62,7 +63,7 @@ function show(expanded: boolean, onExpandedChange = vi.fn(), world?: typeof WORL
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
-  client.setQueryData(webUIConfigQuery().queryKey, CONFIG);
+  seedQuery(client, webUIConfigQuery().queryKey, CONFIG);
 
   render(
     <QueryClientProvider client={client}>

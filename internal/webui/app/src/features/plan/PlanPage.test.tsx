@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { routeGeometryQuery } from "../../api/queries";
 import { ApiError } from "../../api/request";
 import { haversineMetres } from "../../lib/profile";
+import { seedQuery } from "../../test/seedQuery";
 
 const preview = vi.hoisted(() => vi.fn());
 const create = vi.hoisted(() => vi.fn());
@@ -259,7 +260,7 @@ function renderPage(
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
-  client.setQueryData(["config"], {
+  seedQuery(client, ["config"], {
     basemaps: [
       { name: "Streets", styleUrl: "https://tiles.example/style.json", darkCartography: false },
     ],
@@ -1289,7 +1290,7 @@ describe("PlanPage", () => {
     const { client } = renderPage("/plan/4");
     await act(async () => {});
     const geometryKey = routeGeometryQuery("local", 4, 1).queryKey;
-    client.setQueryData(geometryKey as readonly unknown[], {});
+    seedQuery(client, geometryKey as readonly unknown[], {});
 
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Plan name"), { target: { value: "Renamed" } });

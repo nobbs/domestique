@@ -4,6 +4,7 @@ import { expect, screen, userEvent, within } from "storybook/test";
 import { statusQuery, webUIConfigQuery } from "../api/queries";
 import type { Status, WebUIConfig } from "../api/types";
 import { StoryProviders } from "../storybook/fixtures";
+import { seedQuery } from "../test/seedQuery";
 import { IDLE_STATUS } from "../test/status";
 import { UserPill } from "./UserPill";
 
@@ -55,10 +56,10 @@ function withConfig(
         },
       });
       if (value) {
-        client.setQueryData(webUIConfigQuery().queryKey, value);
+        seedQuery(client, webUIConfigQuery().queryKey, value);
       }
       if (status) {
-        client.setQueryData(statusQuery().queryKey, status);
+        seedQuery(client, statusQuery().queryKey, status);
       }
 
       return (

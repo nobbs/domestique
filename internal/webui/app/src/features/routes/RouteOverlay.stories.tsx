@@ -8,6 +8,7 @@ import { MapViewport } from "../../components/map/MapViewport";
 import { MapWidget } from "../../components/map/MapWidget";
 import { buildProfile } from "../../lib/profile";
 import { coordinates, weatherSamples } from "../../storybook/fixtures";
+import { seedQuery } from "../../test/seedQuery";
 import { RouteOverlay } from "./RouteOverlay";
 
 const styleUrl = "https://tiles.openfreemap.org/styles/bright";
@@ -66,7 +67,7 @@ export const WindTinted: Story = {
       const next = new QueryClient({
         defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
       });
-      next.setQueryData(weatherQuery(weatherSamples).queryKey, { points: SWINGING_WIND });
+      seedQuery(next, weatherQuery(weatherSamples).queryKey, { points: SWINGING_WIND });
 
       return next;
     });

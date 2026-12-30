@@ -5,6 +5,7 @@ import { BrowserRouter, MemoryRouter, useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { webUIConfigQuery } from "../../api/queries";
 import type { Route, WebUIConfig } from "../../api/types";
+import { seedQuery } from "../../test/seedQuery";
 import { RoutePanel, type RoutePanelProps } from "./RoutePanel";
 
 function route(overrides: Partial<Route> = {}): Route {
@@ -37,7 +38,7 @@ function seededClient(admin: boolean, planning = false): QueryClient {
     identity: { display: "rider@example.test", admin },
     planning,
   };
-  client.setQueryData(webUIConfigQuery().queryKey, config);
+  seedQuery(client, webUIConfigQuery().queryKey, config);
 
   return client;
 }

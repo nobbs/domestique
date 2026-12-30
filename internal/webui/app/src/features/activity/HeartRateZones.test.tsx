@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { activityHeartRateDistributionQuery } from "../../api/queries";
 import type { ActivityHeartRateDistribution } from "../../api/types";
+import { seedQuery } from "../../test/seedQuery";
 import { bucketBeats, HeartRateZones, type HeartRateZonesProps } from "./HeartRateZones";
 
 const ZONES: HeartRateZonesProps = {
@@ -22,7 +23,7 @@ function show(
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
   if (distribution) {
-    client.setQueryData(activityHeartRateDistributionQuery("7").queryKey, distribution);
+    seedQuery(client, activityHeartRateDistributionQuery("7").queryKey, distribution);
   }
 
   return render(

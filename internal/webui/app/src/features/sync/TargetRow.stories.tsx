@@ -4,6 +4,7 @@ import { useState } from "react";
 import { expect, fn, screen, userEvent } from "storybook/test";
 import { webUIConfigQuery } from "../../api/queries";
 import type { TargetStatus, WebUIConfig } from "../../api/types";
+import { seedQuery } from "../../test/seedQuery";
 import { TargetRow } from "./TargetRow";
 
 /** Admin, so the deletion stories below can reach the control they exercise. */
@@ -87,7 +88,7 @@ const meta = {
           queries: { enabled: false, retry: false, staleTime: Number.POSITIVE_INFINITY },
         },
       });
-      client.setQueryData(webUIConfigQuery().queryKey, config);
+      seedQuery(client, webUIConfigQuery().queryKey, config);
 
       return (
         <QueryClientProvider client={client}>
