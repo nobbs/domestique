@@ -511,8 +511,15 @@ module graph, the toolchain in `.mise.toml`, the action commits in the workflow,
 and the images the example compose files name.
 
 Updates arrive as they are released rather than in a scheduled batch. They are
-bounded by concurrency — at most two pull requests an hour and five open at a
+bounded by concurrency — at most two pull requests an hour and ten open at a
 time. Every one of them runs the full gate, the browser suite included.
+
+An open pull request holds its slot until it closes, so an update that waits for
+a person does not get one: it is listed on the Dependency Dashboard, and its pull
+request is opened when a person ticks it there. Otherwise a handful of unread
+majors stops every other update. Security updates and lock file maintenance do
+not wait for a slot. The second is the only way an advisory in a transitive npm
+package is fixed.
 
 The configuration is `config:best-practices` plus a short list of rules. The
 preset supplies the mechanics: digests pinned for Docker and for actions,
@@ -529,20 +536,27 @@ correct: Renovate opens the pull request and leaves it.
 
 What is not automerged is what the gate cannot answer for:
 
-- **Majors**, at any level of the tree.
+- **Majors**, except those of the tools that only check the code: the test
+  libraries, Storybook, the formatters and the linters named in the
+  configuration. None reaches the image, and one that breaks turns the gate red.
+  The vulnerability and secret scanners are not among them, because a scanner
+  that stops finding things still passes.
 - **The map stack**, `maplibre-gl` and `react-map-gl`, at every update type. The
   browser suite renders the map but does not judge it.
-- **The Go and Node toolchains.** The compiler and runtime in `.mise.toml`, the
-  language version in `go.mod`, the types in `@types/node` and the build stages'
-  base image tags each describe one decision spread across several files, so
-  each is grouped and moved by a person.
+- **A Go minor**, which is a language release.
+- **The tags of the runtime base and the Alpine stage.** The musl libraries are
+  copied from one onto the other, so both have to be the same Alpine release, and
+  no check compares them.
 - **The bundled `claude` executable**, at every update type. The ride
   analysis's contract rests on what it does, and no test here asks it anything.
-- **A published advisory.** These ignore the release-age hold and the
-  concurrency limits, and are read rather than merged.
 
-Nothing is automerged until its release has been public for three days, and a
-major until fourteen.
+A published advisory automerges under the same exceptions, and ignores the
+release-age hold and the concurrency limits. The `Security` check audits the
+whole tree, so while one is open it can fail every other pull request too.
+
+Nothing else is automerged until its release has been public for three days, and
+a major until fourteen. The images from `dhi.io` are the exception: that registry
+publishes no release dates, so there is no age to wait for.
 
 The base images are covered, and their digests automerge. A hardened base image
 is rebuilt against current system packages, and a pull request that changes the
@@ -551,13 +565,13 @@ Dockerfile builds the image and starts it under the container smoke test. Each
 changes nothing about which image is built on; it records the stream the digest
 came from, without which the next digest offered would be `latest`'s.
 
-A tag change is offered too, but it does not arrive on its own: the Node and Go
-base image tags are grouped with the toolchain entries they have to agree with,
-so moving to a new compiler or runtime is one pull request that changes
-`.mise.toml`, `go.mod` and the `Dockerfile` together, and a person reads it.
-Those tags name the exact patch, so every toolchain move is such a change; no
-patch is small enough to slip past the group by leaving the tag it already
-matched.
+A tag change is offered too. The Node and Go base image tags are grouped with the
+toolchain entries they have to agree with, so moving to a new compiler or runtime
+is one pull request that changes `.mise.toml`, `go.mod` and the `Dockerfile`
+together. Those tags name the exact patch, so every toolchain move is such a
+change. A Go patch and a Node update within its major automerge. When the base
+image is published later than the release it follows, its tag arrives in a second
+pull request.
 
 **An automerged update reaches production.** A merge to the default branch that
 touches an input of the image publishes it, and the deployment follows the

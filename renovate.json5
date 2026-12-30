@@ -13,7 +13,12 @@
   // runs the browser suite and the coverage job, so the two limits below are
   // what keeps that from becoming a stampede — a trickle, not a queue that
   // empties all at once on a Monday.
-  prConcurrentLimit: 5,
+  //
+  // An open pull request holds its slot until it closes, whoever it is waiting
+  // for. Five that waited for a person once stopped every other update for three
+  // months, which is why whatever does not automerge below also sets
+  // `dependencyDashboardApproval`: it waits on the dashboard, not in a slot.
+  prConcurrentLimit: 10,
   prHourlyLimit: 2,
   rebaseWhen: "behind-base-branch",
 
@@ -48,12 +53,12 @@
   postUpdateOptions: ["gomodTidy"],
 
   // A published advisory is the one case where waiting is worse than moving, so
-  // these skip the release-age hold and the concurrency limits. They are not
-  // automerged: something is already known to be wrong, so a human reads it.
+  // these skip the release-age hold and the concurrency limits. `automerge` is
+  // left unset on purpose: this block overrides every package rule, so a value
+  // here would also merge a major or the map stack.
   vulnerabilityAlerts: {
     enabled: true,
     minimumReleaseAge: null,
-    automerge: false,
     labels: ["dependencies", "security"],
   },
   osvVulnerabilityAlerts: true,
@@ -116,7 +121,56 @@
       ],
       matchUpdateTypes: ["major"],
       automerge: false,
+      dependencyDashboardApproval: true,
       minimumReleaseAge: "14 days",
+    },
+
+    {
+      description: [
+        "Except for tools that only check the code: none reaches the image, and ",
+        "a new major that breaks one turns the gate red. Scanners are left out, ",
+        "since one that stops finding things still passes.",
+      ],
+      matchPackageNames: [
+        "@biomejs/biome",
+        "@storybook/**",
+        "@testing-library/**",
+        "@vitest/**",
+        "actionlint",
+        "jsdom",
+        "markdownlint-cli2",
+        "prek",
+        "shellcheck",
+        "storybook",
+        "vitest",
+        "yamlfmt",
+      ],
+      matchUpdateTypes: ["major"],
+      automerge: true,
+      dependencyDashboardApproval: false,
+    },
+
+    {
+      description: [
+        "dhi.io publishes no release timestamps, and Renovate holds an update ",
+        "without one forever when a release age is set. That kept every base ",
+        "image out of its pull request, the toolchain groups below included.",
+      ],
+      matchDatasources: ["docker"],
+      matchPackageNames: ["dhi.io/**"],
+      minimumReleaseAgeBehaviour: "timestamp-optional",
+    },
+
+    {
+      description: [
+        "The runtime base and the Alpine stage its musl libraries are copied ",
+        "from have to be the same Alpine release, which no check compares. ",
+        "Their digests automerge; a tag is moved by a person, on both at once.",
+      ],
+      matchPackageNames: ["dhi.io/static", "dhi.io/alpine-base"],
+      matchUpdateTypes: ["major", "minor", "patch"],
+      automerge: false,
+      dependencyDashboardApproval: true,
     },
 
     {
@@ -129,6 +183,7 @@
       matchPackageNames: ["maplibre-gl", "react-map-gl"],
       groupName: "map stack",
       automerge: false,
+      dependencyDashboardApproval: true,
       addLabels: ["area:ui"],
     },
 
@@ -137,23 +192,39 @@
         "The Go toolchain moves in one place or it is inconsistent: .mise.toml ",
         "pins the compiler, go.mod names the language version, and the ",
         "Dockerfile builds on a matching base image tag. Grouped so they travel ",
-        "together in one pull request, and never automerged — it is what ",
-        "everything else is built with.",
+        "together in one pull request. Patches automerge, and are split from ",
+        "minors so that a waiting 1.x does not hide them: a standard library ",
+        "advisory fails the gate for every pull request until one lands.",
       ],
       matchDepNames: ["go", "golang", "dhi.io/golang"],
       groupName: "Go toolchain",
+      separateMinorPatch: true,
+    },
+
+    {
+      description: "The go directive only moves when asked to; its default is to stay put.",
+      matchManagers: ["gomod"],
+      matchDepNames: ["go"],
+      rangeStrategy: "bump",
+    },
+
+    {
+      description: "A Go minor is a language release, so a person reads it like a major.",
+      matchDepNames: ["go", "golang", "dhi.io/golang"],
+      matchUpdateTypes: ["minor"],
       automerge: false,
+      dependencyDashboardApproval: true,
     },
 
     {
       description: [
         "And likewise Node: .mise.toml pins the runtime CI and every ",
         "contributor use, @types/node has to describe that same major, and the ",
-        "webui build stage builds on a matching base image tag.",
+        "webui build stage builds on a matching base image tag. Node builds the ",
+        "bundle and never reaches the image, so only its majors wait.",
       ],
       matchDepNames: ["node", "@types/node", "dhi.io/node"],
       groupName: "Node runtime",
-      automerge: false,
     },
 
     {
@@ -172,12 +243,18 @@
       ],
       matchDepNames: ["@anthropic-ai/claude-code"],
       automerge: false,
+      dependencyDashboardApproval: true,
     },
 
     {
-      description: "Lock file refreshes are mechanical and fully covered by the gate.",
+      description: [
+        "Lock file refreshes are mechanical and fully covered by the gate. They ",
+        "are also the only way an advisory in a transitive npm package gets ",
+        "fixed, so they do not queue for a slot.",
+      ],
       matchUpdateTypes: ["lockFileMaintenance"],
       automerge: true,
+      prConcurrentLimit: 0,
     },
   ],
 }
