@@ -96,7 +96,7 @@ describe("SyncControls", () => {
     renderControls(
       status({
         state: "running",
-        active: { phase: "targets", targets: 2, routes: { current: 11, pending: 1 } },
+        active: { phase: "targets", targets: 2, routes: { current: 11, pending: 1, withheld: 0 } },
       }),
     );
 
@@ -109,7 +109,10 @@ describe("SyncControls", () => {
   // moment the operator who pressed the button is looking at.
   it("says a run has been accepted before either half starts", () => {
     renderControls(
-      status({ state: "queued", active: { targets: 1, routes: { current: 0, pending: 0 } } }),
+      status({
+        state: "queued",
+        active: { targets: 1, routes: { current: 0, pending: 0, withheld: 0 } },
+      }),
     );
 
     expect(screen.getByText("Starting")).toBeInTheDocument();
@@ -124,7 +127,7 @@ describe("SyncControls", () => {
         active: {
           startsAt: "2026-08-18T06:05:00Z",
           targets: 1,
-          routes: { current: 3, pending: 1 },
+          routes: { current: 3, pending: 1, withheld: 0 },
         },
       }),
     );
@@ -511,9 +514,9 @@ describe("activeSummary", () => {
   // The instant is what makes a delay worth reporting, but a service that did
   // not give one is still waiting rather than idle.
   it("says a held-back run is waiting when nothing said until when", () => {
-    expect(activeSummary("delayed", { targets: 1, routes: { current: 1, pending: 1 } })).toBe(
-      "Waiting to start · 1 of 2 routes across 1 target",
-    );
+    expect(
+      activeSummary("delayed", { targets: 1, routes: { current: 1, pending: 1, withheld: 0 } }),
+    ).toBe("Waiting to start · 1 of 2 routes across 1 target");
   });
 });
 

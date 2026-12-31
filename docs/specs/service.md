@@ -554,8 +554,8 @@ The read-only JSON surface is small:
   aggregate counts, target authorisation state, the
   last run of each half, and how much of the library carries a current surface
   classification together with which map build it was read from. It also reports
-  whether every stored route at its current revision has reached every configured
-  target: one convergence word, safe aggregate current and pending counts, and
+  whether every stored route at its current revision, except those of a library
+  kept off Wahoo, has reached every configured target: one convergence word, safe aggregate current, pending and withheld counts, and
   the last reconciliation result per target, plus one overall answer that is true
   only when every target is current. A non-admin subject's answer names only
   their own target — zero or one, never another's — and the overall answer is

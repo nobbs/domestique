@@ -57,7 +57,7 @@ describe("the account link", () => {
       id: "rider-a",
       authorisation: "not_authorized",
       convergence: "unauthorized",
-      routes: { current: 0, pending: 4 },
+      routes: { current: 0, pending: 4, withheld: 0 },
     };
     renderPill(false, { ...IDLE_STATUS, targets: [unconnected] });
 
@@ -75,7 +75,7 @@ const TARGET: TargetStatus = {
   id: "admin",
   authorisation: "authorized",
   convergence: "current",
-  routes: { current: 0, pending: 0 },
+  routes: { current: 0, pending: 0, withheld: 0 },
 };
 const RIDERS: Status = {
   ...IDLE_STATUS,

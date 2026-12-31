@@ -156,6 +156,7 @@ func (h *Handler) GetStatus(writer http.ResponseWriter, request *http.Request) {
 		targets = append(targets, status)
 		allRoutes.Current += routes.Current
 		allRoutes.Pending += routes.Pending
+		allRoutes.Withheld += routes.Withheld
 		ready = ready && authorization == authorizedState
 		// Overall convergence is the conjunction, so one lagging slot is enough
 		// to say the library is not everywhere it belongs.

@@ -37,9 +37,10 @@ function stagesSummary(target: TargetStatus): string {
     target.routes.pending === 0
       ? `All ${target.routes.current} ${target.routes.current === 1 ? "route" : "routes"}`
       : `${target.routes.current} of ${target.routes.current + target.routes.pending} routes`;
+  const withheld = target.routes.withheld > 0 ? `${target.routes.withheld} kept off Wahoo` : null;
   const written = target.lastRun ? `written ${formatTimestamp(target.lastRun.completedAt)}` : null;
 
-  return written ? `${held} · ${written}` : held;
+  return [held, withheld, written].filter(Boolean).join(" · ");
 }
 
 /**
