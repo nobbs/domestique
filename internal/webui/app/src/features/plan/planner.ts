@@ -648,6 +648,33 @@ function apply(state: PlannerState, next: PlannerSnapshot): PlannerState {
   };
 }
 
+type SnapAction = Extract<PlannerAction, { type: "snap" }>;
+
+function standsAt(waypoint: PlanWaypoint, place: PlanWaypoint): boolean {
+  return waypoint.longitude === place.longitude && waypoint.latitude === place.latitude;
+}
+
+/** The waypoints with the snapped one on the road; the same array when it is not among them. */
+function withSnap(waypoints: PlannerWaypoint[], { id, from, waypoint }: SnapAction) {
+  const at = waypoints.findIndex((entry) => entry.id === id && standsAt(entry, from));
+
+  return at < 0
+    ? waypoints
+    : waypoints.map((entry, index) =>
+        index === at ? { ...entry, ...unwrapped(waypoint), id } : entry,
+      );
+}
+
+/** The snapshots as if the snap had landed at once, so undo and redo never bring back the off-road position. */
+function snapshotsWithSnap(snapshots: PlannerSnapshot[], action: SnapAction): PlannerSnapshot[] {
+  const snapped = snapshots.map((entry) => {
+    const waypoints = withSnap(entry.waypoints, action);
+    return waypoints === entry.waypoints ? entry : { ...entry, waypoints };
+  });
+
+  return snapped.some((entry, index) => entry !== snapshots[index]) ? snapped : snapshots;
+}
+
 /** Where a point falls against a route: the leg it is nearest, and how far along it. */
 interface LegPosition {
   /** The index the point would be inserted at: the end of its leg, or past the finish. */
@@ -809,19 +836,17 @@ export function plannerReducer(state: PlannerState, action: PlannerAction): Plan
       // Settles a waypoint just placed onto the road beside it. It belongs to the
       // placing, so it rewrites the present rather than adding a step to undo.
       // A reply for a waypoint moved, or an id reused, since it was asked is stale.
-      const at = state.waypoints.findIndex(
-        (waypoint) =>
-          waypoint.id === action.id &&
-          waypoint.longitude === action.from.longitude &&
-          waypoint.latitude === action.from.latitude,
-      );
-      if (at < 0) {
+      const present = state.waypoints.find((waypoint) => waypoint.id === action.id);
+      if (present && !standsAt(present, action.from)) {
         return state;
       }
-      const waypoints = [...state.waypoints];
-      waypoints[at] = { ...waypoints[at], ...unwrapped(action.waypoint), id: action.id };
+      const waypoints = withSnap(state.waypoints, action);
+      const past = snapshotsWithSnap(state.past, action);
+      const future = snapshotsWithSnap(state.future, action);
 
-      return { ...state, waypoints };
+      return waypoints === state.waypoints && past === state.past && future === state.future
+        ? state
+        : { ...state, waypoints, past, future };
     }
     case "delete":
       return state.waypoints[action.index]

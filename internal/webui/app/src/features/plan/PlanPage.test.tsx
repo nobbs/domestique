@@ -1926,6 +1926,33 @@ describe("PlanPage", () => {
     expect(drawn()).toEqual([true]);
     expect(waypointRows()[1]).not.toMatch(/km/);
   });
+
+  it("drops a pressed waypoint and its legs once the press is let go of off the map", () => {
+    const { container } = renderPage();
+    const map = screen.getByRole("button", { name: "Plan route map" });
+    const ghost = () => container.querySelector(".opacity-60.rounded-full");
+    const drawnLegs = () =>
+      JSON.parse(screen.getByTestId("plan-transition").dataset.geometry ?? "{}").features;
+    fireEvent.click(map);
+    mapPoint.value = { longitude: 8.1, latitude: 49.1 };
+
+    fireEvent.mouseDown(map);
+    expect(ghost()).not.toBeNull();
+    fireEvent.mouseUp(document.body);
+    act(() => vi.advanceTimersByTime(0));
+
+    expect(ghost()).toBeNull();
+    expect(drawnLegs()).toEqual([]);
+    expect(waypointRows()).toHaveLength(1);
+
+    fireEvent.mouseDown(map);
+    fireEvent.mouseUp(map);
+    // The ghost stands until the click that follows, so nothing blinks between them.
+    expect(ghost()).not.toBeNull();
+    fireEvent.click(map);
+    expect(ghost()).toBeNull();
+    expect(waypointRows()).toHaveLength(2);
+  });
 });
 
 describe("avoidRadiusTo", () => {

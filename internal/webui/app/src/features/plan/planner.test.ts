@@ -389,12 +389,41 @@ describe("plannerReducer", () => {
     expect(plannerReducer(snapped, { type: "undo" }).waypoints).toHaveLength(1);
   });
 
-  it("ignores a snap for a waypoint that is already gone", () => {
-    const placed = reduce({ type: "append", waypoint: first });
-    const deleted = plannerReducer(placed, { type: "delete", index: 0 });
+  it("keeps a waypoint on the road through undo and redo when its snap lands after the next placing", () => {
+    const onRoad = { longitude: 8.0003, latitude: 49.0002 };
+    const placed = reduce(
+      { type: "append", waypoint: first },
+      { type: "append", waypoint: second },
+    );
+    const snapped = plannerReducer(placed, { type: "snap", id: 0, from: first, waypoint: onRoad });
 
-    expect(plannerReducer(deleted, { type: "snap", id: 0, from: first, waypoint: second })).toBe(
-      deleted,
+    const undone = plannerReducer(snapped, { type: "undo" });
+    expect(undone.waypoints).toEqual([{ id: 0, ...onRoad }]);
+    expect(plannerReducer(undone, { type: "redo" }).waypoints).toEqual([
+      { id: 0, ...onRoad },
+      { id: 1, ...second },
+    ]);
+  });
+
+  it("snaps a waypoint that only history still holds, so bringing it back finds it on the road", () => {
+    const onRoad = { longitude: 8.0003, latitude: 49.0002 };
+    const placed = reduce({ type: "append", waypoint: first });
+    const snap = { type: "snap", id: 0, from: first, waypoint: onRoad } as const;
+
+    const undone = plannerReducer(plannerReducer(placed, { type: "undo" }), snap);
+    expect(undone.waypoints).toEqual([]);
+    expect(plannerReducer(undone, { type: "redo" }).waypoints).toEqual([{ id: 0, ...onRoad }]);
+
+    const deleted = plannerReducer(plannerReducer(placed, { type: "delete", index: 0 }), snap);
+    expect(deleted.waypoints).toEqual([]);
+    expect(plannerReducer(deleted, { type: "undo" }).waypoints).toEqual([{ id: 0, ...onRoad }]);
+  });
+
+  it("ignores a snap for a waypoint neither the plan nor its history holds", () => {
+    const placed = reduce({ type: "append", waypoint: first });
+
+    expect(plannerReducer(placed, { type: "snap", id: 7, from: first, waypoint: second })).toBe(
+      placed,
     );
   });
 
