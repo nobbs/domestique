@@ -1,3 +1,8 @@
+# Not self-hosted: GitHub's own image, newer than actionlint's list of labels.
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04
+
 paths:
   .github/workflows/ci.yml:
     ignore:
