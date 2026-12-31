@@ -7,6 +7,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { getReversePlaceQueryOptions } from "../../api/generated";
 import { webUIConfigQuery } from "../../api/queries";
+import { ApiError } from "../../api/request";
 import type { Place } from "../../api/types";
 
 /** About eleven metres: finer than two waypoints anyone would call one place. */
@@ -25,6 +26,13 @@ export function usePlaceName(latitude: number, longitude: number): string {
     // A place does not move, and the answer is already held by the service.
     staleTime: Number.POSITIVE_INFINITY,
     retry: false,
+    // The geocoder is being left alone for a while: ask once it is over, so a
+    // waypoint gets its name without the page being opened again.
+    refetchInterval: (query) => {
+      const { error } = query.state;
+
+      return error instanceof ApiError && error.retryAfter ? error.retryAfter * 1000 : false;
+    },
   });
 
   return place.data ?? "";

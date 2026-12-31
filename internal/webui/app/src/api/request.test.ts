@@ -100,6 +100,33 @@ describe("domestiqueBinaryRequest", () => {
   });
 });
 
+describe("ApiError.retryAfter", () => {
+  it.each([
+    ["90", 90],
+    ["0", undefined],
+    ["Thu, 01 Jan 2026 00:00:00 GMT", undefined],
+    [null, undefined],
+  ])("reads a Retry-After of %s as %s", async (header, expected) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ error: { code: "geocoding_paused", message: "later" } }), {
+            status: 503,
+            headers: header === null ? {} : { "Retry-After": header },
+          }),
+      ),
+    );
+
+    const error = await domestiqueRequest("/v1/places/reverse", { method: "GET" }).catch(
+      (caught: unknown) => caught,
+    );
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).retryAfter).toBe(expected);
+  });
+});
+
 describe("unwrap", () => {
   it("reads the body out of domestiqueRequest's own envelope", () => {
     expect(

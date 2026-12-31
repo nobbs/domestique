@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -65,6 +66,19 @@ type Places interface {
 	// Search biases towards near where it is non-nil.
 	Search(ctx context.Context, query string, near *PlaceNear) ([]PlaceMatch, error)
 }
+
+// PlacesPausedError is a Places call refused because the geocoder asked for
+// fewer: it will be asked nothing before RetryAfter has passed.
+type PlacesPausedError struct {
+	Cause      error
+	RetryAfter time.Duration
+}
+
+func (e *PlacesPausedError) Error() string {
+	return fmt.Sprintf("the geocoder is paused for %s: %v", e.RetryAfter.Round(time.Second), e.Cause)
+}
+
+func (e *PlacesPausedError) Unwrap() error { return e.Cause }
 
 // PlaceNear is the point a place search is biased towards.
 type PlaceNear struct {

@@ -57,11 +57,11 @@ func (p modelPace) Predict(points []route.Point) (movingSeconds float64, cumulat
 // newPlaceNamer builds the geocoder the planner names waypoints and searches
 // for places with, when planning.photon_url is set. A nil result is the shape a
 // build without one takes: waypoints read as coordinates, and nothing searches.
-func newPlaceNamer(settings *config.Settings) (httpapi.Places, error) {
+func newPlaceNamer(settings *config.Settings, names photon.Names) (httpapi.Places, error) {
 	if !settings.Planning.Enabled() || settings.Planning.PhotonURL == "" {
 		return nil, nil //nolint:nilnil // an absent geocoder is a configuration, not a failure
 	}
-	client, err := photon.New(&photon.Options{BaseURL: settings.Planning.PhotonURL})
+	client, err := photon.New(&photon.Options{BaseURL: settings.Planning.PhotonURL, Names: names})
 	if err != nil {
 		return nil, fmt.Errorf("creating Photon client: %w", err)
 	}
@@ -74,6 +74,25 @@ type photonPlaces struct{ *photon.Client }
 
 var _ httpapi.Places = photonPlaces{}
 
+func (p photonPlaces) Reverse(ctx context.Context, latitude, longitude float64) (string, error) {
+	name, err := p.Client.Reverse(ctx, latitude, longitude)
+	if err != nil {
+		return "", placesFailure("naming a coordinate with Photon", err)
+	}
+
+	return name, nil
+}
+
+// placesFailure tells the HTTP port when Photon is being left alone, and for how
+// long; every other failure passes through as it is.
+func placesFailure(what string, err error) error {
+	if failure := (*photon.Error)(nil); errors.As(err, &failure) && failure.Category == photon.FailureLimited {
+		err = &httpapi.PlacesPausedError{Cause: err, RetryAfter: failure.RetryAfter}
+	}
+
+	return fmt.Errorf("%s: %w", what, err)
+}
+
 func (p photonPlaces) Search(
 	ctx context.Context, query string, near *httpapi.PlaceNear,
 ) ([]httpapi.PlaceMatch, error) {
@@ -83,7 +102,7 @@ func (p photonPlaces) Search(
 	}
 	found, err := p.Client.Search(ctx, query, bias)
 	if err != nil {
-		return nil, fmt.Errorf("searching Photon: %w", err)
+		return nil, placesFailure("searching Photon", err)
 	}
 	matches := make([]httpapi.PlaceMatch, len(found))
 	for index, place := range found {

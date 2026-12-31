@@ -3,10 +3,12 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -225,6 +227,38 @@ func TestReversePlaceAnswersAGeocoderFailureAsBadGateway(t *testing.T) {
 	require.Equal(t, http.StatusBadGateway, recorder.Code, recorder.Body.String())
 	assert.Contains(t, recorder.Body.String(), codeGeocodingFailed)
 	assert.NotContains(t, recorder.Body.String(), "unreachable", "the geocoder's own error stays in the log")
+}
+
+func TestPlacesAnswerAPausedGeocoderWithWhenToAskAgain(t *testing.T) {
+	t.Parallel()
+
+	for pause, expected := range map[time.Duration]string{
+		89500 * time.Millisecond: "90",
+		time.Nanosecond:          "1",
+		0:                        "1",
+	} {
+		failure := fmt.Errorf("asking: %w", &PlacesPausedError{Cause: errors.New("photon: limited"), RetryAfter: pause})
+		handler := placesHandler(t, newFakeSessions(), &fakePlaces{err: failure})
+		for _, target := range []string{reversePath, searchPath} {
+			recorder := httptest.NewRecorder()
+			handler.ServeHTTP(recorder, authenticatedRequest(http.MethodGet, target))
+
+			require.Equal(t, http.StatusServiceUnavailable, recorder.Code, recorder.Body.String())
+			assert.Equal(t, expected, recorder.Header().Get("Retry-After"))
+			assert.Contains(t, recorder.Body.String(), codeGeocodingPaused)
+			assert.NotContains(t, recorder.Body.String(), "photon", "the geocoder's own error stays in the log")
+		}
+	}
+}
+
+func TestPlacesPausedErrorKeepsItsCause(t *testing.T) {
+	t.Parallel()
+
+	cause := errors.New("photon: limited")
+	failure := &PlacesPausedError{Cause: cause, RetryAfter: time.Minute}
+
+	require.ErrorIs(t, failure, cause)
+	assert.EqualError(t, failure, "the geocoder is paused for 1m0s: photon: limited")
 }
 
 func TestReversePlaceIsAdminOnly(t *testing.T) {

@@ -1546,6 +1546,11 @@ export type TaskInProgressResponse = Error;
 export type ProviderUnavailableResponse = Error;
 
 /**
+ * Local state is unavailable, or the geocoder asked for fewer requests and is being left alone. The latter carries the code `geocoding_paused` and a Retry-After.
+ */
+export type PlacesUnavailableResponse = Error;
+
+/**
  * The If-Match version no longer matches what is stored.
  */
 export type PreconditionFailedResponse = Error;
@@ -6571,7 +6576,7 @@ export type reversePlaceResponse502 = {
 };
 
 export type reversePlaceResponse503 = {
-  data: UnavailableResponse;
+  data: PlacesUnavailableResponse;
   status: 503;
 };
 
@@ -6629,7 +6634,7 @@ export const getReversePlaceQueryKey = (params?: ReversePlaceParams) => {
       | ForbiddenResponse
       | NotFoundResponse
       | ProviderUnavailableResponse
-      | UnavailableResponse
+      | PlacesUnavailableResponse
     >
   >;
 };
@@ -6642,7 +6647,7 @@ export const getReversePlaceQueryOptions = <
     | ForbiddenResponse
     | NotFoundResponse
     | ProviderUnavailableResponse
-    | UnavailableResponse
+    | PlacesUnavailableResponse
   >,
 >(
   params: ReversePlaceParams,
@@ -6672,7 +6677,7 @@ export type ReversePlaceQueryError = ErrorType<
   | ForbiddenResponse
   | NotFoundResponse
   | ProviderUnavailableResponse
-  | UnavailableResponse
+  | PlacesUnavailableResponse
 >;
 
 /** What the place at a coordinate is called, for naming a plan's waypoints where a pair of coordinates says nothing. Answers an absent name where the geocoder knows of no place there, which is an answer and not a failure. Registered only where a geocoder is configured; absent, the address is not served at all. */
@@ -6684,7 +6689,7 @@ export function useReversePlace<
     | ForbiddenResponse
     | NotFoundResponse
     | ProviderUnavailableResponse
-    | UnavailableResponse
+    | PlacesUnavailableResponse
   >,
 >(
   params: ReversePlaceParams,
@@ -6713,7 +6718,7 @@ export function useReversePlace<
     | ForbiddenResponse
     | NotFoundResponse
     | ProviderUnavailableResponse
-    | UnavailableResponse
+    | PlacesUnavailableResponse
   >,
 >(
   params: ReversePlaceParams,
@@ -6742,7 +6747,7 @@ export function useReversePlace<
     | ForbiddenResponse
     | NotFoundResponse
     | ProviderUnavailableResponse
-    | UnavailableResponse
+    | PlacesUnavailableResponse
   >,
 >(
   params: ReversePlaceParams,
@@ -6763,7 +6768,7 @@ export function useReversePlace<
     | ForbiddenResponse
     | NotFoundResponse
     | ProviderUnavailableResponse
-    | UnavailableResponse
+    | PlacesUnavailableResponse
   >,
 >(
   params: ReversePlaceParams,
@@ -6815,7 +6820,7 @@ export type searchPlacesResponse502 = {
 };
 
 export type searchPlacesResponse503 = {
-  data: UnavailableResponse;
+  data: PlacesUnavailableResponse;
   status: 503;
 };
 
@@ -6873,7 +6878,7 @@ export const getSearchPlacesQueryKey = (params?: SearchPlacesParams) => {
       | ForbiddenResponse
       | NotFoundResponse
       | ProviderUnavailableResponse
-      | UnavailableResponse
+      | PlacesUnavailableResponse
     >
   >;
 };
@@ -6886,7 +6891,7 @@ export const getSearchPlacesQueryOptions = <
     | ForbiddenResponse
     | NotFoundResponse
     | ProviderUnavailableResponse
-    | UnavailableResponse
+    | PlacesUnavailableResponse
   >,
 >(
   params: SearchPlacesParams,
@@ -6916,7 +6921,7 @@ export type SearchPlacesQueryError = ErrorType<
   | ForbiddenResponse
   | NotFoundResponse
   | ProviderUnavailableResponse
-  | UnavailableResponse
+  | PlacesUnavailableResponse
 >;
 
 /** The places whose name or address matches a query, for adding a plan's waypoints by name. Nearest to the given point first where one is given; the point biases the answer and never confines it. No match is an empty list, not a failure. Registered only where a geocoder is configured; absent, the address is not served at all. */
@@ -6928,7 +6933,7 @@ export function useSearchPlaces<
     | ForbiddenResponse
     | NotFoundResponse
     | ProviderUnavailableResponse
-    | UnavailableResponse
+    | PlacesUnavailableResponse
   >,
 >(
   params: SearchPlacesParams,
@@ -6957,7 +6962,7 @@ export function useSearchPlaces<
     | ForbiddenResponse
     | NotFoundResponse
     | ProviderUnavailableResponse
-    | UnavailableResponse
+    | PlacesUnavailableResponse
   >,
 >(
   params: SearchPlacesParams,
@@ -6986,7 +6991,7 @@ export function useSearchPlaces<
     | ForbiddenResponse
     | NotFoundResponse
     | ProviderUnavailableResponse
-    | UnavailableResponse
+    | PlacesUnavailableResponse
   >,
 >(
   params: SearchPlacesParams,
@@ -7007,7 +7012,7 @@ export function useSearchPlaces<
     | ForbiddenResponse
     | NotFoundResponse
     | ProviderUnavailableResponse
-    | UnavailableResponse
+    | PlacesUnavailableResponse
   >,
 >(
   params: SearchPlacesParams,

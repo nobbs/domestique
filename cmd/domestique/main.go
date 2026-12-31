@@ -290,7 +290,7 @@ func run(ctx context.Context) error {
 		return fmt.Errorf("creating the basemap style reader: %w", err)
 	}
 
-	placeNamer, err := newPlaceNamer(settings)
+	placeNamer, err := newPlaceNamer(settings, store)
 	if err != nil {
 		return fmt.Errorf("configuring the geocoder: %w", err)
 	}

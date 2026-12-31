@@ -958,7 +958,8 @@ The read-only JSON surface is small:
   absent name where Photon knows of nowhere there, which open country
   legitimately is; it is registered only where `planning.photon_url` is
   configured, otherwise `404`, and a lookup Photon refuses or cannot answer is
-  `502` carrying a category and nothing of its response. Snap moves a planned
+  `502` carrying a category and nothing of its response. A name already kept
+  is answered without asking Photon, paused or not. Snap moves a planned
   waypoint onto the point of the nearest way the local surface map holds,
   within 50 m — twice the surface matcher's own radius, because a click on a
   map is coarser than a GPS fix — answering the coordinate unmoved where
@@ -978,6 +979,19 @@ The read-only JSON surface is small:
   `400`, and a search Photon refuses or cannot answer is `502` carrying a
   category alone. Neither the query nor the point is logged, and nothing
   about a search is cached by the service.
+
+  **Pausing the geocoder.** After Photon
+  answers `429`, neither endpoint asks it anything for as long as its
+  `Retry-After` says, up to a day, or for one minute where it gives no usable
+  time. The first call after that goes through as a test while any others wait
+  for its outcome. An answer returns everything to normal; another `429` pauses
+  for twice as long as before, up to 15 minutes, or for as long as Photon asks
+  where that is longer; no answer, or a `5xx`, leaves the next call to be the
+  test. Calls already sent when a `429` arrives cannot be taken back, but their
+  own refusals do not lengthen the pause as a refused test does. A call refused
+  by a pause is `503` with the code `geocoding_paused` and a `Retry-After` in
+  whole seconds, which the planner waits out before asking for a missing
+  waypoint name again. The pause is held in memory, so a restart ends it.
 - `GET /v1/weather` returns an hourly forecast for up to 48 repeated `point`
   values, so the page can show a ride's weather without reaching Open-Meteo
   itself. Each `point` is `latitude,longitude,time`: decimal-degree latitude
@@ -1298,7 +1312,9 @@ A SQLite database on a Docker volume stores:
 - the activities the rider's account listed when it was last read in full, and
   when that reading was taken, kept apart from the activities themselves so a
   poll can tell what the account holds without reading its list again;
-- last successful source inventory and last sync outcome; and
+- last successful source inventory and last sync outcome;
+- what the geocoder called each waypoint coordinate it was asked about, bounded
+  as [configuration](configuration.md) states; and
 - expiring OAuth states.
 
 The database holds no plaintext credential or token. It is intentionally not

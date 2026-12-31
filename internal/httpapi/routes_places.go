@@ -1,6 +1,8 @@
 package httpapi
 
 import (
+	"errors"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -9,8 +11,27 @@ import (
 	openapi "github.com/nobbs/domestique/internal/httpapi/contract"
 )
 
-// The refusal only the place endpoint answers with.
-const codeGeocodingFailed = "geocoding_failed"
+// The refusals only the place endpoints answer with.
+const (
+	codeGeocodingFailed = "geocoding_failed"
+	codeGeocodingPaused = "geocoding_paused"
+)
+
+// placesFailed answers a geocoder failure. A pause says when it ends, so the
+// browser asks once more then rather than all the way through it.
+func (h *Handler) placesFailed(
+	writer http.ResponseWriter, request *http.Request, err error, logged, answered string,
+) {
+	logFailure(request, logged, err)
+	if paused := (*PlacesPausedError)(nil); errors.As(err, &paused) {
+		seconds := max(1, int(math.Ceil(paused.RetryAfter.Seconds())))
+		writer.Header().Set("Retry-After", strconv.Itoa(seconds))
+		h.error(writer, http.StatusServiceUnavailable, codeGeocodingPaused, "the geocoder asked for fewer requests; try again later")
+
+		return
+	}
+	h.error(writer, http.StatusBadGateway, codeGeocodingFailed, answered)
+}
 
 // ReversePlace names the place at a coordinate, for a planner that would
 // otherwise list a route as pairs of numbers. An unnamed place is a 200 with
@@ -28,8 +49,8 @@ func (h *Handler) ReversePlace(writer http.ResponseWriter, request *http.Request
 	if err != nil {
 		// The geocoder's own error stays in the log; the coordinate, being
 		// geometry, is logged nowhere.
-		logFailure(request, "naming a coordinate failed", err)
-		h.error(writer, http.StatusBadGateway, codeGeocodingFailed, "the geocoder could not name this coordinate")
+		h.placesFailed(writer, request, err,
+			"naming a coordinate failed", "the geocoder could not name this coordinate")
 
 		return
 	}
@@ -62,8 +83,8 @@ func (h *Handler) SearchPlaces(writer http.ResponseWriter, request *http.Request
 	}
 	matches, err := h.places.Search(request.Context(), query, near)
 	if err != nil {
-		logFailure(request, "searching for a place failed", err)
-		h.error(writer, http.StatusBadGateway, codeGeocodingFailed, "the geocoder could not search for this place")
+		h.placesFailed(writer, request, err,
+			"searching for a place failed", "the geocoder could not search for this place")
 
 		return
 	}
