@@ -2,7 +2,10 @@ package httpapi
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -54,6 +57,116 @@ func TestLoggedReportsFailuresWithoutRouteIDsOrQueries(t *testing.T) {
 	assert.InDelta(t, http.StatusInternalServerError, line["status"], 0)
 	assert.NotContains(t, output.String(), "abc123")
 	assert.NotContains(t, output.String(), "secret")
+}
+
+// loggedAnswer serves one request, whose browser may have left already, and
+// answers what was logged above Debug.
+func loggedAnswer(t *testing.T, handler *Handler, request *http.Request, status int, left bool) string {
+	t.Helper()
+	output := captureLog(t, slog.LevelInfo)
+	ctx, cancel := context.WithCancel(request.Context())
+	defer cancel()
+	if left {
+		cancel()
+	}
+
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request.WithContext(ctx))
+	require.Equal(t, status, response.Code, response.Body.String())
+
+	return output.String()
+}
+
+// Silence takes both a browser that left and a failure that is nothing but its
+// leaving. Either one alone is a fault worth a line.
+func TestOnlyAnAbandonedRequestIsNotLoggedAsAFailure(t *testing.T) {
+	cancelled := fmt.Errorf("reading: %w", context.Canceled)
+	for name, test := range map[string]struct {
+		handler func(*testing.T, error) *Handler
+		target  string
+		path    string
+		status  int
+	}{
+		"place": {
+			handler: func(t *testing.T, err error) *Handler {
+				t.Helper()
+
+				return placesHandler(t, newFakeSessions(), &fakePlaces{err: err})
+			},
+			target: reversePath, path: "/v1/places", status: http.StatusBadGateway,
+		},
+		"weather": {
+			handler: func(t *testing.T, err error) *Handler {
+				t.Helper()
+
+				return newHandlerWithWeather(t, &fakeWeather{ForecastFunc: func(
+					context.Context, []float64, []float64, time.Time, time.Time,
+				) ([]WeatherSeries, error) {
+					return nil, err
+				}})
+			},
+			target: "/v1/weather?point=50.11,8.68,2026-08-24T06:00:00Z",
+			path:   "/v1/weather", status: http.StatusBadGateway,
+		},
+		"rider": {
+			handler: func(t *testing.T, err error) *Handler {
+				t.Helper()
+				riders := riderState()
+				riders.riderSuggestionErr = err
+
+				return riderHandler(t, riders, "rider-a")
+			},
+			target: riderPath, path: "/v1/settings/rider", status: http.StatusServiceUnavailable,
+		},
+		"session": {
+			handler: func(t *testing.T, err error) *Handler {
+				t.Helper()
+				sessions := newFakeSessions()
+				sessions.verifyErr = err
+
+				return placesHandler(t, sessions, &fakePlaces{})
+			},
+			target: reversePath, path: "/v1/places", status: http.StatusServiceUnavailable,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			answer := func(cause error, left bool) string {
+				return loggedAnswer(t, test.handler(t, cause),
+					authenticatedRequest(http.MethodGet, test.target), test.status, left)
+			}
+
+			assert.Empty(t, answer(cancelled, true), "an abandoned request")
+			for when, logged := range map[string]string{
+				"a failure after the browser left": answer(errors.New("HTTP 500"), true),
+				"a timeout after the browser left": answer(context.DeadlineExceeded, true),
+				"a cancellation nobody asked for":  answer(cancelled, false),
+				"a failure the browser waits for":  answer(errors.New("HTTP 500"), false),
+			} {
+				assert.Contains(t, logged, `"level":"ERROR","msg":"request failed"`, when)
+				assert.Contains(t, logged, `"path":"`+test.path+`"`, when)
+			}
+		})
+	}
+}
+
+func TestAFailedPlaceLookupLogsItsCauseAfterTheBrowserLeft(t *testing.T) {
+	handler := placesHandler(t, newFakeSessions(), &fakePlaces{err: errors.New("photon: geocoder error")})
+
+	logged := loggedAnswer(t, handler, authenticatedRequest(http.MethodGet, reversePath), http.StatusBadGateway, true)
+
+	assert.Contains(t, logged, "photon: geocoder error")
+}
+
+// A handler that never says why it failed is logged, or a lost save would pass
+// in silence.
+func TestAFailedSaveIsLoggedAfterTheBrowserLeft(t *testing.T) {
+	riders := riderState()
+	riders.riderProfileWriteErr = context.Canceled
+	request := authenticatedRequestWithBody(http.MethodPut, riderPath, riderSubmission)
+
+	logged := loggedAnswer(t, riderHandler(t, riders, "rider-a"), request, http.StatusServiceUnavailable, true)
+
+	assert.Contains(t, logged, `"level":"ERROR","msg":"request failed"`)
 }
 
 func TestLoggedReportsSlowAnswers(t *testing.T) {
@@ -112,6 +225,10 @@ func TestPathClass(t *testing.T) {
 	assert.Equal(t, "/healthz", pathClass("/healthz"))
 	assert.Equal(t, "/auth/callback", pathClass("/auth/callback"))
 	assert.Equal(t, "/v1/routes", pathClass("/v1/routes/abc/geometry"))
+	assert.Equal(t, "/v1/settings", pathClass("/v1/settings"))
+	assert.Equal(t, "/v1/settings/rider", pathClass("/v1/settings/rider"))
+	assert.Equal(t, "/v1/settings/rider", pathClass("/v1/settings/rider/credentials/zwift"))
+	assert.Equal(t, "/v1/settings/sources", pathClass("/v1/settings/sources/veloplanner"))
 	assert.Equal(t, "/account/profile", pathClass("/account/profile"))
 	assert.Equal(t, "/admin/tasks", pathClass("/admin/tasks"))
 	assert.Equal(t, "/routes", pathClass("/routes/abc123/view"))

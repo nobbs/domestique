@@ -2,6 +2,7 @@ package openmeteo
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -287,6 +288,54 @@ func TestForecastOutlivesALeaderThatGivesUp(t *testing.T) {
 	_, err := client.Forecast(t.Context(), at, from, from)
 	require.NoError(t, err)
 	assert.EqualValues(t, 1, requests.Load(), "the follower must be served by the leader's fetch")
+}
+
+type logLines chan string
+
+// Write drops a line nobody asked for. The log package keeps writing here after
+// slog's default is restored, and must not block another test.
+func (l logLines) Write(line []byte) (int, error) {
+	select {
+	case l <- string(line):
+	default:
+	}
+
+	return len(line), nil
+}
+
+// The fetch outlives the callers that asked for it, so nobody but the fetch is
+// left to say that the provider failed.
+func TestForecastLogsAFailureItsCallerDidNotWaitFor(t *testing.T) {
+	// Setenv panics in a parallel test, which would see other tests' log lines.
+	t.Setenv("DOMESTIQUE_TEST_CAPTURES_LOG", "1")
+	lines := make(logLines, 1)
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(lines, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	arrived := make(chan struct{}, 1)
+	release := make(chan struct{})
+	server := httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		arrived <- struct{}{}
+		<-release
+		writeResponse(t, writer, http.StatusInternalServerError, `{}`)
+	}))
+	defer server.Close()
+	client := newTestClient(t, server)
+	from := time.Date(2026, 8, 24, 6, 0, 0, 0, time.UTC)
+	ctx, cancel := context.WithCancel(t.Context())
+	go func() {
+		<-arrived
+		cancel()
+	}()
+
+	_, err := client.Forecast(ctx, []Coordinate{{Latitude: 50.11, Longitude: 8.68}}, from, from)
+	require.ErrorIs(t, err, context.Canceled)
+	close(release)
+
+	line := <-lines
+	assert.Contains(t, line, "level=ERROR")
+	assert.Contains(t, line, "openmeteo: request returned HTTP 500")
+	assert.NotContains(t, line, "50.11")
 }
 
 func TestClientAbortsOnExceededTimeout(t *testing.T) {

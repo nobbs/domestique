@@ -70,6 +70,7 @@ func (h *Handler) writeRiderProfile(writer http.ResponseWriter, request *http.Re
 	ctx := request.Context()
 	profile, err := h.state.RiderProfile(ctx, identityOf(ctx).Subject)
 	if err != nil {
+		failedBy(request, err)
 		h.unavailable(writer)
 
 		return
@@ -78,6 +79,7 @@ func (h *Handler) writeRiderProfile(writer http.ResponseWriter, request *http.Re
 	// admin is still only their own: this path is never another rider's.
 	targetIDs, err := h.ownTargetIDs(ctx)
 	if err != nil {
+		failedBy(request, err)
 		h.unavailable(writer)
 
 		return
@@ -86,18 +88,21 @@ func (h *Handler) writeRiderProfile(writer http.ResponseWriter, request *http.Re
 		ctx, targetIDs, h.stoppingTypes, h.now().Add(-rider.SuggestionWindow),
 	)
 	if err != nil {
+		failedBy(request, err)
 		h.unavailable(writer)
 
 		return
 	}
 	credentials, err := h.state.RiderCredentials(ctx, identityOf(ctx).Subject)
 	if err != nil {
+		failedBy(request, err)
 		h.unavailable(writer)
 
 		return
 	}
 	zwiftFTP, zwiftReadAt, err := h.state.RiderZwiftFTP(ctx, identityOf(ctx).Subject)
 	if err != nil {
+		failedBy(request, err)
 		h.unavailable(writer)
 
 		return
