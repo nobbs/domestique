@@ -1118,7 +1118,9 @@ browser origin described above, and answer 403 without it.
   when the engine asked to be retried later or was too busy to answer, which
   includes a request it killed under load and one that outlasted this service's
   timeout, and `routing_failed` otherwise, and nothing of the engine's response.
-  A plan
+  The planner asks again for a preview answered `routing_busy` at most twice,
+  waiting longer each time, and drops the retry once the plan is edited; a trace
+  pauses instead. A plan
   carries no credential, no rider's data, and
   no geometry beyond the one the engine returned for its waypoints. These seven
   operations and the planning flag are in

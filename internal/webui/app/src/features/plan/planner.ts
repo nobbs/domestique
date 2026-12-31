@@ -52,6 +52,9 @@ export interface PlannerSeed {
   trace?: PlannerTrace;
 }
 
+/** How long each repeat of a preview a busy engine turned away waits: few and growing, since the engine is overloaded. */
+export const RETRY_WAITS_MS = [4_000, 12_000];
+
 /** The service refuses a plan with more waypoints than this. */
 export const MAX_PLAN_WAYPOINTS = 200;
 
