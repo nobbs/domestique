@@ -445,7 +445,10 @@ source-ID and stage-order sequence:
    revision.
 2. Update an owned Wahoo route when its source revision changed, or when the
    course the encoder now produces differs from the one recorded as uploaded —
-   a revised encoder rewrites every tracked route once, in place.
+   a revised encoder rewrites every tracked route once, in place. An owned
+   route with no mapping is adopted the same way: nothing says what its file
+   holds, so it is assumed stale, rewritten in place under its own Wahoo route
+   ID, and recorded only once that write succeeds.
 3. Recreate an unchanged desired route if its recorded Wahoo route vanished —
    a vanished route is one the reading did not return.
 4. Delete an owned target route only after all required creates and updates for
@@ -565,7 +568,10 @@ When state is absent or cannot be decrypted, sync is disabled until every
 target is authorised again. The first trusted inventory then reconciles by
 looking up the deterministic external IDs for currently desired routes:
 
-- a matching remote route may be adopted into fresh state;
+- a matching remote route is adopted into fresh state by rewriting it in place,
+  since the lost state was the only record of what its file holds. That costs one
+  request per route, and a run the quota ends resumes where it stopped, because
+  each route is recorded as its own rewrite succeeds;
 - a missing desired route may be created; and
 - no unmatched remote route may be deleted.
 
@@ -991,7 +997,8 @@ The implementation test suite must cover at least:
 - a pushed plan surviving a later full reconciliation with the source read
   switched off;
 - manual Wahoo route preservation;
-- state loss adopting matching desired external IDs without deleting unknown
+- state loss adopting matching desired external IDs by rewriting them in place,
+  leaving a route whose rewrite failed unrecorded, without deleting unknown
   routes;
 - each half running, and being triggered, without the other;
 - a single-target trigger reconciling only the named slot — keeping the same

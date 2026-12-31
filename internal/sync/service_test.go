@@ -91,12 +91,46 @@ func TestServiceAdoptsOwnedRoutesAfterStateLoss(t *testing.T) {
 	result := runBoth(t.Context(), service)
 	assert.Equal(t, OutcomeSucceeded, result.Outcome, "runBoth() outcome")
 	assert.Zero(t, result.Created, "created routes")
-	assert.Zero(t, result.Updated, "updated routes")
+	assert.Equal(t, 2, result.Updated, "updated routes")
 	assert.Zero(t, result.Deleted, "deleted routes")
 	key := keyFor(&desired)
 	for _, targetID := range []string{"a", "b"} {
-		assert.Containsf(t, state.mappings[targetID], key, "target %q did not adopt the existing route", targetID)
+		assert.Equalf(t, remoteID(targetID, 1), state.mappings[targetID][key].wahooRouteID,
+			"target %q did not adopt the existing route", targetID)
 	}
+	assert.Equal(t, []int64{remoteID("a", 1), remoteID("b", 1)}, target.updatedRouteIDs, "rewritten in place")
+	assert.Empty(t, target.deletedRouteIDs, "deleted routes")
+
+	rewindTokens(state)
+	assert.Zero(t, runBoth(t.Context(), service).Updated, "an adopted route was rewritten again")
+}
+
+// A run cut short while adopting records only what it rewrote, so the next one
+// continues there instead of taking an unknown file for current.
+func TestServiceResumesAdoptingAfterAFailedRewrite(t *testing.T) {
+	first := testStage(t, 1, 1, "current", "current-hash")
+	second := testStage(t, 2, 1, "current", "current-hash")
+	state := newFakeState("a")
+	target := newFakeTarget()
+	target.seedRoute("a", &first, remoteID("a", 1))
+	target.seedRoute("a", &second, remoteID("a", 2))
+	target.failUpdateRouteID = remoteID("a", 2)
+	service, err := New(
+		syncOptions(false, []Source{&fakeSource{stages: []route.Route{first, second}}}, "a"),
+		state, identityProcessor{}, &fakeEncoder{}, target, nil, nil,
+	)
+	require.NoError(t, err, "New()")
+
+	result := runBoth(t.Context(), service)
+	assert.Equal(t, FailureDestination, result.Failure, "runBoth() failure")
+	assert.Contains(t, state.mappings["a"], keyFor(&first), "the rewritten route")
+	assert.NotContains(t, state.mappings["a"], keyFor(&second), "a route whose rewrite failed was recorded as current")
+
+	target.failUpdateRouteID = 0
+	rewindTokens(state)
+	result = runBoth(t.Context(), service)
+	assert.Equal(t, OutcomeSucceeded, result.Outcome, "second runBoth() outcome")
+	assert.Equal(t, []int64{remoteID("a", 1), remoteID("a", 2)}, target.updatedRouteIDs, "each route rewritten once")
 	assert.Empty(t, target.deletedRouteIDs, "deleted routes")
 }
 
@@ -1417,6 +1451,7 @@ type fakeTarget struct {
 	updatedRouteIDs    []int64
 	refreshTokens      []string
 	nextRouteID        int64
+	failUpdateRouteID  int64
 	// listCalls counts reconciliation's route listings, so a test can assert that
 	// an unchanged library asks the target once per run rather than once per stage.
 	// clearCalls counts the clear's bulk delete separately: one counter for both
@@ -1490,7 +1525,7 @@ func (t *fakeTarget) CreateRoute(_ context.Context, accessToken string, stage *r
 }
 
 func (t *fakeTarget) UpdateRoute(_ context.Context, routeID int64, accessToken string, _ *route.Route, _ []byte) (updatedRouteID int64, err error) {
-	if accessToken == t.failUpdateAccess {
+	if accessToken == t.failUpdateAccess || routeID == t.failUpdateRouteID {
 		return 0, errDestination
 	}
 	t.updatedRouteIDs = append(t.updatedRouteIDs, routeID)

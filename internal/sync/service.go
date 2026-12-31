@@ -606,8 +606,8 @@ func (s *Service) reconcileTarget(
 }
 
 // applyStage brings one desired stage onto one target: created where the
-// target owns no copy, adopted where it owns an untracked one, rewritten where
-// the recorded copy is stale.
+// target owns no copy, rewritten in place where the recorded copy is stale or
+// the copy it owns is untracked.
 func (s *Service) applyStage(
 	ctx context.Context, targetID, accessToken string, stage *route.Route,
 	mappings map[route.Key]targetStage, owned map[string]int64, result *counts,
@@ -631,14 +631,9 @@ func (s *Service) applyStage(
 
 		return FailureNone
 	}
-	if !tracked {
-		if storeErr := s.storeTargetStage(ctx, targetID, stage, wahooRouteID); storeErr != nil {
-			return FailureState
-		}
-
-		return FailureNone
-	}
-	if recorded.sourceRevision == stage.Revision() && recorded.contentHash == encodedContentHash(stage) {
+	// What an untracked copy holds is unknown, so it is rewritten rather than
+	// recorded as current: a false record would keep a stale course for good.
+	if tracked && recorded.sourceRevision == stage.Revision() && recorded.contentHash == encodedContentHash(stage) {
 		if recorded.wahooRouteID != wahooRouteID {
 			if storeErr := s.storeTargetStage(ctx, targetID, stage, wahooRouteID); storeErr != nil {
 				return FailureState
