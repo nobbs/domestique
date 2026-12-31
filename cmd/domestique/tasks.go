@@ -949,7 +949,7 @@ func (s taskSurface) Request(name, argument string) bool {
 type taskStarter interface {
 	Trigger(ctx context.Context, name, argument string) bool
 	Holding(resource string) bool
-	NextRunAt(name string) (time.Time, bool)
+	FirstRunAt(name string) (time.Time, bool)
 }
 
 type syncReporter interface {
@@ -969,7 +969,7 @@ func syncSurface(
 		// and the task layer knows whether anything holds the inventory at all.
 		ActivityFunc: func() httpapi.SyncActivityState {
 			phase, _ := reporter.Running()
-			startsAt, _ := tasks.NextRunAt(taskSyncSource)
+			startsAt, _ := tasks.FirstRunAt(taskSyncSource)
 
 			return httpapi.SyncActivityState{
 				StartsAt: startsAt,
