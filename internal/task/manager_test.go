@@ -2644,3 +2644,27 @@ func TestARequestJoinsTheCopyAlreadyWaitingEvenWhenTheResourceIsFree(t *testing.
 		assert.NotEqual(t, string(Skipped), run.outcome, "a joined request left a refusal: %+v", run)
 	}
 }
+
+// What an attempt spends elsewhere is attributed by this name, a successor's
+// under its own rather than under the task that started the chain.
+func TestManagerNamesTheRunningTaskToItsRunner(t *testing.T) {
+	t.Parallel()
+
+	assert.Empty(t, Running(t.Context()), "Running() outside an attempt")
+
+	manager, _ := newTestManager(t)
+	var named []string
+	record := RunnerFunc(func(ctx context.Context, _ Invocation) Result {
+		named = append(named, Running(ctx))
+
+		return Result{Outcome: Succeeded}
+	})
+	require.NoError(t, manager.Register(&Definition{Name: "a", Run: record}), "Register(a)")
+	require.NoError(t, manager.Register(&Definition{Name: "b", Run: record, Follows: []string{"a"}}), "Register(b)")
+	require.NoError(t, manager.Resolve(), "Resolve()")
+
+	require.True(t, manager.Trigger(t.Context(), "a", ""), "Trigger()")
+	manager.Wait()
+
+	assert.Equal(t, []string{"a", "b"}, named)
+}

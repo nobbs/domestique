@@ -25,6 +25,7 @@ import (
 	"github.com/nobbs/domestique/internal/session"
 	"github.com/nobbs/domestique/internal/sqlite"
 	syncservice "github.com/nobbs/domestique/internal/sync"
+	"github.com/nobbs/domestique/internal/task"
 	"github.com/nobbs/domestique/internal/veloplanner"
 	"github.com/nobbs/domestique/internal/wahoo"
 	"github.com/nobbs/domestique/internal/wahoodevice"
@@ -83,6 +84,21 @@ func exchangedIdentityFrom(identity auth0.Identity) session.ExchangedIdentity {
 		Subject: identity.Subject, Email: identity.Email, Name: identity.Name, Nickname: identity.Nickname,
 		Access: identity.Access, Admin: identity.Admin,
 	}
+}
+
+// sessionStore tells the session service which of the store's errors mean the
+// token names no live session, as opposed to a read that failed.
+type sessionStore struct{ *sqlite.Store }
+
+func (s sessionStore) Session(
+	ctx context.Context, tokenDigest []byte, now time.Time,
+) (subject, display, nickname string, admin bool, err error) {
+	subject, display, nickname, admin, err = s.Store.Session(ctx, tokenDigest, now)
+	if errors.Is(err, sqlite.ErrSessionNotFound) || errors.Is(err, sqlite.ErrSessionExpired) {
+		err = fmt.Errorf("%w: %w", session.ErrInvalid, err)
+	}
+
+	return subject, display, nickname, admin, err
 }
 
 // webhookTokens answers whether an inbound notification carries the configured
@@ -180,6 +196,7 @@ func (p *wahooProvider) current() (*wahoo.Client, error) {
 		RedirectURL:  p.redirectURL,
 		ClientSecret: secret.Bytes(),
 		QuotaStore:   wahooQuotaStore{store: p.store},
+		Spender:      task.Running,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("creating Wahoo client: %w", err)

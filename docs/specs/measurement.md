@@ -66,12 +66,55 @@ component is the dot product of two unit vectors.
 positioned samples of each five-second bucket the ride analysis prompt
 carries, by `internal/activity/prompt.go` `tailwindKMH`, which takes v and
 φ from the weather step whose window holds the bucket. A bucket that moved
-under three metres has no bearing: GPS scatter at rest points anywhere.
+under three metres has no bearing: GPS scatter at rest points anywhere. In the
+browser, `internal/webui/app/src/lib/wind.ts` `windRelation`, over the forecast
+along a route.
 
 **Status.** Validated: the standard formula, checked at the four cardinal
 points. Informative only: the along-track wind is read by the language
-model and enters no figure this service computes; the power estimate stays
-wind-free.
+model and by the rider, and decides nothing but the hint below; the power
+estimate stays wind-free.
+
+## Which way round a loop
+
+**Definition.** For a route that starts and finishes in the same place, the
+direction the forecast wind favours, or no preference.
+
+**Formula.** In symbols:
+
+~~~text
+along(d, s)  = the along-track wind on segment s ridden in direction d, with
+               v and φ from the forecast reading at that share of the ride
+ride(d)      = Σ along(d, s) · length(s) / Σ length(s)
+home(d)      = the same mean over the last third of the distance
+preferred    = the larger ride(d)  where |ride(forward) − ride(reverse)| >= 5 km/h
+               the larger home(d)  where |home(forward) − home(reverse)| >= 5 km/h
+               none                otherwise
+~~~
+
+**Constants.** The home share, 1/3, is `HOME_SHARE`; the 5 km/h margin is
+`DIRECTION_MARGIN_KMH`; both in
+`internal/webui/app/src/features/routes/loopDirection.ts`. The two ends count
+as the same place within 100 m (`SHARED_TERMINAL_METRES`, `lib/routeCues.ts`).
+
+**Choices.** A steady wind gives and takes the same amount around any closed
+loop, so `ride` differs between the directions only when the wind changes on
+the way, and then it decides. In a steady wind the rider wants the tailwind on
+the way home, which `home` measures. The share is under a half because at
+exactly half the two directions always tie: both ride home from the same point.
+The reverse ride reads the wind by its own share of the distance, from the
+readings asked for the drawn direction, so it assumes an even pace and a wind
+that varies with the clock rather than across the loop; no second forecast is
+requested. An out-and-back is the same ride both ways and always ties.
+
+**Source.** This service's own rule.
+
+**Applied by.** `loopDirection` in the file above, drawn as one line on the
+route page's forecast stop. No preference draws nothing. The course sent to
+the device keeps its drawn direction.
+
+**Status.** Covered by unit tests over synthetic loops; the margin and the
+share are chosen, not fitted.
 
 ## Profiles
 

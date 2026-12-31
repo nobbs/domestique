@@ -18,6 +18,12 @@ const (
 	// maxLabelsPerRun bounds the writes one run makes; a large library is
 	// labelled over successive runs.
 	maxLabelsPerRun = 50
+
+	// The steps a labelling pass can fail at, as the log names them.
+	stepState   = "state"
+	stepSignIn  = "sign_in"
+	stepListing = "listing"
+	stepWrite   = "write"
 )
 
 // DeviceRoute is one route as the Wahoo device API lists it.
@@ -65,14 +71,14 @@ func NewDeviceLabeler(api DeviceAPI, state LabelState) (*DeviceLabeler, error) {
 // that route's own id, and never changes one already set: a device keeps the
 // entry an earlier value made. It never fails a run; a rider without Wahoo
 // credentials, or whose last sign-in was refused, is skipped until they save
-// new ones, and anything else is logged as counts and a reason.
+// new ones, and anything else is logged as counts, a step and a reason.
 func (l *DeviceLabeler) Label(ctx context.Context, targetID string) {
 	ctx, cancel := context.WithTimeout(ctx, labelTimeout)
 	defer cancel()
 
 	subject, err := l.state.TargetOwner(ctx, targetID)
 	if err != nil {
-		logLabel(0, 0, "state")
+		l.logIncomplete(0, 0, stepState, err)
 
 		return
 	}
@@ -81,7 +87,7 @@ func (l *DeviceLabeler) Label(ctx context.Context, targetID string) {
 	}
 	credentials, err := l.state.RiderCredentials(ctx, subject)
 	if err != nil {
-		logLabel(0, 0, "state")
+		l.logIncomplete(0, 0, stepState, err)
 
 		return
 	}
@@ -90,14 +96,13 @@ func (l *DeviceLabeler) Label(ctx context.Context, targetID string) {
 		return
 	}
 
-	token, routes, reason := l.signedInRoutes(ctx, subject, credentials)
-	if reason != "" {
-		logLabel(0, 0, reason)
-
+	token, routes, ok := l.signedInRoutes(ctx, subject, credentials)
+	if !ok {
 		return
 	}
 
 	labelled, failed := 0, 0
+	var firstFailure error
 	for _, owned := range routes {
 		if !route.OwnsExternalID(owned.ExternalID) || owned.ProviderID != "" {
 			continue
@@ -107,9 +112,12 @@ func (l *DeviceLabeler) Label(ctx context.Context, targetID string) {
 		}
 		if err := l.api.SetProviderID(ctx, token, owned.ID, strconv.FormatInt(owned.ID, 10)); err != nil {
 			failed++
+			if firstFailure == nil {
+				firstFailure = err
+			}
 			if l.api.IsUnauthorized(err) {
 				l.forgetSession(ctx, subject)
-				logLabel(labelled, failed, "session")
+				l.logIncomplete(labelled, failed, stepWrite, err)
 
 				return
 			}
@@ -120,9 +128,9 @@ func (l *DeviceLabeler) Label(ctx context.Context, targetID string) {
 	}
 	switch {
 	case failed > 0:
-		logLabel(labelled, failed, "write")
+		l.logIncomplete(labelled, failed, stepWrite, firstFailure)
 	case labelled > 0:
-		logLabel(labelled, 0, "")
+		slog.Info("device route labels written", "labelled", labelled, "failed", 0)
 	}
 }
 
@@ -130,17 +138,19 @@ func (l *DeviceLabeler) Label(ctx context.Context, targetID string) {
 // afresh only when there is none for the current pair or Wahoo no longer
 // accepts it. A new session is stored; refused credentials are marked for the
 // settings page. Both are bound to the pair read, so a write racing the rider's
-// own save is ignored rather than trusted.
+// own save is ignored rather than trusted. It logs its own failure.
 func (l *DeviceLabeler) signedInRoutes(
 	ctx context.Context, subject string, credentials map[rider.CredentialName]rider.Credential,
-) (session string, routes []DeviceRoute, reason string) {
+) (session string, routes []DeviceRoute, ok bool) {
 	if token, stored := rider.WahooSession(credentials); stored {
 		listed, err := l.api.Routes(ctx, token)
 		if err == nil {
-			return token, listed, ""
+			return token, listed, true
 		}
 		if !l.api.IsUnauthorized(err) {
-			return "", nil, "listing"
+			l.logIncomplete(0, 0, stepListing, err)
+
+			return "", nil, false
 		}
 	}
 
@@ -148,22 +158,30 @@ func (l *DeviceLabeler) signedInRoutes(
 		credentials[rider.CredentialWahooEmail].Bytes(), credentials[rider.CredentialWahooPassword].Bytes())
 	if err != nil {
 		if !l.api.IsUnauthorized(err) {
-			return "", nil, "sign_in"
+			l.logIncomplete(0, 0, stepSignIn, err)
+
+			return "", nil, false
 		}
 		if storeErr := l.state.SetRiderCredentials(ctx, subject, map[rider.CredentialName]rider.Credential{
 			rider.CredentialWahooSession: {},
 			rider.CredentialWahooRefused: rider.NewWahooRefusal(credentials),
 		}); storeErr != nil {
-			return "", nil, "state"
+			l.logIncomplete(0, 0, stepState, storeErr)
+
+			return "", nil, false
 		}
 
-		return "", nil, "refused"
+		l.logIncomplete(0, 0, stepSignIn, err)
+
+		return "", nil, false
 	}
 	if storeErr := l.state.SetRiderCredentials(ctx, subject, map[rider.CredentialName]rider.Credential{
 		rider.CredentialWahooSession: rider.NewWahooSession(credentials, token),
 		rider.CredentialWahooRefused: {},
 	}); storeErr != nil {
-		return "", nil, "state"
+		l.logIncomplete(0, 0, stepState, storeErr)
+
+		return "", nil, false
 	}
 
 	listed, err := l.api.Routes(ctx, token)
@@ -172,10 +190,12 @@ func (l *DeviceLabeler) signedInRoutes(
 			l.forgetSession(ctx, subject)
 		}
 
-		return "", nil, "listing"
+		l.logIncomplete(0, 0, stepListing, err)
+
+		return "", nil, false
 	}
 
-	return token, listed, ""
+	return token, listed, true
 }
 
 // forgetSession drops a session Wahoo stopped accepting, so the next run signs
@@ -184,17 +204,21 @@ func (l *DeviceLabeler) forgetSession(ctx context.Context, subject string) {
 	if err := l.state.SetRiderCredentials(ctx, subject, map[rider.CredentialName]rider.Credential{
 		rider.CredentialWahooSession: {},
 	}); err != nil {
-		logLabel(0, 0, "state")
+		l.logIncomplete(0, 0, stepState, err)
 	}
 }
 
-// logLabel is the one place labelling is heard in the log: counts and a
-// stable reason, never a route, an email or a token.
-func logLabel(labelled, failed int, reason string) {
-	if reason == "" {
-		slog.Info("device route labels written", "labelled", labelled, "failed", failed)
-
-		return
+// logIncomplete is the one place a labelling failure is heard in the log:
+// counts, the step and a stable reason, never a route, an email or a token.
+func (l *DeviceLabeler) logIncomplete(labelled, failed int, step string, err error) {
+	fallback := reasonResponse
+	if step == stepState {
+		fallback = reasonStore
 	}
-	slog.Warn("device route labelling incomplete", "labelled", labelled, "failed", failed, "reason", reason)
+	reason := failureReason(err, fallback)
+	if l.api.IsUnauthorized(err) {
+		reason = "unauthorized"
+	}
+	slog.Warn("device route labelling incomplete",
+		"labelled", labelled, "failed", failed, "step", step, "reason", reason)
 }

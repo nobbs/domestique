@@ -37,6 +37,8 @@ func (c *Client) observeRateLimit(ctx context.Context, response *http.Response) 
 	c.rateLimitKnown = true
 	c.quotaObservedAt = c.now()
 	c.rateLimitRemaining = remaining
+	c.windowsRemaining = windowCounts(response.Header, "X-RateLimit-Remaining")
+	c.windowsLimit = windowCounts(response.Header, "X-RateLimit-Limit")
 	// Reset stays whatever it last usefully was when this response carries an
 	// unknown one, rather than jumping to zero: this field is read for display,
 	// where a reset that briefly disappears must not read as "already reset".
@@ -56,6 +58,7 @@ func (c *Client) observeRateLimit(ctx context.Context, response *http.Response) 
 	}
 	c.notBefore = c.now().Add(reset)
 	c.saveQuota(ctx)
+	c.logQuota(ctx, slog.LevelInfo, "wahoo quota spent")
 }
 
 // restoreQuota loads the last observed quota, once, on first use: a constructor

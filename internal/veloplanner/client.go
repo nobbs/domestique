@@ -29,7 +29,9 @@ const (
 
 var (
 	// ErrAuthentication identifies an unsuccessful VeloPlanner login.
-	ErrAuthentication = errors.New("veloplanner: authentication failed")
+	ErrAuthentication error = &failure{
+		err: errors.New("veloplanner: authentication failed"), reason: "authentication",
+	}
 
 	// errSessionExpired never escapes this package: a caller sees either a
 	// successful retry or ErrAuthentication from the retried login.
@@ -378,7 +380,7 @@ func (s *session) url(endpoint string) *url.URL {
 func (s *session) do(request *http.Request) (body []byte, err error) {
 	response, err := s.client.Do(request)
 	if err != nil {
-		return nil, fmt.Errorf("sending request: %w", err)
+		return nil, unreachable(fmt.Errorf("sending request: %w", err))
 	}
 	defer func() {
 		err = errors.Join(err, response.Body.Close())
@@ -386,7 +388,7 @@ func (s *session) do(request *http.Request) (body []byte, err error) {
 
 	body, err = io.ReadAll(io.LimitReader(response.Body, maximumBodyBytes+1))
 	if err != nil {
-		return nil, errors.New("unable to read upstream response")
+		return nil, unreachable(fmt.Errorf("unable to read upstream response: %w", err))
 	}
 	if len(body) > maximumBodyBytes {
 		return nil, errors.New("upstream response exceeded size limit")
@@ -399,7 +401,7 @@ func (s *session) do(request *http.Request) (body []byte, err error) {
 		return nil, errSessionExpired
 	}
 	if response.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("upstream returned HTTP %d", response.StatusCode)
+		return nil, refusedStatus(response.StatusCode, fmt.Errorf("upstream returned HTTP %d", response.StatusCode))
 	}
 
 	return body, nil

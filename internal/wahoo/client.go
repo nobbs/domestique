@@ -54,8 +54,11 @@ var (
 
 // Options configures a Wahoo API client with resolved OAuth credentials.
 type Options struct {
-	Transport    http.RoundTripper
-	QuotaStore   QuotaStore
+	Transport  http.RoundTripper
+	QuotaStore QuotaStore
+	// Spender names what a request is made for, so a spent quota can be traced
+	// to it. Optional; an empty name is counted as interactive.
+	Spender      func(context.Context) string
 	APIBaseURL   string
 	OAuthBaseURL string
 	ClientID     string
@@ -69,6 +72,7 @@ type Client struct {
 	rateLimitResetAt   time.Time
 	notBefore          time.Time
 	quotaObservedAt    time.Time
+	countedSince       time.Time
 	quotaStore         QuotaStore
 	client             *http.Client
 	apiBaseURL         *url.URL
@@ -78,7 +82,11 @@ type Client struct {
 	oauth              *oauth2.Config
 	oauthClient        *http.Client
 	held               map[string]heldToken
+	spender            func(context.Context) string
+	windowsRemaining   string
+	windowsLimit       string
 	savedQuota         Quota
+	spent              []spentRequest
 	rateLimitRemaining int
 	mutex              sync.Mutex
 	tokenMutex         sync.Mutex

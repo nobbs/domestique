@@ -272,6 +272,15 @@ the run ends and reports the limit rather than sleeping through it. Each route i
 recorded as its own write succeeds, so the next scheduled run resumes from stored
 state and the library converges over successive runs.
 
+A quota that runs out is logged when its last request is answered, and again as
+a warning on every request it then holds back or Wahoo answers `429`. The line
+names the task that asked, the remaining count and the limit of each window as
+Wahoo advertised them, when the quota refills, and how many requests each task
+spent within the last five minutes, hour and day. Requests made for a rider at
+the browser are counted as `interactive`. The counts are kept in memory alone,
+so the line also says since when they were counted. It carries no token, no
+target and nothing from a response body.
+
 ## Device route identity
 
 An ELEMNT keys each cloud route by its `provider_id` and stores it under that
@@ -313,9 +322,11 @@ push that reached a target, the service labels that target:
 
 Labelling never fails or changes a target run, and its bounds keep it from
 holding one open for long. A failure is logged as
-counts and a stable reason only (`state`, `sign_in`, `refused`, `listing`,
-`session`, `write`), never a route, an email or a token, and the next run
-tries again. Labelling deletes nothing and changes nothing on the target but
+counts, the step that failed (`state`, `sign_in`, `listing`, `write`) and a
+stable reason, never a route, an email or a token, and the next run
+tries again. The reason is one a failed source read logs
+([Multiple sources](#multiple-sources)), or `unauthorized` where Wahoo answered
+`401`. Labelling deletes nothing and changes nothing on the target but
 `provider_id`. It acts on whichever Wahoo account the rider's credentials sign
 in to, which is not checked against the target's own: a rider who enters
 another account's credentials labels that account's routes and not their own.
@@ -419,6 +430,12 @@ was read successfully. The run's own outcome and failure category are the worst
 of what its sources reported. No per-route detail crosses this boundary: a
 source result is a provider name, an outcome, a failure category, and a count.
 
+Every failed source read also logs one warning with the provider, that category
+and a stable reason for it: `cancelled`, `timeout`, `unreachable`,
+`authentication`, `http_` and the status answered, `response` for an answer that
+could not be used, or `store` for this service's own state. The underlying error
+is never logged, because its text can name a route.
+
 A source inventory is trusted only when the service has a fresh successful login,
 all listing pages complete, every new or changed route detail is valid, and each
 unchanged route is backed by a prior trusted revision. Every resulting route must
@@ -445,7 +462,10 @@ source-ID and stage-order sequence:
    revision.
 2. Update an owned Wahoo route when its source revision changed, or when the
    course the encoder now produces differs from the one recorded as uploaded —
-   a revised encoder rewrites every tracked route once, in place.
+   a revised encoder rewrites every tracked route once, in place. An owned
+   route with no mapping is adopted the same way: nothing says what its file
+   holds, so it is assumed stale, rewritten in place under its own Wahoo route
+   ID, and recorded only once that write succeeds.
 3. Recreate an unchanged desired route if its recorded Wahoo route vanished —
    a vanished route is one the reading did not return.
 4. Delete an owned target route only after all required creates and updates for
@@ -565,7 +585,10 @@ When state is absent or cannot be decrypted, sync is disabled until every
 target is authorised again. The first trusted inventory then reconciles by
 looking up the deterministic external IDs for currently desired routes:
 
-- a matching remote route may be adopted into fresh state;
+- a matching remote route is adopted into fresh state by rewriting it in place,
+  since the lost state was the only record of what its file holds. That costs one
+  request per route, and a run the quota ends resumes where it stopped, because
+  each route is recorded as its own rewrite succeeds;
 - a missing desired route may be created; and
 - no unmatched remote route may be deleted.
 
@@ -991,7 +1014,8 @@ The implementation test suite must cover at least:
 - a pushed plan surviving a later full reconciliation with the source read
   switched off;
 - manual Wahoo route preservation;
-- state loss adopting matching desired external IDs without deleting unknown
+- state loss adopting matching desired external IDs by rewriting them in place,
+  leaving a route whose rewrite failed unrecorded, without deleting unknown
   routes;
 - each half running, and being triggered, without the other;
 - a single-target trigger reconciling only the named slot — keeping the same

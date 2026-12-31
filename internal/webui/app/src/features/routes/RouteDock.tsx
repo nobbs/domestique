@@ -43,6 +43,7 @@ import { ConditionsChoices, ConditionsKey } from "./ConditionsPicker";
 import { ElevationProfile, profileReadout } from "./ElevationProfile";
 import { ForecastStrip } from "./ForecastStrip";
 import { GroundRibbon } from "./GroundRibbon";
+import { LoopWindHint } from "./LoopWindHint";
 import { RouteHistory } from "./RouteHistory";
 
 const GUTTER = { paddingLeft: PADDING.left, paddingRight: PADDING.right };
@@ -75,7 +76,7 @@ function Panel({
   const rest = tail.length === 0 ? undefined : tail.join(" · ");
 
   return (
-    <div className="flex h-full flex-col gap-1.5">
+    <div className="@container flex h-full flex-col gap-1.5">
       <div
         className="flex min-h-7 flex-wrap items-center justify-between gap-x-3 gap-y-1"
         style={gutter ? GUTTER : undefined}
@@ -352,6 +353,7 @@ function ForecastStop({
     <Panel
       gutter={false}
       line={`Forecast${back === undefined ? "" : ` · back ${formatClock(back)}`}`}
+      control={<LoopWindHint samples={samples} coordinates={coordinates} />}
       info={
         samples.length === 0 ? undefined : (
           <p className="max-w-64 text-xs text-[var(--ink-2)]">

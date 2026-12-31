@@ -191,7 +191,9 @@ session does. `GET /healthz` reads nothing and
 answers static fields; the proxy example refuses it with `404`, but the
 service is correct whether or not the proxy does. Everything else requires a
 session: a page request without one is redirected to `/auth/login`, and an
-API request without one answers JSON `401`.
+API request without one answers JSON `401`. A session that could not be checked,
+because the state database did not answer, is neither: the request is answered
+`503` and the session cookie is left as it was.
 
 Every subject Auth0 lets sign in shares the route library and its
 synchronisation: what the source read holds and what it writes to Wahoo are
@@ -243,7 +245,8 @@ a new non-admin session held by that subject, and keeps its own token aside in
 24: the rider's own sign-in claim is never re-checked, only the admin's was.
 `POST /auth/impersonate/stop` revokes the impersonated session and restores
 the kept token only while it still verifies as admin; otherwise the caller is
-left signed out. Signing out while impersonating revokes both sessions, and
+left signed out. A kept token that could not be checked changes nothing and
+answers `503`. Signing out while impersonating revokes both sessions, and
 completing a sign-in revokes and clears any kept token.
 
 No identity header — `Cf-Access-Jwt-Assertion`,

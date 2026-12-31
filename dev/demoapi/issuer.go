@@ -22,6 +22,7 @@ import (
 
 	"github.com/nobbs/domestique/internal/auth0"
 	"github.com/nobbs/domestique/internal/session"
+	"github.com/nobbs/domestique/internal/sqlite"
 )
 
 const (
@@ -295,4 +296,28 @@ func (p signInProvider) Exchange(
 		Subject: identity.Subject, Email: identity.Email, Name: identity.Name, Nickname: identity.Nickname,
 		Access: identity.Access, Admin: identity.Admin,
 	}, nil
+}
+
+// sessionStore tells the session service which of the store's errors mean the
+// token names no live session, exactly as the production root's own does.
+type sessionStore struct{ *sqlite.Store }
+
+func (s sessionStore) Session(
+	ctx context.Context, tokenDigest []byte, now time.Time,
+) (subject, display, nickname string, admin bool, err error) {
+	subject, display, nickname, admin, err = s.Store.Session(ctx, tokenDigest, now)
+	if errors.Is(err, sqlite.ErrSessionNotFound) || errors.Is(err, sqlite.ErrSessionExpired) {
+		err = fmt.Errorf("%w: %w", session.ErrInvalid, err)
+	}
+
+	return subject, display, nickname, admin, err
+}
+
+func newSessions(store *sqlite.Store, provider session.Provider) (*session.Service, error) {
+	sessions, err := session.New(sessionStore{Store: store}, provider, nil)
+	if err != nil {
+		return nil, fmt.Errorf("creating the session service: %w", err)
+	}
+
+	return sessions, nil
 }
