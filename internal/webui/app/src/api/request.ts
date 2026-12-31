@@ -2,12 +2,15 @@
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
+  /** Whole seconds the service asked to be left before the next try, if it did. */
+  readonly retryAfter: number | undefined;
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, retryAfter?: number) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
+    this.retryAfter = retryAfter;
   }
 
   get isNotFound(): boolean {
@@ -34,12 +37,14 @@ async function throwApiError(response: Response): Promise<never> {
     payload = undefined;
   }
   const error = (payload as { error?: { code?: unknown; message?: unknown } } | undefined)?.error;
+  const retryAfter = Number.parseInt(response.headers.get("Retry-After") ?? "", 10);
   throw new ApiError(
     response.status,
     typeof error?.code === "string" ? error.code : "unknown",
     typeof error?.message === "string"
       ? error.message
       : `request failed with status ${response.status}`,
+    retryAfter > 0 ? retryAfter : undefined,
   );
 }
 

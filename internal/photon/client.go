@@ -1,7 +1,8 @@
 // Package photon asks a Photon geocoder what a coordinate is called, returning
 // one short label or nothing where the place has no name worth showing, and
 // which places answer to a name. It holds the names it has been given so a
-// coordinate asked for twice costs one request; searches are not held.
+// coordinate asked for twice costs one request; searches are not held. A
+// geocoder that refuses a call for its rate is left alone for a while.
 package photon
 
 import (
@@ -10,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"math"
 	"net/http"
 	"net/url"
@@ -43,9 +45,12 @@ const (
 	// FailureUnreachable is a transport error or a request that did not
 	// complete within the adapter's timeout.
 	FailureUnreachable Failure = "unreachable"
-	// FailureRefused is a 4xx response: the coordinate, as asked for, was not
+	// FailureRefused is any other 4xx response: the coordinate, as asked for, was not
 	// accepted.
 	FailureRefused Failure = "refused"
+	// FailureLimited is a 429 response, or a call not made because an earlier one
+	// got that answer and the pause it asked for is still running.
+	FailureLimited Failure = "limited"
 	// FailureGeocoder is a 5xx response from the geocoder itself.
 	FailureGeocoder Failure = "geocoder"
 	// FailureResponse is a 2xx response this adapter could not parse.
@@ -59,6 +64,8 @@ type Error struct {
 	ended    error
 	Category Failure
 	Status   int
+	// RetryAfter is how long FailureLimited will keep refusing.
+	RetryAfter time.Duration
 }
 
 // unreachable reports a request that got no answer. Only a context's own
@@ -85,11 +92,20 @@ func (e *Error) Error() string {
 	return fmt.Sprintf("photon: %s (HTTP %d)", e.Category, e.Status)
 }
 
+// Names holds what coordinates are called for longer than one process lives. A
+// coordinate is an opaque key.
+type Names interface {
+	PlaceName(ctx context.Context, coordinate string) (name string, found bool, err error)
+	StorePlaceName(ctx context.Context, coordinate, name string) error
+}
+
 // Options configures a Photon client.
 type Options struct {
 	Transport http.RoundTripper
-	BaseURL   string
-	Timeout   time.Duration
+	// Names is optional: without it a name lasts as long as the client.
+	Names   Names
+	BaseURL string
+	Timeout time.Duration
 	// MinInterval is the least time between two upstream requests. Zero takes
 	// the default; negative is refused.
 	MinInterval time.Duration
@@ -100,14 +116,17 @@ type Options struct {
 type Client struct {
 	client  *http.Client
 	baseURL *url.URL
+	held    Names
 	names   map[string]string
-	// lastCall and upstream serialise calls to the geocoder, so a plan's
-	// waypoints trickle rather than burst; remembered guards names.
+	// upstream holds one token, and with lastCall serialises calls to the
+	// geocoder, so a plan's waypoints trickle rather than burst.
+	upstream    chan struct{}
 	lastCall    time.Time
+	pause       pause
 	timeout     time.Duration
 	minInterval time.Duration
-	upstream    sync.Mutex
-	remembered  sync.RWMutex
+	// remembered guards names.
+	remembered sync.RWMutex
 }
 
 // New creates a Photon client without contacting the geocoder.
@@ -148,7 +167,9 @@ func New(options *Options) (*Client, error) {
 		baseURL:     parsed,
 		timeout:     timeout,
 		minInterval: interval,
+		held:        options.Names,
 		names:       make(map[string]string),
+		upstream:    make(chan struct{}, 1),
 	}, nil
 }
 
@@ -171,7 +192,7 @@ func (c *Client) Reverse(ctx context.Context, latitude, longitude float64) (stri
 		return "", &Error{Category: FailureRefused}
 	}
 	key := cacheKey(latitude, longitude)
-	if cached, ok := c.recall(key); ok {
+	if cached, ok := c.recall(ctx, key); ok {
 		return cached, nil
 	}
 
@@ -180,14 +201,36 @@ func (c *Client) Reverse(ctx context.Context, latitude, longitude float64) (stri
 		return "", err
 	}
 	c.remember(key, name)
+	if c.held != nil {
+		// The answer is worth keeping even if its asker has just left.
+		if err := c.held.StorePlaceName(context.WithoutCancel(ctx), key, name); err != nil {
+			slog.Warn("keeping a place name failed", "error", err)
+		}
+	}
 
 	return name, nil
 }
 
-func (c *Client) recall(key string) (string, bool) {
+// recall answers a name already given, from this process or an earlier one. A
+// store that cannot be read costs a request, not the name.
+func (c *Client) recall(ctx context.Context, key string) (string, bool) {
 	c.remembered.RLock()
-	defer c.remembered.RUnlock()
 	name, ok := c.names[key]
+	c.remembered.RUnlock()
+	if ok || c.held == nil {
+		return name, ok
+	}
+	name, ok, err := c.held.PlaceName(ctx, key)
+	if err != nil {
+		if ctx.Err() == nil {
+			slog.Warn("reading a kept place name failed", "error", err)
+		}
+
+		return "", false
+	}
+	if ok {
+		c.remember(key, name)
+	}
 
 	return name, ok
 }
@@ -219,6 +262,14 @@ func (c *Client) lookup(ctx context.Context, latitude, longitude float64) (strin
 // get asks the geocoder one paced, bounded question and answers the body of a
 // 200; every other outcome is an *Error carrying nothing of the response.
 func (c *Client) get(ctx context.Context, path string, query url.Values) (body []byte, status int, err error) {
+	test, err := c.pause.admit(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	answered := false
+	if test {
+		defer func() { c.pause.finish(answered, err) }()
+	}
 	if waitErr := c.pace(ctx); waitErr != nil {
 		return nil, 0, waitErr
 	}
@@ -245,11 +296,14 @@ func (c *Client) get(ctx context.Context, path string, query url.Values) (body [
 	}()
 
 	status = response.StatusCode
+	answered = status < http.StatusInternalServerError && status != http.StatusTooManyRequests
 	// Classified before the body is read: only a 200 is worth parsing, every
 	// other status is closed unread.
 	switch {
 	case status >= http.StatusInternalServerError:
 		return nil, status, &Error{Category: FailureGeocoder, Status: status}
+	case status == http.StatusTooManyRequests:
+		return nil, status, limited(status, c.pause.refuse(test, retryAfter(response.Header)))
 	case status >= http.StatusBadRequest:
 		return nil, status, &Error{Category: FailureRefused, Status: status}
 	case status != http.StatusOK:
@@ -270,8 +324,12 @@ func (c *Client) get(ctx context.Context, path string, query url.Values) (body [
 // pace holds the caller until the minimum interval since the last request has
 // passed, so several waypoints resolving at once do not arrive as a burst.
 func (c *Client) pace(ctx context.Context) error {
-	c.upstream.Lock()
-	defer c.upstream.Unlock()
+	select {
+	case <-ctx.Done():
+		return unreachable(ctx.Err(), 0)
+	case c.upstream <- struct{}{}:
+	}
+	defer func() { <-c.upstream }()
 
 	wait := c.minInterval - time.Since(c.lastCall)
 	if wait > 0 && !c.lastCall.IsZero() {
@@ -282,6 +340,10 @@ func (c *Client) pace(ctx context.Context) error {
 			return unreachable(ctx.Err(), 0)
 		case <-timer.C:
 		}
+	}
+	// A call queued here before a refusal arrived must not go out after it.
+	if remaining := c.pause.remaining(); remaining > 0 {
+		return limited(0, remaining)
 	}
 	c.lastCall = time.Now()
 

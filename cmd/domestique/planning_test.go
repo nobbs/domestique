@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -391,17 +392,17 @@ func TestModelPacePredictsWithThePairInForce(t *testing.T) {
 func TestNewPlaceNamerNeedsAPhotonURL(t *testing.T) {
 	settings := testPlanningSettings(t)
 
-	absent, err := newPlaceNamer(settings)
+	absent, err := newPlaceNamer(settings, nil)
 	require.NoError(t, err)
 	assert.Nil(t, absent)
 
 	settings.Planning.PhotonURL = "https://photon.example.test"
-	namer, err := newPlaceNamer(settings)
+	namer, err := newPlaceNamer(settings, nil)
 	require.NoError(t, err)
 	assert.NotNil(t, namer)
 
 	settings.Planning.PhotonURL = "photon.example.test/path"
-	_, err = newPlaceNamer(settings)
+	_, err = newPlaceNamer(settings, nil)
 	require.ErrorContains(t, err, "creating Photon client")
 }
 
@@ -595,4 +596,51 @@ func TestPhotonPlacesAnswersASearchInThePortsTerms(t *testing.T) {
 	server.Close()
 	_, err = places.Search(t.Context(), "Turmberg", nil)
 	require.ErrorContains(t, err, "searching Photon")
+}
+
+func TestPhotonPlacesSaysWhenTheGeocoderIsPaused(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		writer.Header().Set("Retry-After", "90")
+		writer.WriteHeader(http.StatusTooManyRequests)
+	}))
+	t.Cleanup(server.Close)
+	client, err := photon.New(&photon.Options{BaseURL: server.URL, MinInterval: time.Nanosecond, Transport: server.Client().Transport})
+	require.NoError(t, err)
+	places := photonPlaces{client}
+
+	_, reverseErr := places.Reverse(t.Context(), 49, 8.4)
+	_, searchErr := places.Search(t.Context(), "Turmberg", nil)
+
+	for _, failure := range []error{reverseErr, searchErr} {
+		var paused *httpapi.PlacesPausedError
+		require.ErrorAs(t, failure, &paused)
+		assert.InDelta(t, 90, paused.RetryAfter.Seconds(), 10)
+	}
+}
+
+// The state file outlives the process, so a second client asks nothing.
+func TestPlaceNamesOutliveTheProcess(t *testing.T) {
+	var calls atomic.Int64
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		_, err := writer.Write([]byte(`{"features":[{"properties":{"name":"Turmberg"}}]}`))
+		assert.NoError(t, err)
+	}))
+	t.Cleanup(server.Close)
+	settings := testPlanningSettings(t)
+	settings.Planning.PhotonURL = server.URL
+	statePath := filepath.Join(t.TempDir(), "state.db")
+
+	for range 2 {
+		store, err := sqlite.Open(t.Context(), statePath, [32]byte{})
+		require.NoError(t, err)
+		places, err := newPlaceNamer(settings, store)
+		require.NoError(t, err)
+		name, err := places.Reverse(t.Context(), 49, 8.4)
+		require.NoError(t, err)
+		assert.Equal(t, "Turmberg", name)
+		require.NoError(t, store.Close())
+	}
+
+	assert.Equal(t, int64(1), calls.Load())
 }

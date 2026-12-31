@@ -54,6 +54,7 @@ implementation detail.
 | notification state | last delivered failure category and suppression deadline | none |
 | runtime settings | the settings an operator edits while the service runs, including the basemap list and the surface regions | none |
 | plan | name, profile, ordered waypoints, the routed geometry, its distance and ascent, published state, the instant of its last replace that is its source revision, and the version a replace must match | none, but its waypoints and geometry are route detail and stay out of logs and notifications like any other |
+| place name | what the geocoder called one rounded waypoint coordinate, kept so a restart does not ask again | none, but a coordinate is route detail and stays out of logs and notifications like any other |
 
 Every recorded run carries an opaque reference of random bytes. It is the only
 detail of a run that may appear in a notification, and it is what an operator

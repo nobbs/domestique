@@ -1039,7 +1039,7 @@ paths:
         "502":
           $ref: '#/components/responses/ProviderUnavailable'
         "503":
-          $ref: '#/components/responses/Unavailable'
+          $ref: '#/components/responses/PlacesUnavailable'
   /v1/places/search:
     get:
       tags:
@@ -1098,7 +1098,7 @@ paths:
         "502":
           $ref: '#/components/responses/ProviderUnavailable'
         "503":
-          $ref: '#/components/responses/Unavailable'
+          $ref: '#/components/responses/PlacesUnavailable'
   /v1/places/snap:
     get:
       tags:
@@ -2310,6 +2310,22 @@ components:
             $ref: '#/components/schemas/Error'
     Unavailable:
       description: Local state is unavailable.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    PlacesUnavailable:
+      description: >-
+        Local state is unavailable, or the geocoder asked for fewer requests
+        and is being left alone. The latter carries the code
+        `geocoding_paused` and a Retry-After.
+      headers:
+        Retry-After:
+          description: Whole seconds until the geocoder is asked again.
+          required: false
+          schema:
+            type: integer
+            minimum: 1
       content:
         application/json:
           schema:

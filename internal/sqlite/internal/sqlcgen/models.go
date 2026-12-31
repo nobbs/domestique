@@ -254,6 +254,12 @@ type OauthTransaction struct {
 	CallerLogin   string
 }
 
+type PlaceName struct {
+	ID         int64
+	Coordinate string
+	Name       string
+}
+
 type Plan struct {
 	ID                int64
 	Name              string
