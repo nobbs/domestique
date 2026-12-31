@@ -261,6 +261,8 @@ export function avoidRadiusTo(
 /**
  * The stretch of line a folded run of waypoints covers, drawn over the route while its row is
  * hovered. Nothing is drawn while the line was routed for other waypoints than the run's own.
+ * Its layer mounts with the hover: the route's own mount again after every edit, and MapLibre
+ * stacks a new layer above those already there.
  */
 function HiddenRunLayer({
   line,
@@ -303,12 +305,14 @@ function HiddenRunLayer({
 
   return (
     <Source id="plan-hidden-run" type="geojson" data={data}>
-      <Layer
-        id="plan-hidden-run-line"
-        type="line"
-        layout={{ "line-cap": "round", "line-join": "round" }}
-        paint={{ "line-color": colour, "line-width": 7, "line-opacity": 0.9 }}
-      />
+      {run ? (
+        <Layer
+          id="plan-hidden-run-line"
+          type="line"
+          layout={{ "line-cap": "round", "line-join": "round" }}
+          paint={{ "line-color": colour, "line-width": 7, "line-opacity": 0.9 }}
+        />
+      ) : null}
     </Source>
   );
 }
@@ -1335,7 +1339,7 @@ export function PlanPage() {
                   <HiddenRunLayer
                     line={line}
                     preview={preview}
-                    run={hiddenRun}
+                    run={settled ? hiddenRun : null}
                     waypoints={state.waypoints}
                     routedFor={routedFor}
                   />
