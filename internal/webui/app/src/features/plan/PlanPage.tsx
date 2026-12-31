@@ -72,6 +72,7 @@ import { useEscapeKey } from "../../lib/useEscapeKey";
 import { ElevationProfile } from "../routes/ElevationProfile";
 import { GroundRibbon } from "../routes/GroundRibbon";
 import { RouteOverlay } from "../routes/RouteOverlay";
+import { EngineBusy, type EngineBusyState } from "./EngineBusy";
 import { PlaceSearch } from "./PlaceSearch";
 import {
   type HiddenRun,
@@ -93,6 +94,7 @@ import {
   type PlannerState,
   type PlannerWaypoint,
   plannerReducer,
+  RETRY_WAITS_MS,
   startTrace,
   summariseTrace,
   type TraceProgress,
@@ -725,6 +727,7 @@ export function PlanPage() {
   const [state, dispatch] = useReducer(plannerReducer, initialPlannerState);
   const [preview, setPreview] = useState<PlanRoutePreview | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
+  const [engineBusy, setEngineBusy] = useState<EngineBusyState | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [activeMetres, setActiveMetres] = useState<number | null>(null);
@@ -897,6 +900,7 @@ export function PlanPage() {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: previewRetry is read nowhere in the body; it asks again for the same waypoints once the engine was busy.
   useEffect(() => {
+    setEngineBusy(null);
     if (planId !== null && !loadedPlan) {
       request.current += 1;
       return;
@@ -912,7 +916,8 @@ export function PlanPage() {
     hydrating.current = false;
     const current = ++request.current;
     const requested = state.waypoints;
-    const timeout = window.setTimeout(() => {
+    let timeout: number | undefined;
+    const ask = (retries: number) => {
       previewRoute(
         {
           data: {
@@ -932,23 +937,33 @@ export function PlanPage() {
               setPreview(response.data);
               setRoutedFor(requested);
               setPreviewError(null);
+              setEngineBusy(null);
             }
           },
           onError: (error) => {
-            if (request.current === current) {
-              setPreviewError(errorMessage(error));
-              if (
-                trace.current !== null &&
-                error instanceof ApiError &&
-                error.code === "routing_busy"
-              ) {
-                setTracePause("busy");
+            if (request.current !== current) {
+              return;
+            }
+            const busy = error instanceof ApiError && error.code === "routing_busy";
+            if (busy && trace.current === null) {
+              const wait = RETRY_WAITS_MS[retries];
+              setPreviewError(null);
+              setEngineBusy({ retry: wait === undefined ? null : retries + 1 });
+              if (wait !== undefined) {
+                timeout = window.setTimeout(() => ask(retries + 1), wait);
               }
+              return;
+            }
+            setEngineBusy(null);
+            setPreviewError(errorMessage(error));
+            if (busy) {
+              setTracePause("busy");
             }
           },
         },
       );
-    }, 300);
+    };
+    timeout = window.setTimeout(() => ask(0), 300);
 
     return () => window.clearTimeout(timeout);
   }, [loadedPlan, planId, previewRoute, state.profile, state.waypoints, state.avoid, previewRetry]);
@@ -1348,7 +1363,11 @@ export function PlanPage() {
                 {line.length > 1 && settled && preview?.pushing ? (
                   <PushingLine line={line} pushing={preview.pushing} />
                 ) : null}
-                {copiedRouteShown && settled && previewError === null && strayed.length > 0 ? (
+                {copiedRouteShown &&
+                settled &&
+                previewError === null &&
+                engineBusy === null &&
+                strayed.length > 0 ? (
                   <CopiedRouteDeviations stretches={strayed} />
                 ) : null}
                 {line.length > 1 ? (
@@ -1499,6 +1518,9 @@ export function PlanPage() {
           ) : null}
           {traceSummary && !tracing ? (
             <TraceFinished summary={traceSummary} onDismiss={() => setTraceSummary(null)} />
+          ) : null}
+          {engineBusy ? (
+            <EngineBusy {...engineBusy} onRetry={() => setPreviewRetry((retry) => retry + 1)} />
           ) : null}
           {previewError && tracePause !== "busy" ? (
             <Alert

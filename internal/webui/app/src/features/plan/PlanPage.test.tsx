@@ -675,6 +675,82 @@ describe("PlanPage", () => {
     expect(waypointRows()).toHaveLength(3);
   });
 
+  describe("while the routing engine is busy", () => {
+    const twoPoints = {
+      pathname: "/plan",
+      state: {
+        name: "Leg",
+        profile: "trekking",
+        waypoints: [
+          { longitude: 8, latitude: 49 },
+          { longitude: 8.04, latitude: 49.04 },
+        ],
+      },
+    };
+    const turnAway = (_variables: unknown, callbacks: { onError: (error: Error) => void }) =>
+      callbacks.onError(new ApiError(502, "routing_busy", "the routing engine is busy"));
+
+    it("asks again twice with growing waits, then leaves it to the admin", async () => {
+      preview.mockImplementation(turnAway);
+      renderPage(twoPoints);
+      await act(async () => {});
+
+      act(() => vi.advanceTimersByTime(300));
+      expect(preview).toHaveBeenCalledTimes(1);
+      expect(screen.getByText("Routing engine busy")).toBeInTheDocument();
+      expect(screen.queryByText("Preview unavailable")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+
+      act(() => vi.advanceTimersByTime(3_999));
+      expect(preview).toHaveBeenCalledTimes(1);
+      act(() => vi.advanceTimersByTime(1));
+      expect(preview).toHaveBeenCalledTimes(2);
+      act(() => vi.advanceTimersByTime(11_999));
+      expect(preview).toHaveBeenCalledTimes(2);
+      act(() => vi.advanceTimersByTime(1));
+      expect(preview).toHaveBeenCalledTimes(3);
+      act(() => vi.advanceTimersByTime(600_000));
+      expect(preview).toHaveBeenCalledTimes(3);
+
+      preview.mockImplementation(straightRouter);
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+      act(() => vi.advanceTimersByTime(300));
+      expect(preview).toHaveBeenCalledTimes(4);
+      expect(screen.queryByText("Routing engine busy")).not.toBeInTheDocument();
+    });
+
+    it("drops the retry once the plan is edited", async () => {
+      preview.mockImplementationOnce(turnAway);
+      preview.mockImplementation(straightRouter);
+      renderPage(twoPoints);
+      await act(async () => {});
+      act(() => vi.advanceTimersByTime(300));
+      expect(screen.getByText("Routing engine busy")).toBeInTheDocument();
+
+      mapPoint.value = { longitude: 8.1, latitude: 49.1 };
+      fireEvent.click(screen.getByRole("button", { name: "Plan route map" }));
+      await act(async () => {});
+      expect(screen.queryByText("Routing engine busy")).not.toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(600_000));
+
+      expect(preview).toHaveBeenCalledTimes(2);
+      expect(preview.mock.calls[1]?.[0].data.waypoints).toHaveLength(3);
+    });
+
+    it("does not ask again for waypoints that cannot be routed", async () => {
+      preview.mockImplementation(
+        (_variables: unknown, callbacks: { onError: (error: Error) => void }) =>
+          callbacks.onError(new ApiError(502, "routing_failed", "could not route")),
+      );
+      renderPage(twoPoints);
+      await act(async () => {});
+      act(() => vi.advanceTimersByTime(600_000));
+
+      expect(preview).toHaveBeenCalledTimes(1);
+      expect(screen.getByText("Preview unavailable")).toBeInTheDocument();
+    });
+  });
+
   it("stops tracing a copied route when the routing engine refuses, keeping its waypoints", async () => {
     preview.mockImplementation(
       (_variables: unknown, callbacks: { onError: (error: Error) => void }) =>
