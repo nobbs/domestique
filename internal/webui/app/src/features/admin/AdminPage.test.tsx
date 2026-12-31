@@ -3,8 +3,14 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { settingsQuery, statusQuery, tasksQuery, webUIConfigQuery } from "../../api/queries";
-import { settings, status, tasks } from "../../storybook/fixtures";
+import {
+  apiTokensQuery,
+  settingsQuery,
+  statusQuery,
+  tasksQuery,
+  webUIConfigQuery,
+} from "../../api/queries";
+import { apiTokens, settings, status, tasks } from "../../storybook/fixtures";
 import { seedQuery } from "../../test/seedQuery";
 import { AdminPage } from "./AdminPage";
 
@@ -24,6 +30,7 @@ function renderPage(path: string, missing: string[] = []) {
   seedQuery(client, settingsQuery().queryKey, { ...settings, missing });
   seedQuery(client, statusQuery().queryKey, status);
   seedQuery(client, tasksQuery().queryKey, tasks);
+  seedQuery(client, apiTokensQuery().queryKey, { tokens: apiTokens });
   seedQuery(client, webUIConfigQuery().queryKey, {
     basemaps: [],
     sourceBaseUrls: {},
@@ -68,6 +75,15 @@ describe("AdminPage", () => {
     expect(address()).toBe("/admin/integrations");
     expect(screen.getByText("Wahoo application")).toBeInTheDocument();
     expect(screen.queryByText("Timezone")).not.toBeInTheDocument();
+  });
+
+  it("holds the API tokens in a tab of their own", async () => {
+    renderPage("/admin/service");
+
+    await userEvent.click(screen.getByRole("tab", { name: "API tokens" }));
+
+    expect(address()).toBe("/admin/tokens");
+    expect(screen.getByRole("button", { name: "New token" })).toBeInTheDocument();
   });
 
   it("sends a library's Wahoo switch with its section", async () => {

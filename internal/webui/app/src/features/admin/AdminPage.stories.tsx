@@ -28,3 +28,4 @@ export const Integrations: Story = { args: { path: "/admin/integrations" } };
 export const Alerting: Story = { args: { path: "/admin/alerting" } };
 export const MapTab: Story = { args: { path: "/admin/map" } };
 export const Tasks: Story = { args: { path: "/admin/tasks" } };
+export const Tokens: Story = { args: { path: "/admin/tokens" } };
