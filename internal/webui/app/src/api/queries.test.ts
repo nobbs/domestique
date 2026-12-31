@@ -16,10 +16,9 @@ afterEach(() => {
 
 /**
  * The interval is a function of the last answer, so what it decides is worth
- * asserting directly: a timer that kept asking after a run finished would be
- * asking on nobody's behalf, and one that stopped during a run would leave the
- * operator refreshing the page by hand — the thing the live line exists to
- * spare them.
+ * asserting directly: a timer that kept its pace after a run finished would be
+ * asking on nobody's behalf, and one that stopped would leave an open page
+ * showing the last run's outcome after a scheduled run had failed.
  */
 function intervalWhile(active: unknown): number | false | undefined {
   const { refetchInterval } = statusQuery();
@@ -232,8 +231,8 @@ describe("statusQuery", () => {
     );
   });
 
-  it("stops polling once nothing is under way", () => {
-    expect(intervalWhile(undefined)).toBe(false);
+  it("slows down between runs without stopping", () => {
+    expect(intervalWhile(undefined)).toBe(60_000);
   });
 });
 

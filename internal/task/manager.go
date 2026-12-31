@@ -88,7 +88,10 @@ type registered struct {
 	successors []successor
 	// nextDueAt holds the instant the next scheduled run is due, cleared while
 	// the schedule's own attempt runs: one overrunning its gap moves it.
-	nextDueAt  nextDueAt
+	nextDueAt nextDueAt
+	// firstDueAt holds the end of the initial delay, and only while that delay
+	// is being waited out.
+	firstDueAt nextDueAt
 	definition Definition
 	inFlight   int
 }
@@ -312,6 +315,17 @@ func (m *Manager) NextRunAt(name string) (time.Time, bool) {
 	return entry.nextDueAt.load()
 }
 
+// FirstRunAt reports when the initial delay a task is waiting out ends. It
+// answers nothing once that delay is over, so a later gap never reads as one.
+func (m *Manager) FirstRunAt(name string) (time.Time, bool) {
+	entry, known := m.tasks[name]
+	if !known {
+		return time.Time{}, false
+	}
+
+	return entry.firstDueAt.load()
+}
+
 // Registered is one task as a surface outside this package reads it.
 type Registered struct {
 	// NextRunAt is when the next scheduled run is due, zero for a task nothing
@@ -402,7 +416,9 @@ func (m *Manager) follow(ctx context.Context, entry *registered) {
 	delay := entry.definition.InitialDelay()
 	due := m.now().UTC().Add(delay)
 	entry.nextDueAt.store(due)
+	entry.firstDueAt.store(due)
 	started := wait(ctx, m.after(delay))
+	entry.firstDueAt.clear()
 	entry.nextDueAt.clear()
 	if !started {
 		return

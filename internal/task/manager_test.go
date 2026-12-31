@@ -214,6 +214,11 @@ func TestRunHoldsTheFirstRunAndReportsWhenItIsDue(t *testing.T) {
 	}, time.Second, time.Millisecond, "the schedule never reported a held-back first run")
 	due, _ := manager.NextRunAt("a")
 	assert.Equal(t, reference().Add(5*time.Minute), due, "NextRunAt()")
+	require.Eventually(t, func() bool {
+		first, holding := manager.FirstRunAt("a")
+
+		return holding && first.Equal(due)
+	}, time.Second, time.Millisecond, "FirstRunAt() never reported the initial delay")
 
 	cancel()
 	<-stopped
@@ -249,6 +254,8 @@ func TestNextRunAtReportsTheNextTickOnceTheFirstRunHasCompleted(t *testing.T) {
 	due, holding := manager.NextRunAt("a")
 	assert.True(t, holding, "NextRunAt() after the first run")
 	assert.Equal(t, reference().Add(61*time.Minute), due, "NextRunAt() reports the next tick, not the first")
+	_, holding = manager.FirstRunAt("a")
+	assert.False(t, holding, "FirstRunAt() reported the hourly gap as an initial delay")
 
 	cancel()
 	<-stopped
@@ -344,6 +351,8 @@ func TestNextRunAtIsSilentAboutATaskNobodyRegistered(t *testing.T) {
 	manager, _ := newTestManager(t)
 	_, holding := manager.NextRunAt("absent")
 	assert.False(t, holding, "NextRunAt()")
+	_, holding = manager.FirstRunAt("absent")
+	assert.False(t, holding, "FirstRunAt()")
 }
 
 func TestTasksReportsTheFixedIntervalOnlyForAnEveryScheduledTask(t *testing.T) {

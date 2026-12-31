@@ -451,7 +451,7 @@ func TestSyncSurfaceReportsActivityFromBothHalves(t *testing.T) {
 	t.Parallel()
 
 	due := time.Date(2026, time.August, 30, 9, 5, 0, 0, time.UTC)
-	starter := &fakeStarter{holding: true, nextRunAt: due, held: true}
+	starter := &fakeStarter{holding: true, firstRunAt: due, held: true}
 	reporter := &fakeSyncReporter{phase: syncservice.PhaseTargets, incomplete: 3}
 	surface := syncSurface(starter, reporter, nil)
 
@@ -464,13 +464,42 @@ func TestSyncSurfaceReportsActivityFromBothHalves(t *testing.T) {
 	assert.Equal(t, 3, surface.SurfaceIncomplete(), "SurfaceIncomplete()")
 }
 
+// The wait between two hourly runs is not a run held back: reported as one, it
+// hides how the last run ended.
+func TestSyncSurfaceReportsNothingUnderWayBetweenScheduledRuns(t *testing.T) {
+	t.Parallel()
+
+	manager, err := registerTasks(&countingStore{}, &silentNotifier{}, undecided{}, alwaysOn, []task.Definition{{
+		Name: taskSyncSource,
+		Run: task.RunnerFunc(func(context.Context, task.Invocation) task.Result {
+			return task.Result{Outcome: task.Succeeded}
+		}),
+		Schedule:     task.Every(func() time.Duration { return time.Hour }),
+		InitialDelay: func() time.Duration { return 0 },
+	}})
+	require.NoError(t, err, "registerTasks()")
+
+	begun := time.Now()
+	ctx, cancel := context.WithCancel(t.Context())
+	stopped := make(chan struct{})
+	go func() { defer close(stopped); manager.Run(ctx) }()
+	defer func() { cancel(); <-stopped }()
+
+	require.Eventually(t, func() bool {
+		return manager.Tasks()[0].NextRunAt.After(begun.Add(30 * time.Minute))
+	}, 5*time.Second, time.Millisecond, "the hourly run was never scheduled")
+
+	surface := syncSurface(manager, &fakeSyncReporter{}, nil)
+	assert.Equal(t, httpapi.SyncActivityState{}, surface.Activity(), "Activity() between runs")
+}
+
 type started struct {
 	name     string
 	argument string
 }
 
 type fakeStarter struct {
-	nextRunAt  time.Time
+	firstRunAt time.Time
 	askedAbout string
 	starts     []started
 	accept     bool
@@ -493,7 +522,7 @@ func (s *fakeStarter) Holding(resource string) bool {
 	return s.holding
 }
 
-func (s *fakeStarter) NextRunAt(string) (time.Time, bool) { return s.nextRunAt, s.held }
+func (s *fakeStarter) FirstRunAt(string) (time.Time, bool) { return s.firstRunAt, s.held }
 
 type fakeSyncReporter struct {
 	phase      syncservice.Phase
