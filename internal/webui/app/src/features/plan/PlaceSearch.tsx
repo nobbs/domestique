@@ -211,7 +211,7 @@ export function PlaceSearch({ onAdd, disabled = false }: PlaceSearchProps) {
     }
     if (event.key === "ArrowDown") {
       event.preventDefault();
-      setActive((index) => Math.min(index + 1, hits.length - 1));
+      setActive((index) => Math.max(0, Math.min(index + 1, hits.length - 1)));
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
       setActive((index) => Math.max(index - 1, 0));

@@ -30,7 +30,8 @@ export function routedLegs(line: Position[], progress: number[] | undefined): Po
   });
 }
 
-function samePlace(a: IdentifiedWaypoint | undefined, b: IdentifiedWaypoint): boolean {
+/** Whether two waypoints are the same one, still standing where it stood. */
+export function samePlace(a: IdentifiedWaypoint | undefined, b: IdentifiedWaypoint): boolean {
   return a?.id === b.id && a.longitude === b.longitude && a.latitude === b.latitude;
 }
 

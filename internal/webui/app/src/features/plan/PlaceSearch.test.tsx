@@ -126,6 +126,23 @@ describe("PlaceSearch", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("keeps the first place highlighted after ArrowDown on an empty list, even when the answer was already known", async () => {
+    answering({ turm: [TURMBERG, TURMBERGBAHN] });
+    const onAdd = renderSearch();
+
+    const user = await openAndType("turm");
+    await screen.findByRole("option", { name: /Durlach, Karlsruhe/ }, ANSWERED);
+    await user.keyboard("x");
+    expect(screen.queryAllByRole("option")).toHaveLength(0);
+    await user.keyboard("{ArrowDown}{Backspace}");
+
+    expect(
+      await screen.findByRole("option", { name: /Durlach, Karlsruhe/ }, ANSWERED),
+    ).toHaveAttribute("aria-selected", "true");
+    await user.keyboard("{Enter}");
+    expect(onAdd).toHaveBeenCalledExactlyOnceWith([TURMBERG]);
+  });
+
   it("marks places across searches and adds them in the order chosen", async () => {
     answering({ turm: [TURMBERG, TURMBERGBAHN], ettl: [ETTLINGEN] });
     const onAdd = renderSearch();

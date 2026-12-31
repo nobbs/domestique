@@ -99,7 +99,7 @@ import {
   type TraceSummary,
   unwrapped,
 } from "./planner";
-import { provisionalLegs, RouteTransition, routedLegs } from "./RouteTransition";
+import { provisionalLegs, RouteTransition, routedLegs, samePlace } from "./RouteTransition";
 import { TraceFinished, type TracePause, TraceStatus } from "./TraceStatus";
 
 function positions(preview: PlanRoutePreview | null): Position[] {
@@ -260,20 +260,30 @@ export function avoidRadiusTo(
 
 /**
  * The stretch of line a folded run of waypoints covers, drawn over the route while its row is
- * hovered. Its layer mounts with the hover: the route's own mount again after every edit, and
- * MapLibre stacks a new layer above those already there.
+ * hovered. Nothing is drawn while the line was routed for other waypoints than the run's own.
+ * Its layer mounts with the hover: the route's own mount again after every edit, and MapLibre
+ * stacks a new layer above those already there.
  */
 function HiddenRunLayer({
   line,
   preview,
   run,
+  waypoints,
+  routedFor,
 }: {
   line: Position[];
   preview: PlanRoutePreview | null;
   run: HiddenRun | null;
+  waypoints: PlannerWaypoint[];
+  routedFor: PlannerWaypoint[] | null;
 }) {
   const colour = useThemeColour("--accent", "#2f6fdb");
-  const progress = preview?.waypointProgress;
+  const current =
+    run !== null &&
+    waypoints
+      .slice(run.from - 1, run.to + 2)
+      .every((waypoint, offset) => samePlace(routedFor?.[run.from - 1 + offset], waypoint));
+  const progress = current ? preview?.waypointProgress : undefined;
   const start = run ? progress?.[run.from - 1]?.distanceMetres : undefined;
   const end = run ? progress?.[run.to + 1]?.distanceMetres : undefined;
   const range = start === undefined || end === undefined ? null : coordinateRange(line, start, end);
@@ -733,6 +743,18 @@ export function PlanPage() {
     longitude: number;
     latitude: number;
   } | null>(null);
+  const pressing = pressed !== null;
+  useEffect(() => {
+    if (!pressing) {
+      return;
+    }
+    // A press let go of off the map brings no click. One on it does, right after
+    // the mouseup, so the ghost waits for that click to replace it.
+    const onRelease = () => window.setTimeout(() => setPressed(null));
+    window.addEventListener("mouseup", onRelease, true);
+
+    return () => window.removeEventListener("mouseup", onRelease, true);
+  }, [pressing]);
   const [resizing, setResizing] = useState<{
     id: number;
     longitude: number;
@@ -1301,7 +1323,13 @@ export function PlanPage() {
                   <CopiedRouteDeviations stretches={strayed} />
                 ) : null}
                 {line.length > 1 ? (
-                  <HiddenRunLayer line={line} preview={preview} run={settled ? hiddenRun : null} />
+                  <HiddenRunLayer
+                    line={line}
+                    preview={preview}
+                    run={settled ? hiddenRun : null}
+                    waypoints={state.waypoints}
+                    routedFor={routedFor}
+                  />
                 ) : null}
                 <AvoidAreasLayer
                   areas={state.avoid.map((area) =>
