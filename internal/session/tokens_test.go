@@ -41,7 +41,7 @@ func (f *fakeTokenStore) APIToken(_ context.Context, digest []byte, now time.Tim
 )) (bool, error) {
 	f.reads++
 	for _, token := range f.tokens {
-		if token.digest == string(digest) && token.expiresAt.After(now) {
+		if token.digest == string(digest) && (token.expiresAt.IsZero() || token.expiresAt.After(now)) {
 			visit(token.id, token.subject, token.display, token.name, token.writable,
 				token.createdAt, token.expiresAt, token.lastUsedAt)
 
@@ -114,6 +114,23 @@ func TestATokenActsAsItsOwnerUntilItExpires(t *testing.T) {
 	require.ErrorIs(t, err, ErrTokenInvalid)
 }
 
+func TestATokenWithoutAnExpiryLastsUntilItIsRevoked(t *testing.T) {
+	tokens, _, clock := newTestTokens(t)
+	wire, token, err := tokens.Create(t.Context(), adminIdentity(), "Claude", true, NoExpiry)
+	require.NoError(t, err)
+	assert.True(t, token.ExpiresAt.IsZero())
+
+	clock.advance(10 * 365 * 24 * time.Hour)
+	identity, err := tokens.Verify(t.Context(), wire)
+	require.NoError(t, err)
+	assert.True(t, identity.Token.ExpiresAt.IsZero())
+
+	_, err = tokens.Revoke(t.Context(), token.ID)
+	require.NoError(t, err)
+	_, err = tokens.Verify(t.Context(), wire)
+	require.ErrorIs(t, err, ErrTokenInvalid)
+}
+
 func TestARevokedTokenIsRefusedAtOnce(t *testing.T) {
 	tokens, _, _ := newTestTokens(t)
 	wire, token, err := tokens.Create(t.Context(), adminIdentity(), "Claude", false, time.Hour)
@@ -137,12 +154,13 @@ func TestCreateRefuses(t *testing.T) {
 		owner    Identity
 		lifetime time.Duration
 	}{
-		"a rider":         {owner: rider, label: "a", lifetime: time.Hour},
-		"another token":   {owner: byToken, label: "a", lifetime: time.Hour},
-		"no name":         {owner: adminIdentity(), label: " ", lifetime: time.Hour},
-		"a long name":     {owner: adminIdentity(), label: strings.Repeat("ä", 61), lifetime: time.Hour},
-		"no lifetime":     {owner: adminIdentity(), label: "a"},
-		"a long lifetime": {owner: adminIdentity(), label: "a", lifetime: MaximumTokenLifetime + time.Second},
+		"a rider":             {owner: rider, label: "a", lifetime: time.Hour},
+		"another token":       {owner: byToken, label: "a", lifetime: time.Hour},
+		"no name":             {owner: adminIdentity(), label: " ", lifetime: time.Hour},
+		"a long name":         {owner: adminIdentity(), label: strings.Repeat("ä", 61), lifetime: time.Hour},
+		"no lifetime":         {owner: adminIdentity(), label: "a"},
+		"a negative lifetime": {owner: adminIdentity(), label: "a", lifetime: -time.Hour},
+		"a long lifetime":     {owner: adminIdentity(), label: "a", lifetime: MaximumTokenLifetime + time.Second},
 	} {
 		_, _, err := tokens.Create(t.Context(), test.owner, test.label, false, test.lifetime)
 		require.Error(t, err, name)

@@ -72,7 +72,7 @@ func (h *Handler) tokenGated(next http.Handler) http.Handler {
 }
 
 // browserOnly refuses an API token whatever the contract says: a token that
-// could mint another would never have to expire.
+// could mint another would survive its own revocation.
 func (h *Handler) browserOnly(next http.HandlerFunc) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
 		if identityOf(request.Context()).Token != nil {
@@ -118,7 +118,10 @@ func (h *Handler) CreateAPIToken(writer http.ResponseWriter, request *http.Reque
 
 		return
 	}
-	lifetime := time.Duration(body.ExpiresInDays) * 24 * time.Hour
+	lifetime := session.NoExpiry
+	if body.ExpiresInDays != nil {
+		lifetime = time.Duration(*body.ExpiresInDays) * 24 * time.Hour
+	}
 	value, token, err := h.tokens.Create(
 		request.Context(), identityOf(request.Context()), body.Name, body.Writable, lifetime,
 	)
@@ -128,7 +131,7 @@ func (h *Handler) CreateAPIToken(writer http.ResponseWriter, request *http.Reque
 		return
 	}
 	slog.Info("api token created",
-		"token_id", token.ID, "writable", token.Writable, "expires_at", token.ExpiresAt.UTC().Format(time.RFC3339))
+		"token_id", token.ID, "writable", token.Writable, "expires", !token.ExpiresAt.IsZero())
 	h.writeJSON(writer, http.StatusCreated, openapi.APITokenCreated{Value: value, Token: apiTokenOf(&token)})
 }
 
@@ -158,7 +161,11 @@ func (h *Handler) RevokeAPIToken(writer http.ResponseWriter, request *http.Reque
 func apiTokenOf(token *session.Token) openapi.APIToken {
 	view := openapi.APIToken{
 		ID: token.ID, Name: token.Name, Owner: token.Owner, Writable: token.Writable,
-		CreatedAt: token.CreatedAt.UTC(), ExpiresAt: token.ExpiresAt.UTC(),
+		CreatedAt: token.CreatedAt.UTC(),
+	}
+	if !token.ExpiresAt.IsZero() {
+		expiresAt := token.ExpiresAt.UTC()
+		view.ExpiresAt = &expiresAt
 	}
 	if !token.LastUsedAt.IsZero() {
 		lastUsedAt := token.LastUsedAt.UTC()

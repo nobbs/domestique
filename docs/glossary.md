@@ -222,7 +222,7 @@ identifies. Fixed at a 24-hour lifetime, not renewed on use. See
 [configuration.md](specs/configuration.md#runtime-state) for what a session
 shares the state database's fate with.
 
-**API token** — a named, expiring bearer credential an admin creates so that a
+**API token** — a named bearer credential an admin creates so that a
 program can use the API as them. Read-only unless created to make changes. It is
 not a *session*: no browser holds one, and it reaches less. See
 [service.md](specs/service.md#api-tokens). Unqualified, *token* also names

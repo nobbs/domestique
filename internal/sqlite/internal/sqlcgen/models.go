@@ -227,7 +227,7 @@ type ApiToken struct {
 	Name           string
 	Writable       int64
 	CreatedAtUnix  int64
-	ExpiresAtUnix  int64
+	ExpiresAtUnix  sql.NullInt64
 	LastUsedAtUnix sql.NullInt64
 }
 

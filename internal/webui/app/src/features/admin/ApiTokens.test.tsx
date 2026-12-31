@@ -100,6 +100,23 @@ describe("ApiTokens", () => {
     expect(screen.queryByLabelText("Token value")).not.toBeInTheDocument();
   });
 
+  it("makes a token without an expiry only when asked, and lists it as such", async () => {
+    const { expiresAt: _, ...forever } = token(5, "Forever");
+    const requests = serve([forever]);
+    const row = await screen.findByRole("row", { name: /Forever/ });
+    expect(within(row).getAllByRole("cell")[2]).toHaveTextContent("Expires never");
+
+    await userEvent.click(screen.getByRole("button", { name: "New token" }));
+    await userEvent.type(screen.getByLabelText("Name"), "Claude");
+    await userEvent.click(screen.getByRole("button", { name: "Never" }));
+    await userEvent.click(screen.getByRole("button", { name: "Create token" }));
+
+    await screen.findByLabelText("Token value");
+    expect(requests.find(({ method }) => method === "POST")?.body).toMatchObject({
+      expiresInDays: null,
+    });
+  });
+
   it("asks for changes only when switched on", async () => {
     const requests = serve([]);
     await userEvent.click(await screen.findByRole("button", { name: "New token" }));

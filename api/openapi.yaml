@@ -2307,7 +2307,6 @@ components:
         - owner
         - writable
         - createdAt
-        - expiresAt
       properties:
         id:
           type: integer
@@ -2329,6 +2328,7 @@ components:
         expiresAt:
           type: string
           format: date-time
+          description: Absent for a token that never expires.
         lastUsedAt:
           type: string
           format: date-time
@@ -2360,7 +2360,12 @@ components:
         writable:
           type: boolean
         expiresInDays:
-          type: integer
+          description: >-
+            How long the token lasts; null for one that never expires. Required,
+            so that leaving it out never makes an unending token.
+          type:
+            - integer
+            - "null"
           minimum: 1
           maximum: 90
     ApiTokenCreated:

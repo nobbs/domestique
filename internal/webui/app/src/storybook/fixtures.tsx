@@ -376,7 +376,6 @@ export const apiTokens: ApiToken[] = [
     owner: "admin@example.test",
     writable: false,
     createdAt: "2026-07-18T08:00:00Z",
-    expiresAt: "2026-10-16T08:00:00Z",
   },
 ];
 

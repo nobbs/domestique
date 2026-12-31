@@ -43,6 +43,7 @@ const LIFETIMES = [
   { key: "7", label: "7 days" },
   { key: "30", label: "30 days" },
   { key: "90", label: "90 days" },
+  { key: "never", label: "Never" },
 ] as const;
 
 const ABOUT =
@@ -65,7 +66,9 @@ function CreateForm({ onCreated }: { onCreated: (created: ApiTokenCreated) => vo
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    create.mutate({ data: { name: name.trim(), writable, expiresInDays: Number(days) } });
+    create.mutate({
+      data: { name: name.trim(), writable, expiresInDays: days === "never" ? null : Number(days) },
+    });
   }
 
   return (
@@ -235,7 +238,7 @@ function TokenTable({ tokens }: { tokens: readonly ApiToken[] }) {
             <td>{access(token)}</td>
             <td className="text-[var(--ink-2)] max-sm:text-xs">
               <span className="sm:hidden">Expires </span>
-              {formatTimestamp(token.expiresAt)}
+              {token.expiresAt ? formatTimestamp(token.expiresAt) : "never"}
             </td>
             <td className="text-[var(--ink-2)] max-sm:text-xs">
               <span className="sm:hidden">Last used </span>

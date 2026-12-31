@@ -59,7 +59,10 @@ func (f *fakeTokens) Create(
 	createdAt := time.Date(2026, 12, 31, 12, 0, 0, 0, time.UTC)
 	token := session.Token{
 		ID: 3, Name: name, Owner: owner.Display, Writable: writable,
-		CreatedAt: createdAt, ExpiresAt: createdAt.Add(lifetime),
+		CreatedAt: createdAt,
+	}
+	if lifetime != session.NoExpiry {
+		token.ExpiresAt = createdAt.Add(lifetime)
 	}
 	f.created, f.lifetime = append(f.created, token), lifetime
 
@@ -341,6 +344,20 @@ func TestCreatingAnAPIToken(t *testing.T) {
 	assert.NotContains(t, output.String(), "secret-value")
 }
 
+func TestCreatingAnAPITokenWithoutAnExpiry(t *testing.T) {
+	t.Parallel()
+	tokens := &fakeTokens{}
+	handler := newTokenHandler(t, tokens, newFakeSessions())
+
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, authenticatedRequestWithBody(
+		http.MethodPost, "/v1/tokens", `{"name":"Claude","writable":true,"expiresInDays":null}`))
+
+	require.Equal(t, http.StatusCreated, response.Code, response.Body.String())
+	assert.Equal(t, session.NoExpiry, tokens.lifetime)
+	assert.NotContains(t, response.Body.String(), "expiresAt")
+}
+
 func TestCreatingAnAPITokenIsRefused(t *testing.T) {
 	t.Parallel()
 
@@ -354,6 +371,7 @@ func TestCreatingAnAPITokenIsRefused(t *testing.T) {
 		"foreign origin": {body: valid, status: http.StatusForbidden, prepare: func(_ *fakeSessions, r *http.Request) { r.Header.Set("Origin", "https://evil.example") }},
 		"blank name":     {body: `{"name":"  ","writable":false,"expiresInDays":30}`, status: http.StatusBadRequest},
 		"no expiry":      {body: `{"name":"Claude","writable":false}`, status: http.StatusBadRequest},
+		"zero days":      {body: `{"name":"Claude","writable":false,"expiresInDays":0}`, status: http.StatusBadRequest},
 		"too long-lived": {body: `{"name":"Claude","writable":false,"expiresInDays":91}`, status: http.StatusBadRequest},
 		"no access":      {body: `{"name":"Claude","expiresInDays":30}`, status: http.StatusBadRequest},
 	}

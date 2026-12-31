@@ -14,9 +14,11 @@ const (
 	// tokenPrefix marks an API token as this service's, so a leaked one is
 	// recognisable to a reader and to a secret scanner.
 	tokenPrefix = "domestique_"
-	// MaximumTokenLifetime bounds how long a token can outlive a change to its
-	// owner's admin claim, which is only ever read at sign-in.
+	// MaximumTokenLifetime bounds a token that expires at all.
 	MaximumTokenLifetime = 90 * 24 * time.Hour
+	// NoExpiry is the lifetime of a token that lasts until it is revoked. It is
+	// not zero, so that a lifetime somebody forgot to set is refused.
+	NoExpiry time.Duration = -1
 	// maximumTokenName is counted in characters, as the contract counts it.
 	maximumTokenName = 60
 	// touchInterval is how stale a last-used instant may be, so a burst of reads
@@ -33,7 +35,9 @@ var ErrTokenInvalid = errors.New("api token is invalid")
 // Token is one live API token as its owner sees it. The wire value is not here:
 // it is handed out once, by Create.
 type Token struct {
-	CreatedAt, ExpiresAt time.Time
+	CreatedAt time.Time
+	// ExpiresAt is zero for a token that never expires.
+	ExpiresAt time.Time
 	// LastUsedAt is zero until the token is first presented.
 	LastUsedAt time.Time
 	// Name is the owner's label, and Owner the display name they had when they
@@ -45,6 +49,7 @@ type Token struct {
 }
 
 // TokenStore persists API tokens by digest; the wire value is never persisted.
+// A zero expiresAt is a token that never expires.
 type TokenStore interface {
 	CreateAPIToken(
 		ctx context.Context, tokenDigest []byte, subject, display, name string, writable bool, now, expiresAt time.Time,
@@ -80,7 +85,7 @@ func NewTokens(store TokenStore, now func() time.Time) (*Tokens, error) {
 
 // Create mints a token acting as owner, returning its wire value, which cannot
 // be read again. Only an admin's own browser session may own one: a token
-// carries the admin claim, and must not be able to outlive itself.
+// carries the admin claim, and must not be able to outlive its own revocation.
 func (t *Tokens) Create(
 	ctx context.Context, owner Identity, name string, writable bool, lifetime time.Duration,
 ) (string, Token, error) {
@@ -90,8 +95,8 @@ func (t *Tokens) Create(
 		return "", Token{}, errors.New("an api token needs an admin's browser session")
 	case name == "" || utf8.RuneCountInString(name) > maximumTokenName:
 		return "", Token{}, errors.New("an api token needs a short name")
-	case lifetime <= 0 || lifetime > MaximumTokenLifetime:
-		return "", Token{}, errors.New("an api token needs a bounded lifetime")
+	case lifetime != NoExpiry && (lifetime <= 0 || lifetime > MaximumTokenLifetime):
+		return "", Token{}, errors.New("an api token needs a lifetime within bounds, or none")
 	}
 	wire, digest, err := randomToken()
 	if err != nil {
@@ -101,7 +106,10 @@ func (t *Tokens) Create(
 	// the listing that follows it.
 	now := t.now().Truncate(time.Second)
 	token := Token{
-		Name: name, Owner: owner.Display, Writable: writable, CreatedAt: now, ExpiresAt: now.Add(lifetime),
+		Name: name, Owner: owner.Display, Writable: writable, CreatedAt: now,
+	}
+	if lifetime != NoExpiry {
+		token.ExpiresAt = now.Add(lifetime)
 	}
 	token.ID, err = t.store.CreateAPIToken(
 		ctx, digest, owner.Subject, owner.Display, name, writable, now, token.ExpiresAt,

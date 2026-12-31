@@ -1395,7 +1395,8 @@ export interface ApiToken {
   /** Whether the token may change anything, rather than only read. */
   writable: boolean;
   createdAt: string;
-  expiresAt: string;
+  /** Absent for a token that never expires. */
+  expiresAt?: string;
   /** When the token was last presented, to within a minute. Absent until it has been. */
   lastUsedAt?: string;
 }
@@ -1412,10 +1413,12 @@ export interface ApiTokenCreate {
   name: string;
   writable: boolean;
   /**
+   * How long the token lasts; null for one that never expires. Required, so that leaving it out never makes an unending token.
    * @minimum 1
    * @maximum 90
+   * @nullable
    */
-  expiresInDays: number;
+  expiresInDays: number | null;
 }
 
 export interface ApiTokenCreated {

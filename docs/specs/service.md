@@ -262,11 +262,12 @@ A token is an opaque 256-bit value behind a `domestique_` prefix. Only its
 SHA-256 is stored, in `api_tokens`, and the value appears in the answer that
 created it and nowhere else. Its creator names it and chooses two things:
 
-- **how long it lasts**, from one day to at most 90. A token carries the admin
-  claim its creator held, which is only ever read at sign-in, so this is the
-  one credential that outlives the session's 24-hour bound on a withdrawn
+- **how long it lasts**: from one day to 90, or, chosen explicitly, until it is
+  revoked. A create that names no lifetime is refused. A token carries the
+  admin claim its creator held, which is only ever read at sign-in, so this is
+  the one credential that outlives the session's 24-hour bound on a withdrawn
   claim. Withdrawing an admin's claim in the tenant does not end their tokens:
-  another admin revokes those, or they expire.
+  another admin revokes those, or they expire if they were given an expiry.
 - **whether it may change anything**. A token that may not is refused every
   method but `GET` and `HEAD`, before the contract is consulted.
 
@@ -276,7 +277,7 @@ new state-changing operation is closed until it is opened deliberately. No
 token of either kind may:
 
 - list, create or revoke tokens. The router refuses this itself as well, so
-  that no contract edit alone lets a token extend its own life;
+  that no contract edit alone lets a token replace itself;
 - sign in, impersonate a rider, or reach anything outside `/v1/`, the Wahoo
   authorisation flow and the browser documents included;
 - write a stored credential, disconnect a Wahoo account, or write a settings

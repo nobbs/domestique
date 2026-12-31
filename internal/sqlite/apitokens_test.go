@@ -89,6 +89,35 @@ func TestStoreListsLiveAPITokensAndPrunesTheRest(t *testing.T) {
 	assert.Equal(t, []string{"third", "long"}, names, "the expired row is gone")
 }
 
+func TestStoreKeepsAnAPITokenWithoutAnExpiry(t *testing.T) {
+	t.Parallel()
+	store := openTestStore(t, testKey(1))
+	now := time.Unix(1_800_000_000, 0)
+	id, err := store.CreateAPIToken(t.Context(), loginDigest(1), "rider", "Rider", "forever", true, now, time.Time{})
+	require.NoError(t, err)
+
+	later := now.AddDate(50, 0, 0)
+	// A create prunes whatever has expired, and this token must survive it.
+	_, err = store.CreateAPIToken(t.Context(), loginDigest(2), "rider", "Rider", "other", false, later, later.Add(time.Hour))
+	require.NoError(t, err)
+	found, err := store.APIToken(t.Context(), loginDigest(1), later, func(
+		_ int64, _, _, _ string, _ bool, _, expiresAt, _ time.Time,
+	) {
+		assert.True(t, expiresAt.IsZero())
+	})
+	require.NoError(t, err)
+	assert.True(t, found)
+	names, _ := listedTokens(t, store, later)
+	assert.Equal(t, []string{"other", "forever"}, names)
+
+	deleted, err := store.DeleteAPIToken(t.Context(), id)
+	require.NoError(t, err)
+	assert.True(t, deleted)
+	found, err = store.APIToken(t.Context(), loginDigest(1), later, nil)
+	require.NoError(t, err)
+	assert.False(t, found)
+}
+
 func TestStoreRefusesAnIncompleteAPIToken(t *testing.T) {
 	t.Parallel()
 	store := openTestStore(t, testKey(1))

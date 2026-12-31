@@ -47,7 +47,8 @@ type APIToken struct {
 	// Whether the token may change anything, rather than only read.
 	Writable  bool      `json:"writable"`
 	CreatedAt time.Time `json:"createdAt"`
-	ExpiresAt time.Time `json:"expiresAt"`
+	// Absent for a token that never expires.
+	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
 	// When the token was last presented, to within a minute. Absent until it has
 	// been.
 	LastUsedAt *time.Time `json:"lastUsedAt,omitempty"`
@@ -58,9 +59,11 @@ type APITokenList struct {
 }
 
 type APITokenCreate struct {
-	Name          string `json:"name"`
-	Writable      bool   `json:"writable"`
-	ExpiresInDays int    `json:"expiresInDays"`
+	Name     string `json:"name"`
+	Writable bool   `json:"writable"`
+	// How long the token lasts; null for one that never expires. Required, so that
+	// leaving it out never makes an unending token.
+	ExpiresInDays *int `json:"expiresInDays"`
 }
 
 type APITokenCreated struct {

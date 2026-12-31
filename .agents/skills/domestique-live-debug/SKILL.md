@@ -113,8 +113,19 @@ then gather evidence with the commands here. Frequent ones:
 
 Use an API token when there is one. The user creates it at `/admin/tokens` in the
 app and saves it on the machine the session runs on, as
-`~/.config/domestique/api-token` with mode 600. It needs no SSH, no `Origin` and
-no cleanup. `ORIGIN` is the public origin, named under step 3 below:
+`~/.config/domestique/api-token` with mode 600, outside any repository. It needs
+no SSH, no `Origin` and no cleanup.
+
+To save it without the value reaching a chat or the shell history, the user
+presses Copy in the app and, on their Mac, pipes the clipboard to the machine
+(`oracle` here), then empties the clipboard:
+
+```sh
+pbpaste | ssh oracle 'mkdir -p ~/.config/domestique && umask 077 && rm -f ~/.config/domestique/api-token && cat > ~/.config/domestique/api-token'
+pbcopy < /dev/null
+```
+
+`ORIGIN` is the public origin, named under step 3 below:
 
 ```sh
 api() {  # the token travels on stdin, so it is in no process list

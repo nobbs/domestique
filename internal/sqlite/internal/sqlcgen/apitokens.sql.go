@@ -26,18 +26,18 @@ const deleteExpiredAPITokens = `-- name: DeleteExpiredAPITokens :exec
 DELETE FROM api_tokens WHERE expires_at_unix <= ?
 `
 
-func (q *Queries) DeleteExpiredAPITokens(ctx context.Context, expiresAtUnix int64) error {
+func (q *Queries) DeleteExpiredAPITokens(ctx context.Context, expiresAtUnix sql.NullInt64) error {
 	_, err := q.db.ExecContext(ctx, deleteExpiredAPITokens, expiresAtUnix)
 	return err
 }
 
 const getAPIToken = `-- name: GetAPIToken :one
-SELECT id, token_digest, subject, display, name, writable, created_at_unix, expires_at_unix, last_used_at_unix FROM api_tokens WHERE token_digest = ? AND expires_at_unix > ?
+SELECT id, token_digest, subject, display, name, writable, created_at_unix, expires_at_unix, last_used_at_unix FROM api_tokens WHERE token_digest = ? AND (expires_at_unix IS NULL OR expires_at_unix > ?)
 `
 
 type GetAPITokenParams struct {
 	TokenDigest []byte
-	NowUnix     int64
+	NowUnix     sql.NullInt64
 }
 
 func (q *Queries) GetAPIToken(ctx context.Context, arg GetAPITokenParams) (ApiToken, error) {
@@ -70,7 +70,7 @@ type InsertAPITokenParams struct {
 	Name          string
 	Writable      int64
 	CreatedAtUnix int64
-	ExpiresAtUnix int64
+	ExpiresAtUnix sql.NullInt64
 }
 
 func (q *Queries) InsertAPIToken(ctx context.Context, arg InsertAPITokenParams) (int64, error) {
@@ -89,10 +89,10 @@ func (q *Queries) InsertAPIToken(ctx context.Context, arg InsertAPITokenParams) 
 }
 
 const listAPITokens = `-- name: ListAPITokens :many
-SELECT id, token_digest, subject, display, name, writable, created_at_unix, expires_at_unix, last_used_at_unix FROM api_tokens WHERE expires_at_unix > ?1 ORDER BY id DESC
+SELECT id, token_digest, subject, display, name, writable, created_at_unix, expires_at_unix, last_used_at_unix FROM api_tokens WHERE expires_at_unix IS NULL OR expires_at_unix > ?1 ORDER BY id DESC
 `
 
-func (q *Queries) ListAPITokens(ctx context.Context, nowUnix int64) ([]ApiToken, error) {
+func (q *Queries) ListAPITokens(ctx context.Context, nowUnix sql.NullInt64) ([]ApiToken, error) {
 	rows, err := q.db.QueryContext(ctx, listAPITokens, nowUnix)
 	if err != nil {
 		return nil, err
