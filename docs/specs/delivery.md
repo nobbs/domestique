@@ -283,6 +283,8 @@ contacting anything. The run it reports is a real one, and its data comes from
 nowhere. The planner is the one exception: a preview or save routes through the
 public BRouter instance at `brouter.de`, sending the waypoint coordinates and
 the profile name and nothing else, and reports a routing failure without it.
+Under `--bundle-only`, which the browser suite uses, the planner joins the
+waypoints with straight lines over invented hills instead and sends nothing.
 
 The identity gate is not switched off there. `dev/demoapi` runs a fake
 Auth0-shaped issuer in-process and mints a real session against it, and it is
@@ -315,8 +317,8 @@ server: what is driven is the production bundle from `internal/webui`'s embed
 handler, with the cache headers and content security policy a deployment
 applies. It never reuses a demo that is already running, whose bundle may be
 older than the source. The dev server is development tooling and nothing gates
-it. No test drives the planner, so the suite runs offline, and no test reads a
-real route.
+it. The planner's tests route along that demo's straight lines, so the suite
+runs offline, and no test reads a real route.
 
 Two projects share that stack. `reads` holds every test that only reads, and
 runs them side by side on four workers. `mutations` rewrites what the others

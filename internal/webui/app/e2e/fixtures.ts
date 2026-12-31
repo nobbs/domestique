@@ -417,6 +417,11 @@ export function mapRegion(page: Page): Locator {
   return page.locator(".route-map");
 }
 
+/** A waypoint's marker on the planner's map, by the name its place in the plan gives it. */
+export function waypointMarker(page: Page, name: string): Locator {
+  return mapRegion(page).getByRole("img", { name, exact: true });
+}
+
 /**
  * Waits until the map has stopped changing.
  *
