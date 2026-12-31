@@ -13,6 +13,13 @@ import (
 	"github.com/nobbs/domestique/internal/sqlite/internal/sqlcgen"
 )
 
+// Faults outlive the rest of a task's history, because one is often looked into
+// weeks later. The count is an hourly task faulting on every run of that time.
+const (
+	retainedFaultAge  = 90 * 24 * time.Hour
+	retainedFaultRuns = 90 * 24
+)
+
 // RecordTaskRun records no provider text, no route name, and no upstream
 // identifier: the detail is a stable category and the reference is random.
 func (s *Store) RecordTaskRun(
@@ -43,7 +50,7 @@ func (s *Store) RecordTaskRun(
 	}); err != nil {
 		return fmt.Errorf("recording task run: %w", err)
 	}
-	if err := pruneTaskRuns(ctx, queries, task, retain); err != nil {
+	if err := pruneTaskRuns(ctx, queries, task, retain, finishedAt.Add(-retainedFaultAge)); err != nil {
 		return err
 	}
 	if err := transaction.Commit(); err != nil {
@@ -54,13 +61,17 @@ func (s *Store) RecordTaskRun(
 }
 
 // pruneTaskRuns drops everything past one task's retained window, in the
-// caller's transaction. The most recent attempt per argument is kept
-// regardless of age. Recency is (finished_at_unix, id): a refusal recorded
+// caller's transaction, except its faults since faultsSince. The most recent
+// attempt and success per argument are kept regardless of age: without the
+// success, faults it separated would read as one streak. Recency is (finished_at_unix, id): a refusal recorded
 // off the caller's goroutine can commit after a later attempt's row, so id
 // alone no longer tracks insertion order against real event time.
-func pruneTaskRuns(ctx context.Context, queries *sqlcgen.Queries, task string, retain int) error {
+func pruneTaskRuns(
+	ctx context.Context, queries *sqlcgen.Queries, task string, retain int, faultsSince time.Time,
+) error {
 	if err := queries.PruneTaskRuns(ctx, sqlcgen.PruneTaskRunsParams{
 		TaskName: task, Retain: int64(retain),
+		FaultsSince: faultsSince.Unix(), RetainFaults: retainedFaultRuns,
 	}); err != nil {
 		return fmt.Errorf("pruning task runs: %w", err)
 	}

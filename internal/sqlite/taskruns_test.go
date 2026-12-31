@@ -132,6 +132,75 @@ func TestRecordTaskRunKeepsTheLatestByFinishedAtNotByInsertOrder(t *testing.T) {
 	}
 }
 
+// recordHourly records one attempt an hour over an argument, starting at at,
+// and answers when the next one is due.
+func recordHourly(t *testing.T, store *Store, at time.Time, argument, outcome string, attempts int) time.Time {
+	t.Helper()
+	for range attempts {
+		require.NoError(t, store.RecordTaskRun(
+			t.Context(), "hourly", argument, "", at, at, outcome, "", "reference", 3,
+		), "RecordTaskRun()")
+		at = at.Add(time.Hour)
+	}
+
+	return at
+}
+
+func TestRecordTaskRunKeepsAFaultForNinetyDays(t *testing.T) {
+	t.Parallel()
+
+	store := openTestStore(t, testKey(1))
+	start := time.Date(2026, time.August, 30, 9, 0, 0, 0, time.UTC)
+	next := recordHourly(t, store, start, "", "failed", 1)
+	next = recordHourly(t, store, next, "", "blocked", 1)
+	next = recordHourly(t, store, next, "", "skipped", 1)
+	recordHourly(t, store, next, "", "succeeded", 10)
+
+	runs := readTaskRuns(t, store, "hourly")
+	require.Len(t, runs, 5, "the last three attempts and the two faults")
+	assert.Equal(t, "blocked", runs[3].outcome)
+	assert.Equal(t, "failed", runs[4].outcome)
+
+	recordHourly(t, store, start.Add(90*24*time.Hour), "", "succeeded", 1)
+	assert.Len(t, readTaskRuns(t, store, "hourly"), 5, "a fault went before its ninety days were over")
+	recordHourly(t, store, start.Add(91*24*time.Hour), "", "succeeded", 1)
+	assert.Len(t, readTaskRuns(t, store, "hourly"), 3, "a fault outlived its ninety days")
+}
+
+func TestRecordTaskRunCapsTheFaultsItKeeps(t *testing.T) {
+	t.Parallel()
+
+	store := openTestStore(t, testKey(1))
+	at := time.Date(2026, time.August, 30, 9, 0, 0, 0, time.UTC)
+	_, err := store.database.ExecContext(t.Context(), `
+		WITH RECURSIVE minute(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM minute WHERE n < ?)
+		INSERT INTO task_runs (task, started_at_unix, finished_at_unix, outcome, reference)
+		SELECT 'hourly', ? - n * 60, ? - n * 60, 'failed', 'reference' FROM minute
+	`, retainedFaultRuns+10, at.Unix(), at.Unix())
+	require.NoError(t, err, "seeding faults")
+
+	recordHourly(t, store, at, "", "failed", 1)
+	assert.Len(t, readTaskRuns(t, store, "hourly"), retainedFaultRuns)
+}
+
+// A kept fault must not lengthen a streak that a success since pruned had ended,
+// or one new fault would hold the task back as if it had never recovered.
+func TestAKeptFaultDoesNotLengthenALaterStreak(t *testing.T) {
+	t.Parallel()
+
+	store := openTestStore(t, testKey(1))
+	next := time.Date(2026, time.August, 30, 9, 0, 0, 0, time.UTC)
+	next = recordHourly(t, store, next, "rider-a", "failed", 5)
+	next = recordHourly(t, store, next, "rider-a", "succeeded", 1)
+	next = recordHourly(t, store, next, "rider-a", "unchanged", 1)
+	next = recordHourly(t, store, next, "rider-b", "unchanged", 10)
+	recordHourly(t, store, next, "rider-a", "failed", 1)
+
+	faults, _, err := store.TaskFaultStreak(t.Context(), "hourly", "rider-a")
+	require.NoError(t, err, "TaskFaultStreak()")
+	assert.Equal(t, 1, faults)
+}
+
 func TestForEachTaskRunRefusesAnIncompleteRequest(t *testing.T) {
 	t.Parallel()
 
