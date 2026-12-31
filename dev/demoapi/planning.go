@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/nobbs/domestique/internal/brouter"
@@ -57,8 +58,15 @@ func (demoSurfaceClassifier) Classify(
 }
 
 // newDemoPlanService builds the one planner used by the demo API and its
-// reseed path. It builds no map to name turns from. BRouter's client owns the 20-second timeout and context flow.
-func newDemoPlanService(store *sqlite.Store) (*plan.Service, error) {
+// reseed path. It builds no map to name turns from. BRouter's client owns the
+// 20-second timeout and context flow; straightRoutes leaves it out and routes
+// without a network.
+func newDemoPlanService(store *sqlite.Store, straightRoutes bool) (*plan.Service, error) {
+	if straightRoutes {
+		return plan.NewService(
+			planStore{store: store}, straightRouter{}, demoPace{}, nil, time.Now, plan.RandomID,
+		), nil
+	}
 	client, err := brouter.New(&brouter.Options{BaseURL: demoBRouterURL})
 	if err != nil {
 		return nil, fmt.Errorf("creating demo BRouter client: %w", err)
@@ -67,6 +75,55 @@ func newDemoPlanService(store *sqlite.Store) (*plan.Service, error) {
 	return plan.NewService(
 		planStore{store: store}, brouterRouter{client: client}, demoPace{}, nil, time.Now, plan.RandomID,
 	), nil
+}
+
+// straightLegSteps is how many segments straightRouter cuts a leg into: enough
+// for an elevation profile, and for a line to be cut at a waypoint.
+const straightLegSteps = 20
+
+// straightRouter joins the waypoints with straight lines over invented hills,
+// for a demo that must not reach a routing engine.
+type straightRouter struct{}
+
+var _ plan.Router = straightRouter{}
+
+func (straightRouter) Route(
+	ctx context.Context, waypoints []plan.Waypoint, _ plan.Profile, _ []plan.Avoid,
+) (plan.Routed, error) {
+	if err := ctx.Err(); err != nil {
+		return plan.Routed{}, fmt.Errorf("routing waypoints: %w", err)
+	}
+	points := make([]route.Point, 0, len(waypoints)*straightLegSteps)
+	for index, to := range waypoints {
+		if index == 0 {
+			points = append(points, hillPoint(to.Longitude, to.Latitude))
+
+			continue
+		}
+		from := waypoints[index-1]
+		for step := 1; step <= straightLegSteps; step++ {
+			along := float64(step) / straightLegSteps
+			points = append(points, hillPoint(
+				from.Longitude+(to.Longitude-from.Longitude)*along,
+				from.Latitude+(to.Latitude-from.Latitude)*along,
+			))
+		}
+	}
+
+	return plan.Routed{Points: points}, nil
+}
+
+// hillPoint is a position with a height that depends on nothing else, so the
+// same waypoints always climb the same.
+func hillPoint(longitude, latitude float64) route.Point {
+	const (
+		baseMetres   = 200
+		heightMetres = 80
+		perDegree    = 60
+	)
+	elevation := baseMetres + heightMetres*math.Sin(longitude*perDegree)*math.Cos(latitude*perDegree)
+
+	return route.Point{Longitude: longitude, Latitude: latitude, Elevation: &elevation}
 }
 
 // demoPace predicts the demo's plans with the built-in coefficient pair: the

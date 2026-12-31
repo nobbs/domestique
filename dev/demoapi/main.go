@@ -5,7 +5,8 @@
 // port, and pre-mints one session so the UI dev server can load without a
 // round trip through it. The real gate runs; only the tenant behind it is
 // local. Planner waypoint coordinates and profile names may be sent to the
-// public BRouter instance; all other demo data stays local.
+// public BRouter instance, unless -straight-routes keeps those local too; all
+// other demo data stays local.
 //
 // Development tooling, not part of the shipped binary. See dev/demo.sh.
 package main
@@ -60,10 +61,12 @@ func main() {
 		"comma-separated state per configured target slot: current, failed, or unauthorized")
 	callbackURL := flag.String("callback-url", "",
 		"browser-reachable URL for /auth/callback; defaults to http://127.0.0.1:<listen port>/auth/callback")
+	straightRoutes := flag.Bool("straight-routes", false,
+		"route plans along straight lines instead of asking the public BRouter instance")
 	flag.Parse()
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	if err := run(ctx, *sessionFile, *states, *callbackURL); err != nil {
+	if err := run(ctx, *sessionFile, *states, *callbackURL, *straightRoutes); err != nil {
 		stop()
 		fmt.Fprintf(os.Stderr, "demoapi: %v\n", err)
 		os.Exit(1)
@@ -71,7 +74,7 @@ func main() {
 	stop()
 }
 
-func run(ctx context.Context, sessionFile, states, callbackURL string) error {
+func run(ctx context.Context, sessionFile, states, callbackURL string, straightRoutes bool) error {
 	settings, err := config.Load()
 	if err != nil {
 		return fmt.Errorf("loading configuration: %w", err)
@@ -109,7 +112,7 @@ func run(ctx context.Context, sessionFile, states, callbackURL string) error {
 	if err != nil {
 		return err
 	}
-	planService, err := newDemoPlanService(store)
+	planService, err := newDemoPlanService(store, straightRoutes)
 	if err != nil {
 		return err
 	}

@@ -9,7 +9,16 @@
  */
 
 import type { Page } from "@playwright/test";
-import { callsTo, expect, openRoute, openSync, test } from "./fixtures";
+import {
+  callsTo,
+  expect,
+  mapRegion,
+  openRoute,
+  openSync,
+  settleMap,
+  test,
+  waypointMarker,
+} from "./fixtures";
 
 const LINE_ROUTE = { provider: "veloplanner", sourceRouteId: 4101, stageOrder: 1 };
 const SOURCE_SWITCH = "Hourly: Read from VeloPlanner";
@@ -115,6 +124,52 @@ test("asking for one route to be redone is accepted", async ({ offlinePage: page
       `/v1/providers/${LINE_ROUTE.provider}/sourceRoutes/${LINE_ROUTE.sourceRouteId}/routes/${LINE_ROUTE.stageOrder}/reprocess`,
     ).map((call) => call.status),
   ).toEqual([202]);
+});
+
+test("a plan is saved, published to the library, edited again and deleted", async ({
+  offlinePage: page,
+  identity,
+}) => {
+  const save = page.getByRole("button", { name: "Save", exact: true });
+
+  await page.goto("/plan");
+  await settleMap(page);
+  await mapRegion(page).click({ position: { x: 300, y: 300 } });
+  await expect(waypointMarker(page, "Start waypoint")).toBeVisible();
+  await mapRegion(page).click({ position: { x: 420, y: 300 } });
+  await expect(waypointMarker(page, "Finish waypoint")).toBeVisible();
+  await page.getByLabel("Plan name").fill("Browser suite plan");
+  await save.click();
+  await expect(page).toHaveURL(/\/plan\/\d+$/);
+  const planURL = page.url();
+
+  await page.getByRole("button", { name: "Published" }).click();
+  await save.click();
+  await expect(page.getByRole("link", { name: "View the route" })).toBeVisible();
+  // The demo puts a published plan in the library when its synchronisation runs.
+  const run = await page.request.post("/v1/tasks/sync%3Asource/run", { headers: identity });
+  expect(run.status()).toBe(202);
+  await expect(async () => {
+    await page.goto(planURL.replace(/plan\/(\d+)$/, "routes/local/$1/1"));
+    await expect(page.getByText("Browser suite plan").first()).toBeVisible({ timeout: 3_000 });
+  }).toPass();
+
+  // Opened afresh, so what it shows came back from SQLite.
+  await page.goto(planURL);
+  await expect(page.getByLabel("Plan name")).toHaveValue("Browser suite plan");
+  await page.getByRole("button", { name: "Close loop" }).click();
+  await save.click();
+  await expect(save).toBeDisabled();
+  await page.reload();
+  await expect(page.getByRole("list", { name: "Waypoints" }).getByRole("listitem")).toHaveCount(3);
+
+  await page.getByRole("button", { name: "Plans" }).click();
+  await page.getByRole("menuitem", { name: /Delete this plan/ }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: /Delete/ })
+    .click();
+  await expect(page).toHaveURL(/\/plan$/);
 });
 
 test("a state-changing request without the configured origin is refused", async ({

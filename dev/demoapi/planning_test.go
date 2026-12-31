@@ -54,6 +54,40 @@ func TestBrouterRouterConvertsWaypointsAndProfile(t *testing.T) {
 	assert.Len(t, routed.Points, 2)
 }
 
+func TestStraightRouterJoinsTheWaypointsWithoutANetwork(t *testing.T) {
+	t.Parallel()
+
+	service, err := newDemoPlanService(demoStore(t), true)
+	require.NoError(t, err)
+	waypoints := []plan.Waypoint{
+		{Longitude: 8.4, Latitude: 49}, {Longitude: 8.5, Latitude: 49.1}, {Longitude: 8.6, Latitude: 49},
+	}
+
+	created, err := service.Create(t.Context(), "Straight", plan.Gravel, waypoints, nil, false)
+
+	require.NoError(t, err)
+	require.Len(t, created.Geometry, 2*straightLegSteps+1)
+	for index, waypoint := range waypoints {
+		vertex := created.Geometry[index*straightLegSteps]
+		assert.InDelta(t, waypoint.Longitude, vertex.Longitude, 1e-9)
+		assert.InDelta(t, waypoint.Latitude, vertex.Latitude, 1e-9)
+	}
+	for _, point := range created.Geometry {
+		assert.NotNil(t, point.Elevation)
+	}
+	assert.Positive(t, created.AscentMetres)
+}
+
+func TestStraightRouterStopsForACancelledRequest(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	_, err := (straightRouter{}).Route(ctx, nil, plan.Gravel, nil)
+
+	require.ErrorIs(t, err, context.Canceled)
+}
+
 func TestSeedAddsPublishedPlansToTheDemoInventory(t *testing.T) {
 	t.Parallel()
 
