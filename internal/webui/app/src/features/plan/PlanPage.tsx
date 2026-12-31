@@ -99,7 +99,7 @@ import {
   type TraceSummary,
   unwrapped,
 } from "./planner";
-import { provisionalLegs, RouteTransition, routedLegs } from "./RouteTransition";
+import { provisionalLegs, RouteTransition, routedLegs, samePlace } from "./RouteTransition";
 import { TraceFinished, type TracePause, TraceStatus } from "./TraceStatus";
 
 function positions(preview: PlanRoutePreview | null): Position[] {
@@ -258,18 +258,30 @@ export function avoidRadiusTo(
   return Math.round(Math.min(AVOID_MAX_METRES, Math.max(AVOID_MIN_METRES, Math.hypot(x, y))));
 }
 
-/** The stretch of line a folded run of waypoints covers, drawn over the route while its row is hovered. */
+/**
+ * The stretch of line a folded run of waypoints covers, drawn over the route while its row is
+ * hovered. Nothing is drawn while the line was routed for other waypoints than the run's own.
+ */
 function HiddenRunLayer({
   line,
   preview,
   run,
+  waypoints,
+  routedFor,
 }: {
   line: Position[];
   preview: PlanRoutePreview | null;
   run: HiddenRun | null;
+  waypoints: PlannerWaypoint[];
+  routedFor: PlannerWaypoint[] | null;
 }) {
   const colour = useThemeColour("--accent", "#2f6fdb");
-  const progress = preview?.waypointProgress;
+  const current =
+    run !== null &&
+    waypoints
+      .slice(run.from - 1, run.to + 2)
+      .every((waypoint, offset) => samePlace(routedFor?.[run.from - 1 + offset], waypoint));
+  const progress = current ? preview?.waypointProgress : undefined;
   const start = run ? progress?.[run.from - 1]?.distanceMetres : undefined;
   const end = run ? progress?.[run.to + 1]?.distanceMetres : undefined;
   const range = start === undefined || end === undefined ? null : coordinateRange(line, start, end);
@@ -1295,7 +1307,13 @@ export function PlanPage() {
                   <CopiedRouteDeviations stretches={strayed} />
                 ) : null}
                 {line.length > 1 ? (
-                  <HiddenRunLayer line={line} preview={preview} run={hiddenRun} />
+                  <HiddenRunLayer
+                    line={line}
+                    preview={preview}
+                    run={hiddenRun}
+                    waypoints={state.waypoints}
+                    routedFor={routedFor}
+                  />
                 ) : null}
                 <AvoidAreasLayer
                   areas={state.avoid.map((area) =>

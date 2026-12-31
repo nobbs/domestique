@@ -1870,6 +1870,53 @@ describe("PlanPage", () => {
     );
   });
 
+  it("lights a folded run only once the route is drawn for the waypoints around it", async () => {
+    const stops = Array.from({ length: 10 }, (_, index) => ({
+      longitude: 8 + index * 0.01,
+      latitude: 49,
+    }));
+    openedPlan.value = {
+      data: {
+        data: {
+          id: 4,
+          name: "Long loop",
+          profile: "trekking",
+          cues: false,
+          published: false,
+          version: 2,
+          waypoints: stops,
+          geometry: {
+            type: "LineString",
+            coordinates: stops.map(({ longitude, latitude }) => [longitude, latitude]),
+          },
+          distanceMetres: 6_600,
+          ascentMetres: 10,
+          waypointProgress: stops.map((_, index) => ({ distanceMetres: index * 730 })),
+          createdAt: "2026-09-15T09:00:00Z",
+          updatedAt: "2026-09-15T09:00:00Z",
+        },
+      },
+    };
+    preview.mockImplementation(straightRouter);
+    renderPage("/plan/4");
+    act(() => vi.runAllTimers());
+    const lit = () =>
+      JSON.parse(screen.getByTestId("plan-hidden-run").dataset.geometry ?? "{}").features[0]
+        ?.geometry.coordinates ?? [];
+
+    // Into the first leg, which puts every waypoint after it one place further along.
+    mapPoint.value = { longitude: 8.005, latitude: 49 };
+    fireEvent.click(screen.getByRole("button", { name: "Plan route map" }));
+    fireEvent.mouseEnter(screen.getByRole("img", { name: "Waypoint 9" }));
+    fireEvent.mouseEnter(screen.getByRole("button", { name: /6 more waypoints/ }));
+    expect(lit()).toEqual([]);
+
+    act(() => vi.runAllTimers());
+    // From the start to the row after the run, which held the one before it a moment ago.
+    expect(lit().at(0)).toEqual([8, 49]);
+    expect(lit().at(-1)).toEqual([8.06, 49]);
+  });
+
   it("draws a pressed waypoint and its legs straight before the click lands, and drops it on a pan", () => {
     renderPage();
     const map = screen.getByRole("button", { name: "Plan route map" });
