@@ -101,7 +101,7 @@ func coursePoints(records []*mesgdef.Record, cues []route.Cue) []*mesgdef.Course
 	}
 	points := make([]*mesgdef.CoursePoint, 0, len(cues))
 	for _, cue := range cues {
-		kind, name, known := cuePoint(cue)
+		kind, text, known := cuePoint(cue)
 		if !known {
 			continue
 		}
@@ -119,14 +119,14 @@ func coursePoints(records []*mesgdef.Record, cues []route.Cue) []*mesgdef.Course
 			SetPositionLong(record.PositionLong).
 			SetDistance(record.Distance).
 			SetType(kind).
-			SetName(name))
+			SetName(cueText(text, cue)))
 	}
 
 	return points
 }
 
 // cuePoint is the course point type a device draws a turn with, and the
-// short name it shows beside it.
+// turn in words.
 func cuePoint(cue route.Cue) (typedef.CoursePoint, string, bool) {
 	switch cue.Turn {
 	case route.TurnStraight:

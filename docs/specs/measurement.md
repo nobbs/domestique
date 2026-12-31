@@ -872,7 +872,8 @@ which ways it ran along.
 ## Turn cue placement
 
 **Definition.** Where along a routed plan each of the routing engine's turn
-instructions falls, and so which course record a device reaches it on.
+instructions falls, so which course record a device reaches it on, and where
+past it the street it leads onto is read.
 
 **Formula.** In symbols, for a turn on engine vertex `i`:
 
@@ -881,9 +882,22 @@ engineAlong(i) = sum of haversine(p[k-1], p[k]) for k in 1..i over the engine's 
 scale          = totalMetres / engineAlong(last)
 cue.metres     = engineAlong(i) * scale
 record         = the course record whose cumulative distance is nearest cue.metres
+
+from  = engineAlong(i), plus the length of the roundabout entered there
+next  = engineAlong of the next cue, or the end of the line
+name  = that of the way under the line at from + min(50 m, (next - from) / 2)
 ~~~
 
-**Constants.** None. The engine's continue, keep, turn, U-turn and roundabout
+The way under the line is the one within 5 m that costs least by the surface
+match's own distance and heading terms. A way without a name leaves the cue
+unnamed; the name of a road beside it is never borrowed. A roundabout is a
+stretch the engine tags `junction=roundabout`, the nearest one starting within
+60 m of the cue.
+
+**Constants.** 50 m (`cueNameMetres`), beyond the 40 m within which the engine
+may fold several junctions into one turn; 60 m (`roundaboutReachMetres`), the
+slack for the engine rounding each stretch's length; 5 m (`onWayMetres`), since
+the engine draws its line on the same centrelines. The engine's continue, keep, turn, U-turn and roundabout
 commands are kept; leaving the route, beeline stretches and the end point are
 not cues.
 
@@ -891,11 +905,16 @@ not cues.
 decision point. No external citation.
 
 **Applied by.** `internal/plan/cues.go` `cuesOf`, called once per route from
-`Service.Route` and stored with the plan; `internal/fit/encoder.go`
+`Service.Route` and stored with the plan; `internal/plan/cuenames.go`
+`cueSpots` and `internal/surface/name.go` `WayNames`, called when a plan is
+saved and not for a preview; `internal/fit/encoder.go`
 `coursePoints` places each on its record when the plan's course carries cues.
 
-**Status.** Unvalidated beyond unit tests over synthetic lines; whether a
-device shows the cues it is given rather than its own is checked on a device.
+**Status.** Placement is unvalidated beyond unit tests over synthetic lines;
+whether a device shows the cues it is given rather than its own is checked on a
+device. Naming was run once over 25 random routes around Karlsruhe with a local
+engine: every one of 1712 cues lay on a way of the index and 43 % got a name.
+Reading at 15 m instead changed one name for another on 7 of them.
 
 ## Waypoint progress
 

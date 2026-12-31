@@ -57,7 +57,7 @@ func (demoSurfaceClassifier) Classify(
 }
 
 // newDemoPlanService builds the one planner used by the demo API and its
-// reseed path. BRouter's client owns the 20-second timeout and context flow.
+// reseed path. It builds no map to name turns from. BRouter's client owns the 20-second timeout and context flow.
 func newDemoPlanService(store *sqlite.Store) (*plan.Service, error) {
 	client, err := brouter.New(&brouter.Options{BaseURL: demoBRouterURL})
 	if err != nil {
@@ -65,7 +65,7 @@ func newDemoPlanService(store *sqlite.Store) (*plan.Service, error) {
 	}
 
 	return plan.NewService(
-		planStore{store: store}, brouterRouter{client: client}, demoPace{}, time.Now, plan.RandomID,
+		planStore{store: store}, brouterRouter{client: client}, demoPace{}, nil, time.Now, plan.RandomID,
 	), nil
 }
 

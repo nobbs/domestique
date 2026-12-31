@@ -242,6 +242,7 @@ func encodeRoutingOptions(record *PlanRecord) (straight, avoid []byte, err error
 // storedTurn is one turn as the turns column holds it.
 type storedTurn struct {
 	Turn   route.Turn `json:"turn"`
+	Name   string     `json:"name,omitempty"`
 	Metres float64    `json:"metres"`
 	Exit   int        `json:"exit,omitempty"`
 }
@@ -250,7 +251,7 @@ type storedTurn struct {
 func encodeTurns(turns []route.Cue) ([]byte, error) {
 	stored := make([]storedTurn, len(turns))
 	for index, turn := range turns {
-		stored[index] = storedTurn{Turn: turn.Turn, Metres: turn.Metres, Exit: turn.Exit}
+		stored[index] = storedTurn{Turn: turn.Turn, Name: turn.Name, Metres: turn.Metres, Exit: turn.Exit}
 	}
 	encoded, err := json.Marshal(stored)
 	if err != nil {
@@ -270,7 +271,7 @@ func decodeTurns(raw string) ([]route.Cue, error) {
 	}
 	turns := make([]route.Cue, len(stored))
 	for index, turn := range stored {
-		turns[index] = route.Cue{Turn: turn.Turn, Metres: turn.Metres, Exit: turn.Exit}
+		turns[index] = route.Cue{Turn: turn.Turn, Name: turn.Name, Metres: turn.Metres, Exit: turn.Exit}
 	}
 
 	return turns, nil

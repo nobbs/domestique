@@ -109,8 +109,8 @@ owns a distinct responsibility in this tree.
 | readiness | the loopback readiness probe: whether local configuration and state are usable | any upstream call, identity, routing of the served surface, or authorisation state |
 | webui | the embedded browser bundle and serving it; the TypeScript application | HTTP routing, identity, or any knowledge of persistence |
 | elevation | the device-export elevation policy: which sample interval and which median window, applied through `measure` | source fetching, storage, FIT bytes |
-| surface | OSM surface and tracktype classification, snapping a route to the ways under it, caching policy | SQL, HTTP routing, what the UI draws, where the ways come from |
-| osmindex | downloading regional OSM extracts, packing them into a cell-partitioned surface index, the rebuild schedule, serving the ways near a route | classification rules, SQL of the state store, what a route is |
+| surface | OSM surface and tracktype classification, snapping a route to the ways under it, naming the way under a point of a route, caching policy | SQL, HTTP routing, what the UI draws, where the ways come from |
+| osmindex | downloading regional OSM extracts, packing them into a cell-partitioned surface index, the rebuild schedule, serving the ways near a route and their names | classification rules, SQL of the state store, what a route is |
 | ridemodel | the calibrated coefficient pair and its built-in default, fitting the pair from recorded rides, the forward model — distance and ascent priced by those two terms — that turns a route's geometry into a predicted moving time, caching that prediction against geometry and coefficient fingerprints | reading the rides to fit (SQL), HTTP routing, how a route's surface is classified |
 | activity | decoded activity FIT values and their validation, polling a target's activity summaries into the store, and composing the prompt one ride's analysis is asked with and the schema its answer is held to | SQL, Wahoo URLs, OAuth, scheduling, HTTP routing, how the `claude` executable is run |
 | veloplanner | login, listing, detail decoding, route conversion | SQLite and Wahoo concerns |
