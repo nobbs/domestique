@@ -902,6 +902,20 @@ export interface PlanWindow {
   endMetres: number;
 }
 
+/**
+ * A stretch of a plan's line outside the enabled regions. The two indices are inclusive positions in the geometry's coordinates, and the waypoints the ones it lies between, counted from zero.
+ */
+export interface PlanExcursion {
+  /** @minimum 0 */
+  startIndex: number;
+  /** @minimum 0 */
+  endIndex: number;
+  /** @minimum 0 */
+  fromWaypoint: number;
+  /** @minimum 0 */
+  toWaypoint: number;
+}
+
 export interface SurfaceClassification {
   ranges: SurfaceRange[];
   matchedMetres: number;
@@ -918,6 +932,8 @@ export interface PlanRoutePreview {
   waypointProgress?: PlanProgress[];
   /** Where the line runs along a way bicycles are refused and a rider walks, as the routing engine priced it. Absent where it runs along none. */
   pushing?: PlanWindow[];
+  /** Where the line leaves the enabled regions. A save of these waypoints is refused while it does. Absent where it stays inside. */
+  outside?: PlanExcursion[];
   surface?: SurfaceClassification;
 }
 
@@ -1025,6 +1041,8 @@ export interface Plan {
   waypointProgress?: PlanProgress[];
   /** Where the line runs along a way bicycles are refused and a rider walks, as the routing engine priced it. Absent where it runs along none. */
   pushing?: PlanWindow[];
+  /** Where the stored line leaves the enabled regions, which only a change of the regions can make it do. Such a plan keeps its line and takes no other. Absent where it stays inside. */
+  outside?: PlanExcursion[];
   surface?: SurfaceClassification;
   createdAt: string;
   updatedAt: string;
@@ -1055,6 +1073,20 @@ export interface PlanTargetDelivery {
 
 export interface PlanDelivery {
   targets: PlanTargetDelivery[];
+}
+
+export interface RegionBorder {
+  region: string;
+  /**
+   * A GeoJSON MultiPolygon's coordinates, a few kilometres rough: each polygon is its outline and then the holes in it.
+   * @items.items.items.minItems 2
+   * @items.items.items.maxItems 2
+   */
+  polygons: number[][][][];
+}
+
+export interface RegionBorders {
+  borders: RegionBorder[];
 }
 
 /**
@@ -1701,6 +1733,16 @@ export type ReplacePlanHeaders = {
 export type DeletePlanHeaders = {
   /** The plan's version as last read, as a plain decimal string this service echoes back rather than interprets as an HTTP entity tag. */
   "If-Match": IfMatchParameter;
+};
+
+export type GetRegionBordersParams = {
+  /**
+   * The Geofabrik region paths to answer for, repeated.
+   * @minItems 1
+   * @maxItems 100
+   * @items.maxLength 200
+   */
+  region: string[];
 };
 
 export type GetWeatherParams = {
@@ -8352,6 +8394,208 @@ export function useGetPlanDelivery<
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
     queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getPlanDelivery>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export type getRegionBordersResponse200 = {
+  data: RegionBorders;
+  status: 200;
+};
+
+export type getRegionBordersResponse400 = {
+  data: InvalidRequestResponse;
+  status: 400;
+};
+
+export type getRegionBordersResponse401 = {
+  data: UnauthorizedResponse;
+  status: 401;
+};
+
+export type getRegionBordersResponse403 = {
+  data: ForbiddenResponse;
+  status: 403;
+};
+
+export type getRegionBordersResponse503 = {
+  data: UnavailableResponse;
+  status: 503;
+};
+
+export type getRegionBordersResponseSuccess = getRegionBordersResponse200 & {
+  headers: Headers;
+};
+export type getRegionBordersResponseError = (
+  | getRegionBordersResponse400
+  | getRegionBordersResponse401
+  | getRegionBordersResponse403
+  | getRegionBordersResponse503
+) & {
+  headers: Headers;
+};
+
+export const getGetRegionBordersUrl = (params: GetRegionBordersParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["region"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? "null" : String(v));
+      });
+      return;
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/v1/regions/borders?${stringifiedParams}`
+    : `/v1/regions/borders`;
+};
+
+/**
+ * The outlines of the regions named, for drawing them on a map. A region this build holds no border for is left out of the answer.
+ */
+export const getRegionBorders = async (
+  params: GetRegionBordersParams,
+  options?: Parameters<typeof domestiqueRequest>[1],
+): Promise<getRegionBordersResponseSuccess> => {
+  return domestiqueRequest<getRegionBordersResponseSuccess>(getGetRegionBordersUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetRegionBordersQueryKey = (params?: GetRegionBordersParams) => {
+  const queryKey = [`/v1/regions/borders`, ...(params ? [params] : [])] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getRegionBorders>>,
+    ErrorType<
+      InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
+    >
+  >;
+};
+
+export const getGetRegionBordersQueryOptions = <
+  TData = Awaited<ReturnType<typeof getRegionBorders>>,
+  TError = ErrorType<
+    InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
+  >,
+>(
+  params: GetRegionBordersParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getRegionBorders>>, TError, TData>>;
+    request?: SecondParameter<typeof domestiqueRequest>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetRegionBordersQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getRegionBorders>>> = ({ signal }) =>
+    getRegionBorders(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getRegionBorders>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegionBorders>>, TError> };
+};
+
+export type GetRegionBordersQueryResult = NonNullable<Awaited<ReturnType<typeof getRegionBorders>>>;
+export type GetRegionBordersQueryError = ErrorType<
+  InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
+>;
+
+/** The outlines of the regions named, for drawing them on a map. A region this build holds no border for is left out of the answer. */
+export function useGetRegionBorders<
+  TData = Awaited<ReturnType<typeof getRegionBorders>>,
+  TError = ErrorType<
+    InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
+  >,
+>(
+  params: GetRegionBordersParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getRegionBorders>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRegionBorders>>,
+          TError,
+          Awaited<ReturnType<typeof getRegionBorders>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof domestiqueRequest>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegionBorders>>, TError>;
+};
+/** The outlines of the regions named, for drawing them on a map. A region this build holds no border for is left out of the answer. */
+export function useGetRegionBorders<
+  TData = Awaited<ReturnType<typeof getRegionBorders>>,
+  TError = ErrorType<
+    InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
+  >,
+>(
+  params: GetRegionBordersParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getRegionBorders>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRegionBorders>>,
+          TError,
+          Awaited<ReturnType<typeof getRegionBorders>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof domestiqueRequest>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegionBorders>>, TError>;
+};
+/** The outlines of the regions named, for drawing them on a map. A region this build holds no border for is left out of the answer. */
+export function useGetRegionBorders<
+  TData = Awaited<ReturnType<typeof getRegionBorders>>,
+  TError = ErrorType<
+    InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
+  >,
+>(
+  params: GetRegionBordersParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getRegionBorders>>, TError, TData>>;
+    request?: SecondParameter<typeof domestiqueRequest>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegionBorders>>, TError>;
+};
+/** The outlines of the regions named, for drawing them on a map. A region this build holds no border for is left out of the answer. */
+export function useGetRegionBorders<
+  TData = Awaited<ReturnType<typeof getRegionBorders>>,
+  TError = ErrorType<
+    InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
+  >,
+>(
+  params: GetRegionBordersParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getRegionBorders>>, TError, TData>>;
+    request?: SecondParameter<typeof domestiqueRequest>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegionBorders>>, TError>;
+} {
+  const queryOptions = getGetRegionBordersQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getRegionBorders>>, TError>;
   };
 
   return withQueryKey(query, queryOptions.queryKey);

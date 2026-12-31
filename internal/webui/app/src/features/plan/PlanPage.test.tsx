@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { routeGeometryQuery } from "../../api/queries";
+import { regionBordersQuery, routeGeometryQuery, settingsQuery } from "../../api/queries";
 import { ApiError } from "../../api/request";
 import { haversineMetres } from "../../lib/profile";
 import { seedQuery } from "../../test/seedQuery";
@@ -266,9 +266,25 @@ const cornerCopy = {
   },
 };
 
+/** A region the service holds no border for, and so answers none. */
+const BORDERLESS = "europe/atlantis";
+
+/** Longitude 7.5 to 8.5 and latitude 48.5 to 49.5, whatever region it stands for. */
+function squareRegion(region: string) {
+  const ring = [
+    [7.5, 48.5],
+    [8.5, 48.5],
+    [8.5, 49.5],
+    [7.5, 49.5],
+    [7.5, 48.5],
+  ];
+  return { region, polygons: [[ring]] };
+}
+
 function renderPage(
   path: string | { pathname: string; state: unknown } = "/plan",
   config: { placeNames?: boolean } = {},
+  regions: string[] = [],
 ) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
@@ -282,6 +298,10 @@ function renderPage(
     identity: { display: "admin@example.test", admin: true },
     planning: true,
     ...config,
+  });
+  seedQuery(client, settingsQuery().queryKey, { surface: { regions } });
+  seedQuery(client, regionBordersQuery(regions).queryKey, {
+    borders: regions.filter((region) => region !== BORDERLESS).map(squareRegion),
   });
 
   return Object.assign(
@@ -2409,5 +2429,204 @@ describe("avoidRadiusTo", () => {
     expect(avoidRadiusTo(centre, { longitude: 8 + 1000 / 111_320, latitude: 0 })).toBe(1000);
     expect(avoidRadiusTo(centre, centre)).toBe(10);
     expect(avoidRadiusTo(centre, { longitude: 9, latitude: 0 })).toBe(5000);
+  });
+});
+
+describe("the enabled regions", () => {
+  const regions = ["europe/germany/hessen"];
+  const clickMap = (longitude: number, latitude: number) => {
+    mapPoint.value = { longitude, latitude };
+    const map = screen.getByRole("button", { name: "Plan route map" });
+    fireEvent.mouseDown(map);
+    fireEvent.click(map);
+  };
+  const drawnStretches = () =>
+    JSON.parse(screen.getByTestId("plan-leaving").dataset.geometry ?? "null").geometry.coordinates;
+  const leavingPreview = {
+    geometry: {
+      type: "LineString",
+      coordinates: [
+        [8, 49],
+        [8.6, 49.1],
+        [8.6, 49.2],
+        [8.1, 49.3],
+      ],
+    },
+    distanceMetres: 90_000,
+    ascentMetres: 10,
+    waypointProgress: [{ distanceMetres: 0 }, { distanceMetres: 90_000 }],
+    outside: [{ startIndex: 0, endIndex: 2, fromWaypoint: 0, toWaypoint: 1 }],
+  };
+  const storedOutside = (published: boolean) => ({
+    data: {
+      data: {
+        ...leavingPreview,
+        id: 4,
+        name: "Stored loop",
+        profile: "trekking",
+        cues: false,
+        published,
+        version: 2,
+        waypoints: [
+          { longitude: 8, latitude: 49 },
+          { longitude: 8.1, latitude: 49.3 },
+        ],
+        createdAt: "2026-09-15T09:00:00Z",
+        updatedAt: "2026-09-15T09:00:00Z",
+      },
+    },
+  });
+
+  it("greys out the map outside them, and nothing while none is chosen", () => {
+    const { unmount } = renderPage("/plan", {}, regions);
+    const shade = () =>
+      JSON.parse(screen.getByTestId("plan-outside").dataset.geometry ?? "null").geometry
+        .coordinates;
+    expect(shade()).toHaveLength(1);
+    // The world's outline, and the region as the hole in it.
+    expect(shade()[0]).toHaveLength(2);
+    unmount();
+
+    renderPage();
+    expect(shade()).toEqual([]);
+  });
+
+  it("refuses a waypoint outside, says so there, and takes the next one inside", () => {
+    renderPage("/plan", {}, regions);
+    clickMap(9, 49);
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Outside the enabled regions");
+    expect(screen.queryAllByRole("listitem")).toHaveLength(0);
+    expect(snap).not.toHaveBeenCalledWith({ longitude: 9, latitude: 49 });
+
+    clickMap(8, 49);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(waypointRows()).toHaveLength(1);
+  });
+
+  it("says nothing about a press outside that pans the map", () => {
+    renderPage("/plan", {}, regions);
+    clickMap(9, 49);
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Plan route map" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pan map" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("explains that nothing can be planned while no enabled region has a border", () => {
+    const { unmount } = renderPage("/plan", {}, [BORDERLESS]);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "The enabled region has no known border, so nothing can be planned. Choose another one on the Admin page, under Map.",
+    );
+    clickMap(8, 49);
+    expect(screen.getByText("The enabled region has no known border")).toBeInTheDocument();
+    expect(screen.queryByText("Outside the enabled regions")).toBeNull();
+    unmount();
+
+    renderPage("/plan", {}, [BORDERLESS, ...regions]);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("puts a waypoint dragged outside back where it was", () => {
+    renderPage("/plan", {}, regions);
+    clickMap(8, 49);
+    act(() => markerDragHandlers.get("8,49")?.({ lngLat: { lng: 9, lat: 49 } }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Outside the enabled regions");
+    expect(firstWaypointCoordinates()).toContain("49.0000, 8.0000");
+  });
+
+  it("adds only the picked places inside, and says so when none is", () => {
+    searchPicks.value = [
+      { name: "Out", longitude: 9, latitude: 49 },
+      { name: "In", longitude: 8.2, latitude: 49 },
+    ];
+    renderPage("/plan", { placeNames: true }, regions);
+    fireEvent.click(screen.getByRole("button", { name: "Search places" }));
+    expect(waypointRows()).toHaveLength(1);
+    expect(firstWaypointCoordinates()).toContain("49.0000, 8.2000");
+
+    searchPicks.value = [{ name: "Out", longitude: 9, latitude: 49 }];
+    fireEvent.click(screen.getByRole("button", { name: "Search places" }));
+    expect(waypointRows()).toHaveLength(1);
+    expect(screen.getByRole("alert")).toHaveTextContent("Outside the enabled regions");
+  });
+
+  it("marks where the route leaves them and does not save it", () => {
+    preview.mockImplementation((_, callbacks) => callbacks.onSuccess({ data: leavingPreview }));
+    renderPage("/plan", {}, regions);
+    fireEvent.change(screen.getByLabelText("Plan name"), { target: { value: "Loop" } });
+    clickMap(8, 49);
+    clickMap(8.1, 49.3);
+    act(() => vi.advanceTimersByTime(5_000));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "The route leaves the enabled regions between waypoints 1 and 2. Add or move a waypoint to keep it inside.",
+    );
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("shows the service's refusal of a waypoint beside Save, not over the map", () => {
+    preview.mockImplementation((_, callbacks) =>
+      callbacks.onError(
+        new ApiError(400, "outside_regions", "waypoint 2 is outside the enabled regions"),
+      ),
+    );
+    renderPage();
+    fireEvent.change(screen.getByLabelText("Plan name"), { target: { value: "Loop" } });
+    clickMap(8, 49);
+    clickMap(9, 49);
+    act(() => vi.advanceTimersByTime(300));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Waypoint 2 is outside the enabled regions. Move or delete it.",
+    );
+    expect(screen.queryByText("Preview unavailable")).toBeNull();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("keeps a stored draft's line outside, to be renamed but not published", async () => {
+    openedPlan.value = storedOutside(false);
+    renderPage("/plan/4", {}, regions);
+    await act(async () => vi.advanceTimersByTime(1_000));
+
+    expect(preview).not.toHaveBeenCalled();
+    expect(
+      screen.getByText(
+        "This saved route leaves the enabled regions. It stays as it is and can be renamed, but not published.",
+      ),
+    ).toBeInTheDocument();
+    expect(drawnStretches()).toEqual([
+      [
+        [8, 49],
+        [8.6, 49.1],
+        [8.6, 49.2],
+      ],
+    ]);
+    fireEvent.change(screen.getByLabelText("Plan name"), { target: { value: "Renamed" } });
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Published" }));
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("asks for a stored plan's route again only once it changes, and takes the stored one back", async () => {
+    openedPlan.value = storedOutside(true);
+    preview.mockImplementation((_, callbacks) =>
+      callbacks.onSuccess({ data: { ...leavingPreview, outside: undefined } }),
+    );
+    renderPage("/plan/4", {}, regions);
+    await act(async () => vi.advanceTimersByTime(1_000));
+    expect(screen.getByText(/can be renamed or unpublished/)).toBeInTheDocument();
+
+    clickMap(8.2, 49.1);
+    await act(async () => vi.advanceTimersByTime(5_000));
+    expect(preview).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/enabled regions/)).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await act(async () => vi.advanceTimersByTime(5_000));
+    expect(preview).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/can be renamed or unpublished/)).toBeInTheDocument();
   });
 });

@@ -129,6 +129,10 @@ type Options struct {
 	// leaves the address unregistered, as a build with no planner has it.
 	Snapper Snapper
 
+	// RegionBorders optionally answers regions' outlines. Nil leaves the address
+	// unregistered.
+	RegionBorders RegionBorders
+
 	// Places optionally names a plan's waypoints and finds places by name. Nil
 	// leaves both addresses unregistered, answering 404, and reports place names
 	// as unconfigured: the shape a build with no geocoder takes.
@@ -221,6 +225,7 @@ type Handler struct {
 	planDeliveries      PlanDeliveries
 	places              Places
 	snapper             Snapper
+	regionBorders       RegionBorders
 	surface             SurfaceClassifier
 	webhookTokens       WebhookTokens
 	zwiftWorldMaps      ZwiftWorldMaps
@@ -296,6 +301,7 @@ func New(
 		planDeliveries:      options.PlanDeliveries,
 		places:              options.Places,
 		snapper:             options.Snapper,
+		regionBorders:       options.RegionBorders,
 		surface:             options.SurfaceClassifier,
 
 		sessions: options.Sessions,
@@ -362,6 +368,9 @@ func (h *Handler) routes() {
 	h.mux.HandleFunc("PUT /v1/settings/surface", h.adminOnly(h.SetSurface))
 	h.mux.HandleFunc("PUT /v1/settings/sync", h.adminOnly(h.SetSync))
 	h.mux.HandleFunc("PUT /v1/settings/features", h.adminOnly(h.SetFeatures))
+	if h.regionBorders != nil {
+		h.mux.HandleFunc("GET /v1/regions/borders", h.adminOnly(h.GetRegionBorders))
+	}
 	if h.plans != nil {
 		h.mux.HandleFunc("POST /v1/plans/route", h.whilePlanner(h.adminOnly(h.PreviewPlanRoute)))
 		h.mux.HandleFunc("GET /v1/plans", h.whilePlanner(h.adminOnly(h.ListPlans)))

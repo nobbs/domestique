@@ -13,11 +13,12 @@ import (
 	"github.com/nobbs/domestique/internal/route"
 )
 
-// The two refusals only the plan endpoints answer with.
+// The refusals only the plan endpoints answer with.
 const (
 	codePreconditionFailed = "precondition_failed"
 	codeRoutingFailed      = "routing_failed"
 	codeRoutingBusy        = "routing_busy"
+	codeOutsideRegions     = "outside_regions"
 )
 
 // PreviewPlanRoute routes a set of waypoints over the configured engine and
@@ -42,6 +43,7 @@ func (h *Handler) PreviewPlanRoute(writer http.ResponseWriter, request *http.Req
 		MovingSeconds:    optionalSeconds(measured.MovingSeconds),
 		WaypointProgress: progressOf(measured.Progress),
 		Pushing:          windowsOf(measured.Pushing),
+		Outside:          excursionsOf(measured.Outside),
 		Surface:          h.planSurface(request.Context(), measured.Geometry),
 	})
 }
@@ -267,9 +269,12 @@ func ifMatch(request *http.Request) (int64, bool) {
 // names, and reports whether it already wrote a response. Every sentinel the
 // plan package declares maps to its own status; anything else is unavailable.
 func (h *Handler) planFailed(writer http.ResponseWriter, err error) bool {
+	var outside *plan.OutsideError
 	switch {
 	case err == nil:
 		return false
+	case errors.As(err, &outside):
+		h.error(writer, http.StatusBadRequest, codeOutsideRegions, outside.Reason)
 	case errors.Is(err, plan.ErrNotFound):
 		h.notFound(writer)
 	case errors.Is(err, plan.ErrVersionMismatch):
@@ -369,8 +374,8 @@ func (h *Handler) planOf(ctx context.Context, p *plan.Plan) openapi.Plan {
 		DistanceMetres: p.DistanceMetres, AscentMetres: p.AscentMetres,
 		DescentMetres: &p.DescentMetres,
 		MovingSeconds: optionalSeconds(p.MovingSeconds), WaypointProgress: progressOf(p.Progress),
-		Pushing: windowsOf(p.Pushing),
-		Cues:    p.Cues, TurnCount: new(len(p.Turns)), Avoid: openapiAvoidOf(p.Avoid),
+		Pushing: windowsOf(p.Pushing), Outside: excursionsOf(p.Outside),
+		Cues: p.Cues, TurnCount: new(len(p.Turns)), Avoid: openapiAvoidOf(p.Avoid),
 		Surface:   h.planSurface(ctx, p.Geometry),
 		CreatedAt: wireTime(p.CreatedAt), UpdatedAt: wireTime(p.UpdatedAt),
 	}
@@ -394,6 +399,23 @@ func windowsOf(windows []plan.Window) []openapi.PlanWindow {
 	views := make([]openapi.PlanWindow, len(windows))
 	for index, window := range windows {
 		views[index] = openapi.PlanWindow{StartMetres: window.StartMetres, EndMetres: window.EndMetres}
+	}
+
+	return views
+}
+
+// excursionsOf renders where a line leaves the enabled regions, absent where
+// it does not.
+func excursionsOf(excursions []plan.Excursion) []openapi.PlanExcursion {
+	if len(excursions) == 0 {
+		return nil
+	}
+	views := make([]openapi.PlanExcursion, len(excursions))
+	for index, excursion := range excursions {
+		views[index] = openapi.PlanExcursion{
+			StartIndex: excursion.StartIndex, EndIndex: excursion.EndIndex,
+			FromWaypoint: excursion.FromWaypoint, ToWaypoint: excursion.ToWaypoint,
+		}
 	}
 
 	return views

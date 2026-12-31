@@ -328,6 +328,46 @@ func TestPreviewPlanRouteCarriesThePredictedTimePerWaypoint(t *testing.T) {
 	assert.InDelta(t, 1200, body.WaypointProgress[1].DistanceMetres, 0)
 }
 
+func TestAPlanSaysWhereItLeavesTheEnabledRegions(t *testing.T) {
+	t.Parallel()
+
+	outside := []plan.Excursion{{StartIndex: 0, EndIndex: 1, FromWaypoint: 0, ToWaypoint: 1}}
+	line := []route.Point{{Longitude: 8, Latitude: 49}, {Longitude: 8.1, Latitude: 49.1}}
+	handler := plansHandler(t, newFakeSessions(), &fakePlans{
+		measured: plan.Measured{Geometry: line, Outside: outside},
+		stored:   plan.Plan{ID: 1, Geometry: line, Outside: outside}, hasStored: true,
+	})
+	want := []openapi.PlanExcursion{{StartIndex: 0, EndIndex: 1, FromWaypoint: 0, ToWaypoint: 1}}
+
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, planRequest(http.MethodPost, planRoutePath, validPlanRouteBody, ""))
+	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+	var preview openapi.PlanRoutePreview
+	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &preview))
+	assert.Equal(t, want, preview.Outside)
+
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, planRequest(http.MethodGet, plansPath+"/1", "", ""))
+	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+	var stored openapi.Plan
+	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &stored))
+	assert.Equal(t, want, stored.Outside)
+}
+
+func TestAPlanOutsideTheEnabledRegionsIsRefusedWithItsReason(t *testing.T) {
+	t.Parallel()
+
+	handler := plansHandler(t, newFakeSessions(), &fakePlans{
+		createErr: &plan.OutsideError{Reason: "waypoint 3 is outside the enabled regions"},
+	})
+
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, planRequest(http.MethodPost, plansPath, validPlanWriteBody, ""))
+	assert.Equal(t, http.StatusBadRequest, response.Code, response.Body.String())
+	assert.Contains(t, response.Body.String(), `"code":"outside_regions"`)
+	assert.Contains(t, response.Body.String(), "waypoint 3 is outside the enabled regions")
+}
+
 func TestPreviewPlanRouteCarriesWhereTheRiderWalks(t *testing.T) {
 	t.Parallel()
 

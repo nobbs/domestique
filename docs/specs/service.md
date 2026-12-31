@@ -964,11 +964,17 @@ The read-only JSON surface is small:
   none. Snap moves a planned
   waypoint onto the point of the nearest way the local surface map holds,
   within 50 m — twice the surface matcher's own radius, because a click on a
-  map is coarser than a GPS fix — answering the coordinate unmoved where
+  map is coarser than a GPS fix — and never out of the enabled regions,
+  answering the coordinate unmoved where
   nothing is that close or the map has not been built, which is an answer and
   not a failure; it is registered alongside the plan endpoints whatever the
   surface map's own state, and a failure reading the map is `503`. Both are
   `400` on a coordinate that is missing or out of range.
+- `GET /v1/regions/borders` (admin-only) serves the outlines of the regions its
+  repeated `region` parameter names, 1 to 100 of them, for the planner and the
+  settings to draw. They are the embedded borders the limit itself is read
+  from, public OpenStreetMap data as Geofabrik publishes it, and no route's
+  geometry. A region without a border is left out of the answer.
 - `GET /v1/places/search` (admin-only) finds places by name for the planner:
   a required `query` of 3 to 200 characters once trimmed, and an optional
   `latitude` and `longitude` pair, given together or not at all, that the
@@ -1114,6 +1120,15 @@ browser origin described above, and answer 403 without it.
   A replace routes the waypoints again, unless the stored line leaves the
   enabled regions and neither waypoints, avoided circles nor profile changed:
   that plan keeps its line, turns included, and the engine is not asked.
+  Planning stays inside the enabled regions
+  ([configuration.md](configuration.md)). A waypoint outside them is refused
+  before the engine is asked, in a preview as in a save. A routed line that
+  leaves them, straight legs included, is answered to a preview with `outside`
+  naming each stretch and the waypoints it lies between, and is refused by a
+  save. A stored plan that lies outside, which only a change of the regions
+  causes, carries `outside` too; it can be renamed, unpublished and deleted, but
+  a draft outside is not published. Each refusal is `400` with the code
+  `outside_regions`, and names waypoints by number and never by place.
   A stored replace or delete starts `sync:plan` over that plan's id; a start
   refused because other work holds the inventory is left to that task's own
   schedule. `GET /v1/plans/{plan-id}/delivery` reports, per connected target,

@@ -58,34 +58,143 @@ func TestReplaceKeepsTheLineOfAPlanOutside(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, found)
 	assert.Equal(t, "After", read.Name)
+	assert.NotEmpty(t, read.Outside, "does not say that the plan lies outside")
+	assert.Equal(t, read.Outside, renamed.Outside)
 }
 
-func TestReplaceRoutesWhenTheRoutingChangesOrThePlanIsInside(t *testing.T) {
+func TestReplaceRefusesANewRouteForAPlanOutside(t *testing.T) {
 	t.Parallel()
 	moved := testWaypoints()
 	moved[1].Latitude += 0.01
 	for name, change := range map[string]struct {
-		state     string
 		profile   Profile
 		waypoints []Waypoint
 		avoid     []Avoid
 	}{
-		"inside":    {state: "baden-wuerttemberg", profile: Gravel, waypoints: testWaypoints()},
-		"waypoints": {state: "hessen", profile: Gravel, waypoints: moved},
-		"profile":   {state: "hessen", profile: Trekking, waypoints: testWaypoints()},
+		"waypoints": {profile: Gravel, waypoints: moved},
+		"profile":   {profile: Trekking, waypoints: testWaypoints()},
 		"avoid": {
-			state: "hessen", profile: Gravel, waypoints: testWaypoints(),
+			profile: Gravel, waypoints: testWaypoints(),
 			avoid: []Avoid{{Longitude: 8.41, Latitude: 49.01, RadiusMetres: 50}},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			service, router, created := storedOutside(t, change.state)
+			service, router, created := storedOutside(t, "hessen")
 			_, err := service.Replace(
 				t.Context(), created.ID, created.Version, "After", change.profile, change.waypoints, change.avoid, false, false,
 			)
-			require.NoError(t, err)
-			assert.Equal(t, 1, router.calls)
+			requireOutside(t, err, "waypoint 1 is outside the enabled regions")
+			assert.Zero(t, router.calls, "asked the router about a place outside")
 		})
 	}
+}
+
+func TestReplaceRoutesAPlanInsideAgain(t *testing.T) {
+	t.Parallel()
+	service, router, created := storedOutside(t, "baden-wuerttemberg")
+	_, err := service.Replace(
+		t.Context(), created.ID, created.Version, "After", Gravel, testWaypoints(), nil, true, false,
+	)
+	require.NoError(t, err)
+	assert.Equal(t, 1, router.calls)
+}
+
+func TestReplacePublishesNoDraftOutside(t *testing.T) {
+	t.Parallel()
+	service, _, created := storedOutside(t, "hessen")
+
+	_, err := service.Replace(
+		t.Context(), created.ID, created.Version, "After", Gravel, testWaypoints(), nil, true, false,
+	)
+
+	requireOutside(t, err, "a draft outside the enabled regions cannot be published")
+}
+
+// A published plan stays with its riders until somebody unpublishes it.
+func TestReplaceKeepsAPublishedPlanOutsidePublished(t *testing.T) {
+	t.Parallel()
+	store := newFakeStore()
+	router := &fakeRouter{geometry: testGeometry()}
+	before := NewService(store, router, testPace{}, nil, everywhere, fixedNow, sequentialID())
+	created, err := before.Create(t.Context(), "Before", Gravel, testWaypoints(), nil, false)
+	require.NoError(t, err)
+	published, err := before.Replace(t.Context(), created.ID, created.Version, "Before", Gravel, testWaypoints(), nil, true, false)
+	require.NoError(t, err)
+
+	after := NewService(store, router, testPace{}, nil, areaOf(t, "hessen"), fixedNow, sequentialID())
+	renamed, err := after.Replace(t.Context(), created.ID, published.Version, "After", Gravel, testWaypoints(), nil, true, false)
+
+	require.NoError(t, err)
+	assert.True(t, renamed.Published)
+}
+
+// Every waypoint lies in Hesse; only the routed line, by way of Würzburg, shows
+// that the last leg does not.
+func TestARouteThatLeavesBetweenTwoWaypointsIsDrawnButNotStored(t *testing.T) {
+	t.Parallel()
+	frankfurt, fulda, giessen := [2]float64{8.6821, 50.1109}, [2]float64{9.6757, 50.5528}, [2]float64{8.6784, 50.5841}
+	wuerzburg := [2]float64{9.9294, 49.7913}
+	var waypoints []Waypoint
+	for _, at := range [][2]float64{giessen, frankfurt, fulda} {
+		waypoints = append(waypoints, Waypoint{Longitude: at[0], Latitude: at[1]})
+	}
+	var geometry []route.Point
+	for _, at := range [][2]float64{giessen, frankfurt, wuerzburg, fulda} {
+		geometry = append(geometry, route.Point{Longitude: at[0], Latitude: at[1]})
+	}
+	router := &fakeRouter{geometry: geometry}
+	service := NewService(newFakeStore(), router, nil, nil, areaOf(t, "hessen"), fixedNow, sequentialID())
+
+	preview, err := service.Route(t.Context(), waypoints, Gravel, nil)
+	require.NoError(t, err)
+	require.Len(t, preview.Outside, 1)
+	outside := preview.Outside[0]
+	assert.Equal(t, 1, outside.FromWaypoint)
+	assert.Equal(t, 2, outside.ToWaypoint)
+	assert.Less(t, outside.StartIndex, outside.EndIndex)
+
+	_, err = service.Create(t.Context(), "Detour", Gravel, waypoints, nil, false)
+	requireOutside(t, err, "the route leaves the enabled regions between waypoints 2 and 3")
+	plans, err := service.List(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, plans)
+
+	router.geometry = geometry[:2]
+	stored, err := service.Create(t.Context(), "Direct", Gravel, waypoints[:2], nil, false)
+	require.NoError(t, err)
+	router.geometry = geometry
+	_, err = service.Replace(t.Context(), stored.ID, stored.Version, "Detour", Gravel, waypoints, nil, false, false)
+	requireOutside(t, err, "the route leaves the enabled regions between waypoints 2 and 3")
+	kept, _, err := service.Get(t.Context(), stored.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "Direct", kept.Name)
+}
+
+// The router moves a waypoint to the nearest way, which may lie across the border.
+func TestReplaceKeepsTheLineInsideOfAWaypointOutside(t *testing.T) {
+	t.Parallel()
+	store := newFakeStore()
+	router := &fakeRouter{geometry: []route.Point{
+		{Longitude: 8.6821, Latitude: 50.1109}, {Longitude: 8.6784, Latitude: 50.5841},
+	}}
+	waypoints := testWaypoints()
+	before := NewService(store, router, nil, nil, everywhere, fixedNow, sequentialID())
+	created, err := before.Create(t.Context(), "Before", Gravel, waypoints, nil, false)
+	require.NoError(t, err)
+	router.calls = 0
+
+	after := NewService(store, router, nil, nil, areaOf(t, "hessen"), fixedNow, sequentialID())
+	renamed, err := after.Replace(t.Context(), created.ID, created.Version, "After", Gravel, waypoints, nil, false, false)
+
+	require.NoError(t, err)
+	assert.Equal(t, "After", renamed.Name)
+	assert.Zero(t, router.calls)
+}
+
+func requireOutside(t *testing.T, err error, reason string) {
+	t.Helper()
+	var outside *OutsideError
+	require.ErrorAs(t, err, &outside)
+	assert.Equal(t, reason, outside.Reason)
 }

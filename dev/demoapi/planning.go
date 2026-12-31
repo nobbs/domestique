@@ -62,10 +62,12 @@ func (demoSurfaceClassifier) Classify(
 // reseed path. It builds no map to name turns from. BRouter's client owns the
 // 20-second timeout and context flow; straightRoutes leaves it out and routes
 // without a network.
-func newDemoPlanService(store *sqlite.Store, straightRoutes bool) (*plan.Service, error) {
+func newDemoPlanService(
+	store *sqlite.Store, straightRoutes bool, enabled func() *region.Area,
+) (*plan.Service, error) {
 	if straightRoutes {
 		return plan.NewService(
-			planStore{store: store}, straightRouter{}, demoPace{}, nil, demoArea, time.Now, plan.RandomID,
+			planStore{store: store}, straightRouter{}, demoPace{}, nil, enabled, time.Now, plan.RandomID,
 		), nil
 	}
 	client, err := brouter.New(&brouter.Options{BaseURL: demoBRouterURL})
@@ -74,12 +76,33 @@ func newDemoPlanService(store *sqlite.Store, straightRoutes bool) (*plan.Service
 	}
 
 	return plan.NewService(
-		planStore{store: store}, brouterRouter{client: client}, demoPace{}, nil, demoArea, time.Now, plan.RandomID,
+		planStore{store: store}, brouterRouter{client: client}, demoPace{}, nil, enabled, time.Now, plan.RandomID,
 	), nil
 }
 
-// demoArea limits nothing: the demo has no regions to choose.
-func demoArea() *region.Area { return nil }
+// demoRegions follows the region setting as the service does, so the demo shows
+// the limit once a region is chosen. None is until then.
+type demoRegions struct {
+	borders *region.Borders
+	slugs   func() []string
+}
+
+func (d demoRegions) current() *region.Area {
+	area, _ := d.borders.Area(d.slugs())
+
+	return area
+}
+
+func (d demoRegions) outlines(slugs []string) ([]httpapi.RegionBorder, error) {
+	held := make([]httpapi.RegionBorder, 0, len(slugs))
+	for _, slug := range slugs {
+		if d.borders.Known(slug) {
+			held = append(held, httpapi.RegionBorder{Region: slug, Polygons: d.borders.Outline(slug)})
+		}
+	}
+
+	return held, nil
+}
 
 // straightLegSteps is how many segments straightRouter cuts a leg into: enough
 // for an elevation profile, and for a line to be cut at a waypoint.

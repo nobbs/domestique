@@ -87,11 +87,11 @@ function PaletteProbe() {
   );
 }
 
-function renderSearch(onAdd = vi.fn()) {
+function renderSearch(onAdd = vi.fn(), limited = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <PlaceSearch onAdd={onAdd} />
+      <PlaceSearch onAdd={onAdd} limited={limited} />
     </QueryClientProvider>,
   );
 
@@ -202,6 +202,17 @@ describe("PlaceSearch", () => {
     expect(await screen.findByText("Keep typing…", {}, ANSWERED)).toBeTruthy();
     await new Promise((resolve) => setTimeout(resolve, 400));
     expect(search).not.toHaveBeenCalled();
+  });
+
+  it("says that only the enabled regions were searched", async () => {
+    answering({});
+    renderSearch(vi.fn(), true);
+
+    await openAndType("nowhere");
+
+    expect(
+      await screen.findByText("No place by that name in the enabled regions.", {}, ANSWERED),
+    ).toBeTruthy();
   });
 
   it("says when nothing matches, and when the search is unavailable", async () => {

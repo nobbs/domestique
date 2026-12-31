@@ -14,6 +14,7 @@ import (
 	"github.com/nobbs/domestique/internal/brouter"
 	"github.com/nobbs/domestique/internal/demo"
 	"github.com/nobbs/domestique/internal/plan"
+	"github.com/nobbs/domestique/internal/region"
 	"github.com/nobbs/domestique/internal/route"
 )
 
@@ -57,7 +58,7 @@ func TestBrouterRouterConvertsWaypointsAndProfile(t *testing.T) {
 func TestStraightRouterJoinsTheWaypointsWithoutANetwork(t *testing.T) {
 	t.Parallel()
 
-	service, err := newDemoPlanService(demoStore(t), true)
+	service, err := newDemoPlanService(demoStore(t), true, func() *region.Area { return nil })
 	require.NoError(t, err)
 	waypoints := []plan.Waypoint{
 		{Longitude: 8.4, Latitude: 49}, {Longitude: 8.5, Latitude: 49.1}, {Longitude: 8.6, Latitude: 49},
@@ -95,7 +96,7 @@ func TestSeedAddsPublishedPlansToTheDemoInventory(t *testing.T) {
 	planService := plan.NewService(
 		planStore{store: store},
 		testRouter{},
-		demoPace{}, nil, demoArea,
+		demoPace{}, nil, func() *region.Area { return nil },
 		func() time.Time { return time.Date(2026, time.September, 15, 12, 0, 0, 0, time.UTC) },
 		func() (int64, error) { return 42, nil },
 	)
@@ -160,4 +161,20 @@ func TestPlanRecordKeepsRoutingOptions(t *testing.T) {
 	assert.Equal(t, stored.Avoid, read.Avoid)
 	assert.Equal(t, stored.Turns, read.Turns)
 	assert.True(t, read.Cues)
+}
+
+func TestDemoRegionsFollowTheSetting(t *testing.T) {
+	t.Parallel()
+	borders, err := region.Load()
+	require.NoError(t, err)
+	var slugs []string
+	regions := demoRegions{borders: borders, slugs: func() []string { return slugs }}
+	assert.True(t, regions.current().Unlimited())
+
+	slugs = []string{"europe/germany/hessen", "europe/atlantis"}
+	assert.False(t, regions.current().Unlimited())
+	outlines, err := regions.outlines(slugs)
+	require.NoError(t, err)
+	require.Len(t, outlines, 1)
+	assert.Equal(t, "europe/germany/hessen", outlines[0].Region)
 }

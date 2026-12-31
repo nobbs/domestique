@@ -41,7 +41,7 @@ import { routePath } from "../../lib/library";
 import { cn } from "../../lib/utils";
 import { PlanDeliveryTrigger } from "./PlanDelivery";
 import { usePlaceName } from "./placeName";
-import type { PlannerAvoid, PlannerState, plannerReducer } from "./planner";
+import type { OutsideNotice, PlannerAvoid, PlannerState, plannerReducer } from "./planner";
 
 const PROFILES = [
   { key: "trekking", label: "Trekking" },
@@ -421,6 +421,8 @@ export interface PlannerSidebarProps {
   deleting?: boolean;
   deleteError?: string | null;
   saveError: string | null;
+  /** Set while the plan leaves the enabled regions. */
+  outside?: OutsideNotice | null;
   /** How many turn instructions the routing engine gave the loaded/saved plan's line. */
   turnCount?: number;
   /** The waypoint last touched or hovered on the map. */
@@ -447,6 +449,7 @@ export function PlannerSidebar({
   deleting = false,
   deleteError = null,
   saveError,
+  outside = null,
   turnCount,
   focusId = null,
   routedFor,
@@ -549,7 +552,8 @@ export function PlannerSidebar({
   };
   const progress = (index: number) =>
     routed(index) ? (preview?.waypointProgress?.[index]?.distanceMetres ?? Number.NaN) : Number.NaN;
-  const canSave = state.name.trim() !== "" && count >= 2;
+  const refused = outside?.blocks === "save" || (outside !== null && publish && !published);
+  const canSave = state.name.trim() !== "" && count >= 2 && !refused;
   const edited = changed || publish !== published;
 
   return (
@@ -847,6 +851,11 @@ export function PlannerSidebar({
           />
         ) : null}
         <div className="flex shrink-0 flex-col gap-2 p-3">
+          {outside ? (
+            <p role={refused ? "alert" : "status"} className="text-[var(--alert)] text-xs">
+              {outside.message}
+            </p>
+          ) : null}
           <div className="flex items-center gap-2">
             <Segmented
               label="Publication"

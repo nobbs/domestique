@@ -1,4 +1,4 @@
-import type { PlanAvoid } from "../../api/generated";
+import type { PlanAvoid, PlanExcursion } from "../../api/generated";
 import {
   PLAN_PROFILES,
   type Plan,
@@ -1028,4 +1028,68 @@ export function plannerReducer(state: PlannerState, action: PlannerAction): Plan
       };
     }
   }
+}
+
+/** What a plan's place outside the enabled regions keeps from being done, and why. */
+export interface OutsideNotice {
+  message: string;
+  blocks: "save" | "publish";
+}
+
+/** Why nothing can be planned while none of the enabled regions has a border here, or null. */
+export function borderlessNotice(regions: string[], borders: unknown[] | null): string | null {
+  if (borders === null || borders.length > 0) {
+    return null;
+  }
+  return regions.length === 1
+    ? "The enabled region has no known border"
+    : "None of the enabled regions has a known border";
+}
+
+/**
+ * What to say about a plan that leaves the enabled regions. `stored` is the saved plan
+ * while its routing is unchanged: one the regions no longer cover keeps its line, and
+ * only a draft of it cannot be published. `refusal` is the service's own words, and
+ * `borderless` says that every place counts as outside.
+ */
+export function outsideNotice({
+  borderless,
+  refusal,
+  excursions,
+  stored,
+}: {
+  borderless: string | null;
+  refusal: string | null;
+  excursions: PlanExcursion[];
+  stored: Pick<Plan, "published" | "outside"> | null;
+}): OutsideNotice | null {
+  if (borderless !== null) {
+    return {
+      message: `${borderless}, so nothing can be planned. Choose another one on the Admin page, under Map.`,
+      blocks: stored?.outside ? "publish" : "save",
+    };
+  }
+  if (stored?.outside) {
+    return {
+      message: `This saved route leaves the enabled regions. It stays as it is and can be renamed${
+        stored.published ? " or unpublished" : ", but not published"
+      }.`,
+      blocks: "publish",
+    };
+  }
+  if (refusal !== null) {
+    return {
+      message: `${refusal.charAt(0).toUpperCase()}${refusal.slice(1)}. Move or delete it.`,
+      blocks: "save",
+    };
+  }
+  const [first] = excursions;
+  if (!first) {
+    return null;
+  }
+
+  return {
+    message: `The route leaves the enabled regions between waypoints ${first.fromWaypoint + 1} and ${first.toWaypoint + 1}. Add or move a waypoint to keep it inside.`,
+    blocks: "save",
+  };
 }

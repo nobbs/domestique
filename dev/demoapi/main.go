@@ -34,6 +34,7 @@ import (
 	"github.com/nobbs/domestique/internal/httpapi"
 	"github.com/nobbs/domestique/internal/oauth"
 	"github.com/nobbs/domestique/internal/plan"
+	"github.com/nobbs/domestique/internal/region"
 	"github.com/nobbs/domestique/internal/route"
 	"github.com/nobbs/domestique/internal/runtimeconfig"
 	"github.com/nobbs/domestique/internal/session"
@@ -112,7 +113,12 @@ func run(ctx context.Context, sessionFile, states, callbackURL string, straightR
 	if err != nil {
 		return err
 	}
-	planService, err := newDemoPlanService(store, straightRoutes)
+	borders, err := region.Load()
+	if err != nil {
+		return fmt.Errorf("loading the region borders: %w", err)
+	}
+	regions := demoRegions{borders: borders, slugs: func() []string { return runtimeSettings.Values().Surface.Regions }}
+	planService, err := newDemoPlanService(store, straightRoutes, regions.current)
 	if err != nil {
 		return err
 	}
@@ -145,7 +151,7 @@ func run(ctx context.Context, sessionFile, states, callbackURL string, straightR
 		return mintErr
 	}
 
-	handler, err := newHandler(settings, runtimeSettings, store, sessions, slots, planService)
+	handler, err := newHandler(settings, runtimeSettings, store, sessions, slots, planService, regions.outlines)
 	if err != nil {
 		return err
 	}
@@ -209,6 +215,7 @@ func newHandler(
 	sessions httpapi.Sessions,
 	slots []demo.Slot,
 	plans *plan.Service,
+	borders httpapi.RegionBorders,
 ) (http.Handler, error) {
 	// Built once from the seeded settings rather than per request: a demo has
 	// nobody editing them, and this Wahoo client never makes a request.
@@ -249,6 +256,7 @@ func newHandler(
 			BuildRevision:     "demo",
 			Plans:             plans,
 			SurfaceClassifier: demoSurfaceClassifier{},
+			RegionBorders:     borders,
 			Sessions:          sessions,
 			Tokens:            apiTokens,
 			BrowserOriginURL:  settings.HTTP.BrowserOriginURL,

@@ -11,6 +11,7 @@ import {
   getGetActivitySplitsQueryOptions,
   getGetActivityTrackQueryOptions,
   getGetFitnessQueryOptions,
+  getGetRegionBordersQueryOptions,
   getGetRiderProfileQueryOptions,
   getGetRouteClimbsQueryOptions,
   getGetRouteGeometryQueryOptions,
@@ -39,6 +40,7 @@ import {
   activityTrack,
   type Fitness,
   type GeoJSONFeature,
+  type RegionBorders,
   type RiderProfile,
   type Route,
   type RouteClimbList,
@@ -235,6 +237,18 @@ export const settingsQuery = () =>
       select: (response) => payload<Settings>(response),
     },
   });
+
+/** The outlines of some regions, which only a new version of the service changes. */
+export const regionBordersQuery = (regions: string[]) =>
+  getGetRegionBordersQueryOptions(
+    { region: regions },
+    {
+      query: {
+        select: (response) => payload<RegionBorders>(response).borders,
+        staleTime: Number.POSITIVE_INFINITY,
+      },
+    },
+  );
 
 /**
  * The signed-in rider's own parameters, and what their rides suggest. Answered

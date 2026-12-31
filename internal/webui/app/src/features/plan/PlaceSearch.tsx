@@ -94,10 +94,12 @@ export interface PlaceSearchProps {
   /** Places in the order they were chosen. */
   onAdd: (places: PlaceMatch[]) => void;
   disabled?: boolean;
+  /** Whether only the enabled regions are searched. */
+  limited?: boolean;
 }
 
 /** Rendered as map furniture: it reads the camera to bias the search and to show what it added. */
-export function PlaceSearch({ onAdd, disabled = false }: PlaceSearchProps) {
+export function PlaceSearch({ onAdd, disabled = false, limited = false }: PlaceSearchProps) {
   const { current: map } = useMap();
   const reducedMotion = usePrefersReducedMotion();
   const palette = useSearchPalette();
@@ -241,7 +243,9 @@ export function PlaceSearch({ onAdd, disabled = false }: PlaceSearchProps) {
           : search.isError
             ? "Place search is unavailable just now."
             : hits.length === 0
-              ? "No place by that name."
+              ? limited
+                ? "No place by that name in the enabled regions."
+                : "No place by that name."
               : null;
 
   return (

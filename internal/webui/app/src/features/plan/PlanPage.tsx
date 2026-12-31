@@ -30,9 +30,11 @@ import {
   useReplacePlan,
 } from "../../api/generated";
 import {
+  regionBordersQuery,
   routeClimbsQuery,
   routeGeometryQuery,
   routesQuery,
+  settingsQuery,
   webUIConfigQuery,
 } from "../../api/queries";
 import { ApiError } from "../../api/request";
@@ -65,15 +67,18 @@ import {
   gradientSharesBySign,
   rangeBounds,
 } from "../../lib/profile";
+import { insideRegions } from "../../lib/regions";
 import { boxAround, LOCATION_ZOOM, useStartupLocation } from "../../lib/startupLocation";
 import { type SurfaceSummary, summariseSurface } from "../../lib/surface";
 import { resolvesDark, useThemeChoice } from "../../lib/theme";
+import { useThemeColour } from "../../lib/themeColour";
 import { useEscapeKey } from "../../lib/useEscapeKey";
 import { cn } from "../../lib/utils";
 import { ElevationProfile } from "../routes/ElevationProfile";
 import { GroundRibbon } from "../routes/GroundRibbon";
 import { RouteOverlay } from "../routes/RouteOverlay";
 import { EngineBusy, type EngineBusyState } from "./EngineBusy";
+import { OutsideShade, RefusedPoint } from "./OutsideRegions";
 import { PlaceSearch } from "./PlaceSearch";
 import {
   type HiddenRun,
@@ -83,6 +88,7 @@ import {
   waypointLabel,
 } from "./PlannerSidebar";
 import {
+  borderlessNotice,
   canCloseLoop,
   deviationStretches,
   initialPlannerState,
@@ -90,6 +96,7 @@ import {
   isPlannerSeed,
   MAX_PLAN_WAYPOINTS,
   nextTraceStep,
+  outsideNotice,
   type PlannerAvoid,
   type PlannerSeed,
   type PlannerState,
@@ -133,6 +140,7 @@ function previewFrom(plan: Plan): PlanRoutePreview {
     ...(plan.movingSeconds === undefined ? {} : { movingSeconds: plan.movingSeconds }),
     ...(plan.waypointProgress === undefined ? {} : { waypointProgress: plan.waypointProgress }),
     ...(plan.pushing === undefined ? {} : { pushing: plan.pushing }),
+    ...(plan.outside === undefined ? {} : { outside: plan.outside }),
     ...(plan.surface === undefined ? {} : { surface: plan.surface }),
   };
 }
@@ -175,6 +183,12 @@ function PushingLine({ line, pushing }: { line: Position[]; pushing: PlanWindow[
   );
 }
 
+/** Why the last preview failed, and whether for a waypoint outside the enabled regions. */
+interface PreviewError {
+  message: string;
+  outside: boolean;
+}
+
 /** How long a trace waits between routing rounds. */
 const TRACE_ROUND_MS = 1000;
 
@@ -202,6 +216,14 @@ function planBody(
   };
 }
 
+/** What the routing engine is asked about; the service keeps a plan's line while none of it changes. */
+function sameRouting(state: PlannerState, plan: Plan): boolean {
+  const routing = ({ profile, waypoints, avoid }: Parameters<typeof planBody>[0]) =>
+    JSON.stringify([profile, planWaypoints(waypoints), planAvoid(avoid ?? [])]);
+
+  return routing(state) === routing(plan);
+}
+
 function planAvoid(avoid: NonNullable<Plan["avoid"]>) {
   return avoid.map(({ longitude, latitude, radiusMetres }) => ({
     longitude,
@@ -227,18 +249,6 @@ function avoidCirclePolygon(area: PlannerAvoid): Position[] {
       area.latitude + latitudeDelta * Math.sin(angle),
     ] as Position;
   });
-}
-
-/** MapLibre paint properties take literal colours, not CSS custom properties. */
-function useThemeColour(property: string, fallback: string): string {
-  return useMemo(() => {
-    if (typeof document === "undefined") {
-      return fallback;
-    }
-    const value = getComputedStyle(document.documentElement).getPropertyValue(property).trim();
-
-    return value || fallback;
-  }, [property, fallback]);
 }
 
 const AVOID_MIN_METRES = 10;
@@ -358,8 +368,8 @@ function CopiedRouteLayer({ route, visible }: { route: Position[]; visible: bool
   );
 }
 
-/** Where the plan strays from the copied route, drawn over the plan line in the alert tone. */
-function CopiedRouteDeviations({ stretches }: { stretches: Position[][] }) {
+/** Stretches of the plan something is wrong with, drawn over its line in the alert tone. */
+function AlertStretches({ id, stretches }: { id: string; stretches: Position[][] }) {
   const colour = useThemeColour("--alert", "#c0392b");
   const casing = useThemeColour("--panel", "#ffffff");
   const data = useMemo(
@@ -372,15 +382,15 @@ function CopiedRouteDeviations({ stretches }: { stretches: Position[][] }) {
   );
 
   return (
-    <Source id="plan-copied-route-deviations" type="geojson" data={data}>
+    <Source id={id} type="geojson" data={data}>
       <Layer
-        id="plan-copied-route-deviations-casing"
+        id={`${id}-casing`}
         type="line"
         layout={{ "line-cap": "round", "line-join": "round" }}
         paint={{ "line-color": casing, "line-width": 10 }}
       />
       <Layer
-        id="plan-copied-route-deviations-line"
+        id={`${id}-line`}
         type="line"
         layout={{ "line-cap": "round", "line-join": "round" }}
         paint={{ "line-color": colour, "line-width": 7 }}
@@ -731,6 +741,23 @@ export function PlanPage() {
       ? (location.state as { publishError: string }).publishError
       : null;
   const config = useQuery(webUIConfigQuery());
+  const enabledRegions = useQuery(settingsQuery()).data?.surface?.regions ?? [];
+  const regionBorders = useQuery({
+    ...regionBordersQuery(enabledRegions),
+    enabled: enabledRegions.length > 0,
+  });
+  // Null while nothing is limited, or not known to be: the service refuses what this misses.
+  const borders = enabledRegions.length > 0 ? (regionBorders.data ?? null) : null;
+  const borderless = borderlessNotice(enabledRegions, borders);
+  // Where a waypoint was last refused, until the next press or edit.
+  const [refused, setRefused] = useState<{ longitude: number; latitude: number } | null>(null);
+  const liesOutside = (point: { longitude: number; latitude: number }) =>
+    borders !== null && !insideRegions(point, borders);
+  const refuses = (point: { longitude: number; latitude: number }) => {
+    const outside = liesOutside(point);
+    setRefused(outside ? { longitude: point.longitude, latitude: point.latitude } : null);
+    return outside;
+  };
   const plan = useGetPlan(planId ?? 0, { query: { enabled: planId !== null } });
   const create = useCreatePlan();
   const replace = useReplacePlan();
@@ -739,7 +766,7 @@ export function PlanPage() {
   const navigate = useNavigate();
   const [state, dispatch] = useReducer(plannerReducer, initialPlannerState);
   const [preview, setPreview] = useState<PlanRoutePreview | null>(null);
-  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [previewError, setPreviewError] = useState<PreviewError | null>(null);
   const [engineBusy, setEngineBusy] = useState<EngineBusyState | null>(null);
   // Whether the shown route answers an older request than the plan now makes, and what the last answer changed.
   const [outdated, setOutdated] = useState(false);
@@ -833,6 +860,7 @@ export function PlanPage() {
     if (locked) {
       return;
     }
+    setRefused(null);
     // An edit that changes nothing leaves a paused trace to resume.
     const next = plannerReducer(state, action);
     if (trace.current && next !== state) {
@@ -900,6 +928,7 @@ export function PlanPage() {
     setCopiedRouteShown(true);
     setPreviewError(null);
     setSaveError(handedError);
+    setRefused(null);
     setActiveMetres(null);
     setFocusId(null);
     setHiddenRun(null);
@@ -942,6 +971,14 @@ export function PlanPage() {
       return;
     }
     hydrating.current = false;
+    if (loadedPlan?.outside && sameRouting(state, loadedPlan)) {
+      // The service keeps this line as it is stored and refuses to route it again.
+      request.current += 1;
+      setPreview(previewFrom(loadedPlan));
+      setRoutedFor(state.waypoints);
+      setPreviewError(null);
+      return;
+    }
     setOutdated(true);
     setPreviewError(null);
     const current = ++request.current;
@@ -995,7 +1032,10 @@ export function PlanPage() {
               return;
             }
             setEngineBusy(null);
-            setPreviewError(errorMessage(error));
+            setPreviewError({
+              message: errorMessage(error),
+              outside: error instanceof ApiError && error.code === "outside_regions",
+            });
             if (busy) {
               setTracePause("busy");
             }
@@ -1023,6 +1063,17 @@ export function PlanPage() {
     () => (copiedRoute ? deviationStretches(copiedRoute, line) : []),
     [copiedRoute, line],
   );
+
+  const leaving = useMemo(
+    () => (preview?.outside ?? []).map((at) => line.slice(at.startIndex, at.endIndex + 1)),
+    [preview, line],
+  );
+  const outside = outsideNotice({
+    borderless,
+    refusal: previewError?.outside ? previewError.message : null,
+    excursions: preview?.outside ?? [],
+    stored: loadedPlan && sameRouting(state, loadedPlan) ? loadedPlan : null,
+  });
 
   useEffect(() => {
     const progress = trace.current;
@@ -1217,7 +1268,14 @@ export function PlanPage() {
       .catch(() => {});
   };
   const addPlaces = (places: Array<{ longitude: number; latitude: number }>) => {
-    const points = places.map(({ longitude, latitude }) => ({ longitude, latitude }));
+    const points = places
+      .map(({ longitude, latitude }) => ({ longitude, latitude }))
+      .filter((point) => !liesOutside(point));
+    const [first] = places;
+    if (points.length === 0) {
+      setRefused(first ? { longitude: first.longitude, latitude: first.latitude } : null);
+      return;
+    }
     edit({ type: "insertMany", waypoints: points });
     points.slice(0, MAX_PLAN_WAYPOINTS - state.waypoints.length).forEach((point, offset) => {
       settleOnRoad(state.nextWaypointID + offset, point);
@@ -1301,7 +1359,11 @@ export function PlanPage() {
                         />
                       ) : null}
                       {config.data?.placeNames ? (
-                        <PlaceSearch onAdd={addPlaces} disabled={locked} />
+                        <PlaceSearch
+                          onAdd={addPlaces}
+                          disabled={locked}
+                          limited={enabledRegions.length > 0}
+                        />
                       ) : null}
                     </PlannerHistoryControls>
                     <MapControls>
@@ -1334,6 +1396,11 @@ export function PlanPage() {
                     longitude: event.lngLat.lng,
                     latitude: event.lngLat.lat,
                   });
+                  // Only the click says why: this press may yet become a pan.
+                  setRefused(null);
+                  if (liesOutside(point)) {
+                    return;
+                  }
                   setPressed({
                     ...point,
                     index: placementIndex(state.waypoints, point, event.originalEvent.altKey),
@@ -1364,6 +1431,9 @@ export function PlanPage() {
                     setAvoidArmed(false);
                     return;
                   }
+                  if (state.waypoints.length < MAX_PLAN_WAYPOINTS && refuses(point)) {
+                    return;
+                  }
                   edit({
                     type: "insert",
                     index: placementIndex(state.waypoints, point, event.originalEvent.altKey),
@@ -1378,6 +1448,7 @@ export function PlanPage() {
                   maxZoom={framed ? ROUTE_MAX_ZOOM : LOCATION_ZOOM}
                   fitRevision={fitRevision.current}
                 />
+                <OutsideShade borders={borders} styleUrl={basemap.styleUrl} />
                 {copiedRoute ? (
                   <CopiedRouteLayer route={copiedRoute} visible={copiedRouteShown} />
                 ) : null}
@@ -1410,7 +1481,10 @@ export function PlanPage() {
                 previewError === null &&
                 engineBusy === null &&
                 strayed.length > 0 ? (
-                  <CopiedRouteDeviations stretches={strayed} />
+                  <AlertStretches id="plan-copied-route-deviations" stretches={strayed} />
+                ) : null}
+                {settled && previewError === null && leaving.length > 0 ? (
+                  <AlertStretches id="plan-leaving" stretches={leaving} />
                 ) : null}
                 {line.length > 1 ? (
                   <HiddenRunLayer
@@ -1446,6 +1520,9 @@ export function PlanPage() {
                         latitude: event.lngLat.lat,
                       });
                       setDragged(null);
+                      if (refuses(moved)) {
+                        return;
+                      }
                       edit({ type: "move", index, waypoint: moved });
                       setFocusId(waypoint.id);
                       if (!waypoint.straight) {
@@ -1463,6 +1540,9 @@ export function PlanPage() {
                     </span>
                   </Marker>
                 ))}
+                {refused ? (
+                  <RefusedPoint {...refused} reason={borderless ?? "Outside the enabled regions"} />
+                ) : null}
                 {pressed ? (
                   <Marker longitude={pressed.longitude} latitude={pressed.latitude}>
                     <span
@@ -1567,13 +1647,13 @@ export function PlanPage() {
           {engineBusy ? (
             <EngineBusy {...engineBusy} onRetry={() => setPreviewRetry((retry) => retry + 1)} />
           ) : null}
-          {previewError && tracePause !== "busy" ? (
+          {previewError && !previewError.outside && tracePause !== "busy" ? (
             <Alert
               variant="destructive"
               className="absolute top-1/2 right-3 z-30 max-w-sm -translate-y-1/2"
             >
               <AlertTitle>Preview unavailable</AlertTitle>
-              <AlertDescription>{previewError}</AlertDescription>
+              <AlertDescription>{previewError.message}</AlertDescription>
             </Alert>
           ) : null}
         </div>
@@ -1601,6 +1681,7 @@ export function PlanPage() {
         deleting={remove.isPending}
         deleteError={deleteError}
         saveError={saveError}
+        outside={outside}
         focusId={focusId}
         routedFor={routedFor}
         stale={stale}

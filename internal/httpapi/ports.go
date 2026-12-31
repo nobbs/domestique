@@ -104,6 +104,17 @@ type Snapper interface {
 	Snap(ctx context.Context, latitude, longitude float64) (snapLatitude, snapLongitude float64, moved bool, err error)
 }
 
+// RegionBorder is one region's outline: polygons of rings of [longitude,
+// latitude], each polygon its outline and then its holes.
+type RegionBorder struct {
+	Region   string
+	Polygons [][][][]float64
+}
+
+// RegionBorders answers the outlines of the regions named, leaving out those
+// this build holds none for.
+type RegionBorders func(regions []string) ([]RegionBorder, error)
+
 // SurfaceClassification is the current local map's reading of one routed
 // geometry. A nil result means that no classification is available.
 type SurfaceClassification struct {

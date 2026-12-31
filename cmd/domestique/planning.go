@@ -139,8 +139,12 @@ func (p photonPlaces) Search(
 }
 
 // surfaceSnapper moves a planned waypoint onto the nearest way the surface map
-// holds: the same index a plan's ground is classified from.
-type surfaceSnapper struct{ source surface.Source }
+// holds: the same index a plan's ground is classified from. A waypoint is not
+// moved out of the enabled area, where it would be refused.
+type surfaceSnapper struct {
+	source  surface.Source
+	enabled func() *region.Area
+}
 
 var _ httpapi.Snapper = surfaceSnapper{}
 
@@ -151,6 +155,9 @@ func (s surfaceSnapper) Snap(
 	snapped, moved, err := surface.Snap(ctx, s.source, at, surface.WaypointRadiusMetres)
 	if err != nil {
 		return latitude, longitude, false, fmt.Errorf("snapping a waypoint: %w", err)
+	}
+	if !s.enabled().Contains(snapped) {
+		return latitude, longitude, false, nil
 	}
 
 	return snapped.Latitude, snapped.Longitude, moved, nil
@@ -280,12 +287,12 @@ func wireLocalSource(
 // that interface field — which Go would treat as non-nil.
 // httpapiSnapper offers snapping only where there is a planner to snap for; the
 // map may still be unbuilt, which the snapper answers by moving nothing.
-func httpapiSnapper(service *plan.Service, source surface.Source) httpapi.Snapper {
+func httpapiSnapper(service *plan.Service, source surface.Source, enabled func() *region.Area) httpapi.Snapper {
 	if service == nil {
 		return nil
 	}
 
-	return surfaceSnapper{source: source}
+	return surfaceSnapper{source: source, enabled: enabled}
 }
 
 func httpapiPlans(service *plan.Service) httpapi.Plans {

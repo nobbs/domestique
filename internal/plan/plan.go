@@ -113,7 +113,10 @@ type Plan struct {
 	Pushing []Window
 	// Turns are the engine's turn instructions, stored with the line they
 	// were measured against; Cues is whether a course carries them.
-	Turns          []route.Cue
+	Turns []route.Cue
+	// Outside is where the stored line leaves the enabled area, read against the
+	// regions in force and never stored.
+	Outside        []Excursion
 	DistanceMetres float64
 	AscentMetres   float64
 	DescentMetres  float64
@@ -175,6 +178,9 @@ type Measured struct {
 	Pushing []Window
 	// Turns are the engine's turn instructions along the line, not yet named.
 	Turns []route.Cue
+	// Outside is where the line leaves the enabled area. One that does is
+	// answered to a preview and never stored.
+	Outside []Excursion
 	// spots is where to read the street each turn leads onto, one per turn.
 	spots          []Spot
 	DistanceMetres float64
@@ -232,9 +238,14 @@ const revisionLayout = "2006-01-02T15:04:05.000000000Z07:00"
 const previewRevision = "preview"
 
 // Route is the one measuring path: it asks the router for the snapped line,
-// then normalizes and measures it exactly as a stored stage is.
+// then normalizes and measures it exactly as a stored stage is. A waypoint
+// outside the enabled area is refused before the router is asked.
 func (s *Service) Route(ctx context.Context, waypoints []Waypoint, profile Profile, avoid []Avoid) (Measured, error) {
 	if err := validateRouting(profile, waypoints, avoid); err != nil {
+		return Measured{}, err
+	}
+	area := s.enabled()
+	if err := waypointsInside(area, waypoints); err != nil {
 		return Measured{}, err
 	}
 	routed, err := s.router.Route(ctx, waypoints, profile, avoid)
@@ -253,10 +264,12 @@ func (s *Service) Route(ctx context.Context, waypoints []Waypoint, profile Profi
 	geometry := normalized.Geometry()
 	movingSeconds, cumulative := s.predict(geometry)
 	turns := cuesOf(routed.Points, routed.Turns, normalized.DistanceMetres())
+	progress := progressAt(waypoints, geometry, cumulative)
 
 	return Measured{
 		Geometry:       geometry,
-		Progress:       progressAt(waypoints, geometry, cumulative),
+		Progress:       progress,
+		Outside:        excursionsOf(area, geometry, progress),
 		Pushing:        pushingOf(routed.Ways, normalized.DistanceMetres()),
 		Turns:          turns,
 		spots:          cueSpots(routed.Points, routed.Ways, turns, normalized.DistanceMetres()),
@@ -343,6 +356,9 @@ func (s *Service) Create(
 	if err != nil {
 		return Plan{}, err
 	}
+	if outside := measured.staysInside(); outside != nil {
+		return Plan{}, outside
+	}
 	id, err := s.newID()
 	if err != nil {
 		return Plan{}, fmt.Errorf("plan: generating a plan id: %w", err)
@@ -386,10 +402,17 @@ func (s *Service) Replace(
 		return Plan{}, ErrVersionMismatch
 	}
 	if s.keepsLine(&existing, waypoints, profile, avoid) {
+		if published && !existing.Published {
+			return Plan{}, &OutsideError{Reason: "a draft outside the enabled regions cannot be published"}
+		}
+
 		return s.relabel(ctx, &existing, trimmedName, published, cues)
 	}
 	measured, err := s.Route(ctx, waypoints, profile, avoid)
 	if err != nil {
+		return Plan{}, err
+	}
+	if err := measured.staysInside(); err != nil {
 		return Plan{}, err
 	}
 	replaced := Plan{
@@ -420,8 +443,12 @@ func (s *Service) put(ctx context.Context, replaced *Plan, expectedVersion int64
 // lies outside the enabled area, so it is never routed again, and what it is
 // routed from has not changed.
 func (s *Service) keepsLine(existing *Plan, waypoints []Waypoint, profile Profile, avoid []Avoid) bool {
-	return existing.Profile == profile && slices.Equal(existing.Waypoints, waypoints) &&
-		slices.Equal(existing.Avoid, avoid) && len(s.enabled().Outside(route.Line(existing.Geometry))) > 0
+	if existing.Profile != profile || !slices.Equal(existing.Waypoints, waypoints) || !slices.Equal(existing.Avoid, avoid) {
+		return false
+	}
+	area := s.enabled()
+
+	return waypointsInside(area, existing.Waypoints) != nil || len(area.Outside(route.Line(existing.Geometry))) > 0
 }
 
 // relabel stores a plan's name and switches over the line it already has.
@@ -431,6 +458,7 @@ func (s *Service) relabel(ctx context.Context, existing *Plan, name string, publ
 	relabelled.Version, relabelled.UpdatedAt = existing.Version+1, s.now().UTC()
 	relabelled.MovingSeconds, relabelled.Progress = s.progressOf(existing.Waypoints, existing.Geometry)
 	relabelled.DescentMetres = descentOf(existing.Geometry)
+	relabelled.Outside = excursionsOf(s.enabled(), existing.Geometry, relabelled.Progress)
 
 	return s.put(ctx, &relabelled, existing.Version)
 }
@@ -471,6 +499,7 @@ func (s *Service) Get(ctx context.Context, id int64) (result Plan, found bool, e
 	}
 	result.MovingSeconds, result.Progress = s.progressOf(result.Waypoints, result.Geometry)
 	result.DescentMetres = descentOf(result.Geometry)
+	result.Outside = excursionsOf(s.enabled(), result.Geometry, result.Progress)
 
 	return result, true, nil
 }
