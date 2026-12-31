@@ -33,7 +33,6 @@ import (
 	"github.com/nobbs/domestique/internal/runtimeconfig"
 	"github.com/nobbs/domestique/internal/session"
 	"github.com/nobbs/domestique/internal/sqlite"
-	"github.com/nobbs/domestique/internal/surface"
 	syncservice "github.com/nobbs/domestique/internal/sync"
 	"github.com/nobbs/domestique/internal/task"
 	"github.com/nobbs/domestique/internal/wahoo"
@@ -155,8 +154,9 @@ func run(ctx context.Context) error {
 			slog.Error("closing the surface index", "error", closeErr)
 		}
 	}()
-	regions := newEnabledRegions(region.Load, runtimeSettings.Values)
-	annotator := surface.NewAnnotator(surfaceIndex, store, regions.current)
+	borders := sync.OnceValues(region.Load)
+	regions := newEnabledRegions(borders, func() []string { return runtimeSettings.Values().Surface.Regions })
+	annotator := newSurfaceAnnotator(surfaceIndex, store, borders)
 
 	// A pair that cannot be read leaves prediction off rather than keeping the
 	// service from starting; every other page is still worth serving.

@@ -101,7 +101,7 @@ func (s *Store) StoreStageSurface(
 // pruneStageSurface drops classifications that no longer describe anything, in
 // the caller's transaction. A row goes when its stage leaves the inventory and
 // when the stage is re-planned: the cached ranges address coordinates of a
-// geometry that no longer exists.
+// geometry that no longer exists. carryStageSurface spares a line that stayed.
 func pruneStageSurface(ctx context.Context, queries *sqlcgen.Queries) error {
 	if err := queries.PruneStageSurface(ctx); err != nil {
 		return fmt.Errorf("pruning stage surface: %w", err)

@@ -162,6 +162,7 @@ type fakeCache struct {
 	stored      map[route.Key][]byte
 	failures    map[route.Key]string
 	storeErr    map[route.Key]error
+	hashErr     error
 	failureErr  error
 }
 
@@ -188,7 +189,7 @@ func (c *fakeCache) StageSurfaceHash(
 	key := route.NewKey(provider, routeID, stageOrder)
 	hash, cached := c.hashes[key]
 
-	return hash, c.generations[key], cached, nil
+	return hash, c.generations[key], cached, c.hashErr
 }
 
 func (c *fakeCache) StoreStageSurface(

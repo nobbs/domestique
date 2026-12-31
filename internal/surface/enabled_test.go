@@ -1,6 +1,7 @@
 package surface
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -40,6 +41,40 @@ func TestAnnotateKeepsWhatIsKnownOfAStageOutside(t *testing.T) {
 	assert.True(t, source.asked[2], "kept ranges of a line that has been replaced")
 	assert.True(t, source.asked[3], "a stage never classified was skipped")
 	assert.Equal(t, []route.Key{testKey(2), testKey(3)}, storedKeys(cache))
+}
+
+// The first stage was read from a map that is replaced under it: what the new
+// map does not cover keeps its reading, and the rest is read from the new one.
+func TestAnnotateStartsAStageOverWhenTheMapIsReplaced(t *testing.T) {
+	source := &fakeSource{generation: "abc123"}
+	cache := newFakeCache()
+	cache.hashes[testKey(1)], cache.generations[testKey(1)] = "hash-1", "older"
+	covered := everywhere
+	source.whileAsked = func() {
+		if source.generation == "abc123" {
+			source.generation, covered = "def456", hesse(t)
+		}
+	}
+
+	classified, failed, err := NewAnnotator(source, cache, func() *region.Area { return covered() }).
+		Annotate(t.Context(), testStages(t, 1, 2))
+
+	require.NoError(t, err)
+	assert.Zero(t, failed)
+	assert.Equal(t, 1, classified)
+	assert.Equal(t, "older", cache.generations[testKey(1)], "overwritten from a map that does not cover it")
+	assert.Equal(t, "def456", cache.generations[testKey(2)])
+}
+
+func TestAnnotateStopsWhenTheCacheCannotBeRead(t *testing.T) {
+	source := &fakeSource{generation: "abc123"}
+	cache := newFakeCache()
+	cache.hashErr = errors.New("disk")
+
+	_, _, err := NewAnnotator(source, cache, everywhere).Annotate(t.Context(), testStages(t, 1))
+
+	require.ErrorIs(t, err, cache.hashErr)
+	assert.Empty(t, source.asked)
 }
 
 func storedKeys(cache *fakeCache) []route.Key {

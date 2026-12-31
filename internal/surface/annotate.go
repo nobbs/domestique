@@ -50,13 +50,13 @@ type Cache interface {
 type Annotator struct {
 	source  Source
 	cache   Cache
-	enabled func() *region.Area
+	covered func() *region.Area
 }
 
 // NewAnnotator creates an annotator over a way source, a cache and the area the
-// map is built for, read once per pass.
-func NewAnnotator(source Source, cache Cache, enabled func() *region.Area) *Annotator {
-	return &Annotator{source: source, cache: cache, enabled: enabled}
+// source's present map was built for, which a changed setting may be ahead of.
+func NewAnnotator(source Source, cache Cache, covered func() *region.Area) *Annotator {
+	return &Annotator{source: source, cache: cache, covered: covered}
 }
 
 // Annotate classifies every stage whose surface is not known against both its
@@ -65,17 +65,15 @@ func NewAnnotator(source Source, cache Cache, enabled func() *region.Area) *Anno
 // classified against its current hash and generation is skipped; one that
 // produced nothing is still recorded, so it is not asked again every run; one
 // that fails does not end the pass, which always walks in the same order. One
-// that leaves the enabled area keeps what an earlier map said of its geometry.
+// that leaves the map's area keeps what an earlier map said of its geometry.
 func (a *Annotator) Annotate(ctx context.Context, stages []route.Route) (classified, failed int, err error) {
 	// A source with no map behind it has nothing to say. Running anyway would
 	// record every stage as unsurveyed and then reclassify the lot as soon as
 	// the first index lands, which is worse than waiting.
-	generation := a.source.Generation()
-	if generation == "" {
+	if a.source.Generation() == "" {
 		return 0, 0, nil
 	}
 
-	enabled := a.enabled()
 	for index := range stages {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return classified, failed, fmt.Errorf("surface: annotating stages: %w", ctxErr)
@@ -83,18 +81,14 @@ func (a *Annotator) Annotate(ctx context.Context, stages []route.Route) (classif
 
 		stage := &stages[index]
 		key := stage.Key()
-		cachedHash, cachedGeneration, found, hashErr := a.cache.StageSurfaceHash(ctx, key.Provider(), key.SourceRouteID(), key.StageOrder())
-		if hashErr != nil {
-			return classified, failed, fmt.Errorf("surface: reading cached classification: %w", hashErr)
-		}
-		if found && cachedHash == stage.ContentHash() && cachedGeneration == generation {
-			continue
-		}
-		if found && cachedHash == stage.ContentHash() && len(enabled.Outside(route.Line(stage.Geometry()))) > 0 {
-			continue
-		}
-
-		if reason := a.annotateStage(ctx, stage, generation); reason != "" {
+		skipped, reason, err := a.refreshStage(ctx, stage)
+		switch {
+		case err != nil:
+			return classified, failed, err
+		case skipped:
+		case reason == "":
+			classified++
+		default:
 			// A pass a shutdown ended has learned nothing about this stage, so
 			// it records nothing about it and stops here rather than at the top
 			// of the next turn.
@@ -103,13 +97,39 @@ func (a *Annotator) Annotate(ctx context.Context, stages []route.Route) (classif
 			}
 			a.recordFailure(ctx, key, reason)
 			failed++
-
-			continue
 		}
-		classified++
 	}
 
 	return classified, failed, nil
+}
+
+// refreshStage classifies one stage unless what is cached for it stands. It
+// starts over when the map is replaced meanwhile: ways read from the new map say
+// nothing about ground only the old one covered.
+func (a *Annotator) refreshStage(ctx context.Context, stage *route.Route) (skipped bool, reason string, err error) {
+	key := stage.Key()
+	for {
+		// Read before the area, so a map replaced in between is noticed below.
+		generation := a.source.Generation()
+		cachedHash, cachedGeneration, found, err := a.cache.StageSurfaceHash(
+			ctx, key.Provider(), key.SourceRouteID(), key.StageOrder(),
+		)
+		if err != nil {
+			return false, "", fmt.Errorf("surface: reading cached classification: %w", err)
+		}
+		if found && cachedHash == stage.ContentHash() &&
+			(cachedGeneration == generation || len(a.covered().Outside(route.Line(stage.Geometry()))) > 0) {
+			return true, "", nil
+		}
+
+		ways, err := a.source.Ways(ctx, stage.Geometry())
+		if err != nil {
+			return false, ReasonWays, nil //nolint:nilerr // one stage's failure is counted, not returned
+		}
+		if a.source.Generation() == generation {
+			return false, a.storeStage(ctx, stage, ways, generation), nil
+		}
+	}
 }
 
 // What a stage could not be classified for. They are stable words a status
@@ -123,15 +143,10 @@ const (
 	ReasonCache = "cache"
 )
 
-// annotateStage classifies one stage and caches the result, reporting what
-// stopped it or an empty reason when nothing did.
-func (a *Annotator) annotateStage(ctx context.Context, stage *route.Route, generation string) string {
+// storeStage classifies one stage against the ways near it and caches the
+// result, reporting what stopped it or an empty reason when nothing did.
+func (a *Annotator) storeStage(ctx context.Context, stage *route.Route, ways []Way, generation string) string {
 	geometry := stage.Geometry()
-	ways, err := a.source.Ways(ctx, geometry)
-	if err != nil {
-		return ReasonWays
-	}
-
 	kinds := Match(geometry, ways)
 	ranges, err := EncodeRanges(Compress(kinds))
 	if err != nil {

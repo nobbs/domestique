@@ -5,36 +5,56 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/nobbs/domestique/internal/osmindex"
 	"github.com/nobbs/domestique/internal/region"
-	"github.com/nobbs/domestique/internal/runtimeconfig"
+	"github.com/nobbs/domestique/internal/surface"
 )
 
-// enabledRegions answers the area the live region setting covers. It loads the
-// borders for the first region chosen, and joins them again only when the
-// setting has changed.
+// enabledRegions answers the area a changing list of regions covers. It loads
+// the borders for the first region named, and joins them again only when the
+// list has changed.
 type enabledRegions struct {
-	load     func() (*region.Borders, error)
-	settings func() runtimeconfig.Values
-	borders  *region.Borders
-	area     *region.Area
-	joined   []string
-	mutex    sync.Mutex
+	load    func() (*region.Borders, error)
+	slugs   func() []string
+	borders *region.Borders
+	area    *region.Area
+	joined  []string
+	mutex   sync.Mutex
 }
 
 func newEnabledRegions(
-	load func() (*region.Borders, error), settings func() runtimeconfig.Values,
+	load func() (*region.Borders, error), slugs func() []string,
 ) *enabledRegions {
-	return &enabledRegions{load: load, settings: settings}
+	return &enabledRegions{load: load, slugs: slugs}
+}
+
+// surfaceMap is the live surface index: the ways it holds, and what it was
+// built from.
+type surfaceMap interface {
+	surface.Source
+	Metadata() (osmindex.Metadata, bool)
+}
+
+// newSurfaceAnnotator limits the annotator to the regions the live index was
+// built from, which the setting is ahead of until a rebuild succeeds.
+func newSurfaceAnnotator(
+	index surfaceMap, cache surface.Cache, load func() (*region.Borders, error),
+) *surface.Annotator {
+	return surface.NewAnnotator(index, cache, newEnabledRegions(load, func() []string {
+		metadata, _ := index.Metadata()
+
+		return metadata.Regions
+	}).current)
 }
 
 // current is the area in force. A region this build has no border for is left
 // out, and the log names how many were. Where that leaves none, nothing is
-// inside: only an empty setting lifts the limit.
+// inside: only an empty list lifts the limit.
 func (r *enabledRegions) current() *region.Area {
 	r.mutex.Lock()
 	defer r.mutex.Unlock()
 
-	slugs := r.settings().Surface.Regions
+	slugs := r.slugs()
 	if slices.Equal(slugs, r.joined) {
 		return r.area
 	}
