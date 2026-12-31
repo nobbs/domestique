@@ -19,7 +19,7 @@ const connected: TargetStatus = {
   id: "rider-a",
   authorisation: "authorized",
   convergence: "current",
-  routes: { current: 4, pending: 0 },
+  routes: { current: 4, pending: 0, withheld: 0 },
   lastRun: { completedAt: "2026-08-18T06:00:00Z", result: "succeeded" },
 };
 
@@ -113,8 +113,19 @@ export const OwnedByAnotherSubject: Story = {
 
 export const Behind: Story = {
   render: () => (
-    <Held target={{ ...connected, convergence: "lagging", routes: { current: 2, pending: 2 } }} />
+    <Held
+      target={{
+        ...connected,
+        convergence: "lagging",
+        routes: { current: 2, pending: 2, withheld: 0 },
+      }}
+    />
   ),
+};
+
+/** A library kept off Wahoo is owed to nobody, so the target is in sync without it. */
+export const LibraryKeptOffWahoo: Story = {
+  render: () => <Held target={{ ...connected, routes: { current: 4, pending: 0, withheld: 3 } }} />,
 };
 
 export const NotConnected: Story = {
@@ -124,7 +135,7 @@ export const NotConnected: Story = {
         id: "rider-b",
         authorisation: "not_authorized",
         convergence: "unauthorized",
-        routes: { current: 0, pending: 4 },
+        routes: { current: 0, pending: 4, withheld: 0 },
       }}
     />
   ),

@@ -17,7 +17,7 @@ function target(overrides: Partial<TargetStatus> = {}): TargetStatus {
     id: "rider-a",
     authorisation: "authorized",
     convergence: "current",
-    routes: { current: 4, pending: 0 },
+    routes: { current: 4, pending: 0, withheld: 0 },
     lastRun: { completedAt: "2026-08-18T06:00:00Z", result: "succeeded" },
     ...overrides,
   };
@@ -78,7 +78,7 @@ describe("TargetConvergenceCard", () => {
         target({
           id: "rider-b",
           convergence: "failed",
-          routes: { current: 3, pending: 1 },
+          routes: { current: 3, pending: 1, withheld: 0 },
           lastRun: {
             completedAt: "2026-08-18T06:00:04Z",
             result: "failed",
@@ -96,6 +96,13 @@ describe("TargetConvergenceCard", () => {
     expect(screen.queryByText(/failed \(destination\)/)).not.toBeInTheDocument();
     expect(screen.getByText(/Did not finish/)).toBeInTheDocument();
     expect(screen.getByText(/a Wahoo operation did not complete/)).toBeInTheDocument();
+  });
+
+  it("reads a target as in sync when only a library kept off Wahoo is missing", () => {
+    renderConvergence(status(true, [target({ routes: { current: 4, pending: 0, withheld: 3 } })]));
+
+    expect(screen.getByText(/^All 4 routes · 3 kept off Wahoo · written /)).toBeInTheDocument();
+    expect(screen.queryByText("Behind")).not.toBeInTheDocument();
   });
 
   // "All 4 routes" is a claim about the target. Whether a head unit has
@@ -139,7 +146,7 @@ describe("TargetConvergenceCard", () => {
         target({
           authorisation: "not_authorized",
           convergence: "unauthorized",
-          routes: { current: 0, pending: 4 },
+          routes: { current: 0, pending: 4, withheld: 0 },
         }),
       ]),
     );
@@ -162,7 +169,11 @@ describe("TargetConvergenceCard", () => {
   ])("offers the protected flow for a %s target", (authorisation, name) => {
     renderConvergence(
       status(false, [
-        target({ authorisation, convergence: "unauthorized", routes: { current: 0, pending: 4 } }),
+        target({
+          authorisation,
+          convergence: "unauthorized",
+          routes: { current: 0, pending: 4, withheld: 0 },
+        }),
       ]),
     );
 
@@ -179,7 +190,7 @@ describe("TargetConvergenceCard", () => {
         target({
           authorisation: "needs_reauthorization",
           convergence: "unauthorized",
-          routes: { current: 4, pending: 0 },
+          routes: { current: 4, pending: 0, withheld: 0 },
           lastRun: {
             completedAt: "2026-08-18T06:00:04Z",
             result: "failed",
@@ -207,7 +218,7 @@ describe("TargetConvergenceCard", () => {
         target({
           authorisation: "pending",
           convergence: "unauthorized",
-          routes: { current: 0, pending: 4 },
+          routes: { current: 0, pending: 4, withheld: 0 },
         }),
       ]),
     );
@@ -246,7 +257,7 @@ describe("TargetConvergenceCard", () => {
       status(false, [
         target({
           convergence: "failed",
-          routes: { current: 4, pending: 2 },
+          routes: { current: 4, pending: 2, withheld: 0 },
           lastRun: { completedAt: "2026-08-18T06:00:04Z", result: "blocked", failure },
         }),
       ]),

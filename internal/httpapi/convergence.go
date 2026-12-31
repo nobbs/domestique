@@ -24,8 +24,8 @@ const (
 	// convergenceLagging means the slot is onboarded and its last run was fine,
 	// but stored routes are still owed to it.
 	convergenceLagging = openapi.TargetStatus_ConvergenceLagging
-	// convergenceCurrent means the Wahoo account holds every stored stage at the
-	// revision the library holds now. It is not a claim that any head unit has
+	// convergenceCurrent means the Wahoo account holds every stage it is owed at
+	// the revision the library holds now. It is not a claim that any head unit has
 	// downloaded them.
 	convergenceCurrent = openapi.TargetStatus_ConvergenceCurrent
 )
@@ -49,10 +49,18 @@ type sourceStageKey struct {
 // revision is compared, not the content hash: the hash a target records is the
 // encoded course's, and this layer has no business knowing how one is encoded.
 func (h *Handler) targetRouteCounts(ctx context.Context) (map[string]openapi.TargetRoutes, error) {
+	settings := h.settings.Values()
+	withheld := settings.WithheldProviders()
+	withheldCount := 0
 	revisions := make(map[sourceStageKey]string)
 	if err := h.state.ForEachSourceStage(
 		ctx,
 		func(provider route.Provider, routeID int64, stageOrder int, sourceRevision, _ string) error {
+			if slices.Contains(withheld, provider) {
+				withheldCount++
+
+				return nil
+			}
 			revisions[sourceStageKey{provider: provider, routeID: routeID, stageOrder: stageOrder}] = sourceRevision
 
 			return nil
@@ -74,8 +82,8 @@ func (h *Handler) targetRouteCounts(ctx context.Context) (map[string]openapi.Tar
 			func(provider route.Provider, routeID int64, stageOrder int, sourceRevision, _ string, _ int64) error {
 				stored, tracked := revisions[sourceStageKey{provider: provider, routeID: routeID, stageOrder: stageOrder}]
 				if !tracked {
-					// The library no longer has this stage, so the target is
-					// carrying a route the next reconciliation will remove. That
+					// The library no longer has this stage, or it is kept off
+					// Wahoo, so later runs remove it from the target. That
 					// removal is outstanding work like any other.
 					orphaned++
 
@@ -91,8 +99,9 @@ func (h *Handler) targetRouteCounts(ctx context.Context) (map[string]openapi.Tar
 			return nil, fmt.Errorf("read applied routes: %w", err)
 		}
 		counts[targetID] = openapi.TargetRoutes{
-			Current: current,
-			Pending: len(revisions) - current + orphaned,
+			Current:  current,
+			Pending:  len(revisions) - current + orphaned,
+			Withheld: withheldCount,
 		}
 	}
 

@@ -13,7 +13,7 @@ function target(overrides: Partial<TargetStatus> = {}): TargetStatus {
     id: "rider-a",
     authorisation: "authorized",
     convergence: "current",
-    routes: { current: 4, pending: 0 },
+    routes: { current: 4, pending: 0, withheld: 0 },
     ...overrides,
   };
 }

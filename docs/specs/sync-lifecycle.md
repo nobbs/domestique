@@ -793,7 +793,8 @@ are absent when no region is configured and until a first build has landed.
 
 `converged` and the per-target `convergence`, `routes`, and `last_run` report
 whether every stored route at its current revision has been applied to every
-configured target. They are derived from local state alone: the stored source
+configured target, leaving out the libraries kept off Wahoo
+([Multiple sources](#multiple-sources)), which no target is owed. They are derived from local state alone: the stored source
 revision of each route against the revision each target was last given, plus the
 recorded result of each target's last reconciliation. A status request never
 contacts Wahoo and can be answered while Wahoo is unreachable.
@@ -804,7 +805,7 @@ observe whether it has.
 
 `convergence` is one of:
 
-- `current` — every stored route is on that account at its stored revision, and
+- `current` — every route owed is on that account at its stored revision, and
   its last reconciliation succeeded.
 - `lagging` — routes remain to be written or removed there.
 - `failed` — its last reconciliation did not succeed.
@@ -812,8 +813,10 @@ observe whether it has.
   the one-time browser visit happens. This outranks the others.
 
 `routes.current` counts stored routes that account holds at the stored revision.
-`routes.pending` counts the remaining stored routes plus any route the account
-still holds that has left the library. `last_run` is absent until that account
+`routes.pending` counts the remaining routes it is owed plus any route the
+account still holds that has left the library or is now kept off Wahoo.
+`routes.withheld` counts the stored routes of the libraries kept off Wahoo.
+`last_run` is absent until that account
 has been reconciled once, which is not the same as a reconciliation that had
 nothing to do. Neither carries a Wahoo identifier, route name, or URL.
 

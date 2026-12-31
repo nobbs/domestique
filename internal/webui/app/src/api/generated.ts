@@ -53,8 +53,16 @@ export const TargetStatusConvergence = {
 export interface TargetRoutes {
   /** @minimum 0 */
   current: number;
-  /** @minimum 0 */
+  /**
+   * Routes still to be written to or removed from the target.
+   * @minimum 0
+   */
   pending: number;
+  /**
+   * Stored routes of the libraries kept off Wahoo, which no target is owed.
+   * @minimum 0
+   */
+  withheld: number;
 }
 
 export interface TargetRun {

@@ -2514,6 +2514,7 @@ components:
       required:
         - current
         - pending
+        - withheld
       properties:
         current:
           type: integer
@@ -2521,6 +2522,14 @@ components:
         pending:
           type: integer
           minimum: 0
+          description: >-
+            Routes still to be written to or removed from the target.
+        withheld:
+          type: integer
+          minimum: 0
+          description: >-
+            Stored routes of the libraries kept off Wahoo, which no target is
+            owed.
     TargetRun:
       type: object
       additionalProperties: false

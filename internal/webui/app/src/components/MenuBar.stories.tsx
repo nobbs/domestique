@@ -32,7 +32,7 @@ function unauthorized(): TargetStatus {
     id: "rider-b",
     authorisation: "not_authorized",
     convergence: "unauthorized",
-    routes: { current: 0, pending: 4 },
+    routes: { current: 0, pending: 4, withheld: 0 },
   };
 }
 

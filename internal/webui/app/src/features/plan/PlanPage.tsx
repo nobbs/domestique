@@ -732,6 +732,18 @@ export function PlanPage() {
     longitude: number;
     latitude: number;
   } | null>(null);
+  const pressing = pressed !== null;
+  useEffect(() => {
+    if (!pressing) {
+      return;
+    }
+    // A press let go of off the map brings no click. One on it does, right after
+    // the mouseup, so the ghost waits for that click to replace it.
+    const onRelease = () => window.setTimeout(() => setPressed(null));
+    window.addEventListener("mouseup", onRelease, true);
+
+    return () => window.removeEventListener("mouseup", onRelease, true);
+  }, [pressing]);
   const [resizing, setResizing] = useState<{
     id: number;
     longitude: number;
