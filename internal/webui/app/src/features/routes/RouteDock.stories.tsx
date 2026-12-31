@@ -9,6 +9,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { userEvent } from "storybook/test";
+import type { Position } from "../../api/types";
 import type { Highlight } from "../../lib/highlight";
 import type { MeasureKey } from "../../lib/measures";
 import type { DistanceWindow } from "../../lib/profile";
@@ -34,7 +35,16 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function Docked({ startOpen }: { startOpen: boolean }) {
+/** A square ridden so that its last leg runs into the fixtures' southerly wind. */
+const loop: Position[] = [
+  [8, 49],
+  [8.02, 49],
+  [8.02, 49.01],
+  [8, 49.01],
+  [8, 49],
+];
+
+function Docked({ startOpen, line = coordinates }: { startOpen: boolean; line?: Position[] }) {
   const [open, setOpen] = useState(startOpen);
   const [highlight, setHighlight] = useState<Highlight | null>(null);
   const [measure, setMeasure] = useState<MeasureKey | null>(null);
@@ -56,7 +66,7 @@ function Docked({ startOpen }: { startOpen: boolean }) {
           climbs={climbs}
           onSelectClimb={() => {}}
           rides={riddenOn(riddenRides, route)}
-          coordinates={coordinates}
+          coordinates={line}
           samples={weatherSamples}
           startAt={startAt}
           onStartAtChange={setStartAt}
@@ -85,6 +95,14 @@ export const Folded: Story = { render: () => <Docked startOpen={false} /> };
 /** The forecast stop, reached by clicking its rail stop. */
 export const Forecast: Story = {
   render: () => <Docked startOpen />,
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole("tab", { name: /Forecast/ }));
+  },
+};
+
+/** The forecast stop on a loop, with the line on which way round to ride it. */
+export const ForecastOnALoop: Story = {
+  render: () => <Docked startOpen line={loop} />,
   play: async ({ canvas }) => {
     await userEvent.click(canvas.getByRole("tab", { name: /Forecast/ }));
   },
