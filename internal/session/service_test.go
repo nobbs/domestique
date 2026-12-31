@@ -293,11 +293,11 @@ func TestVerifyRejectsGarbageAndUnknownTokens(t *testing.T) {
 	require.NoError(t, err)
 
 	_, err = service.Verify(t.Context(), "not-valid-base64!!")
-	require.Error(t, err)
+	require.ErrorIs(t, err, ErrInvalid)
 	assert.Zero(t, store.sessionCalls, "garbage token must not reach the store")
 
 	_, err = service.Verify(t.Context(), "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
-	require.Error(t, err, "unknown token")
+	require.ErrorIs(t, err, ErrInvalid, "unknown token")
 }
 
 func TestRevokeDeletesSession(t *testing.T) {
@@ -496,10 +496,10 @@ func (f *fakeStore) Session(
 	f.sessionCalls++
 	session, ok := f.sessions[string(tokenDigest)]
 	if !ok {
-		return "", "", "", false, errors.New("session not found")
+		return "", "", "", false, ErrInvalid
 	}
 	if !session.expiresAt.After(now) {
-		return "", "", "", false, errors.New("session expired")
+		return "", "", "", false, ErrInvalid
 	}
 	return session.subject, session.display, session.nickname, session.admin, nil
 }

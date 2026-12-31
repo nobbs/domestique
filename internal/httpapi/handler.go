@@ -559,6 +559,11 @@ func (h *Handler) gated(next http.Handler) http.Handler {
 			return
 		}
 		identity, err := h.sessions.Verify(request.Context(), cookie.Value)
+		if err != nil && !errors.Is(err, session.ErrInvalid) {
+			h.unavailable(writer)
+
+			return
+		}
 		if err != nil {
 			// The reason stays here. Telling an unauthenticated caller why its
 			// session failed describes the check it has to defeat.

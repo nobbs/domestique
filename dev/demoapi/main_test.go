@@ -1,18 +1,24 @@
 package main
 
 import (
+	"crypto/sha256"
 	"crypto/tls"
 	"encoding/base64"
+	"io/fs"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/nobbs/domestique/internal/demo"
+	"github.com/nobbs/domestique/internal/session"
 )
 
 // freeAddress reserves a loopback port and hands it back. The issuer needs its
@@ -162,4 +168,38 @@ func TestUnbuiltAssetsExplainThemselves(t *testing.T) {
 				"the message names the command that builds a bundle")
 		})
 	}
+}
+
+// A cookie left over from an earlier demo run must read as signed out, not as a
+// store that failed.
+func TestDemoSessionsTellAnUnknownSessionFromAFailedRead(t *testing.T) {
+	t.Parallel()
+
+	store := demoStore(t)
+	sessions, err := newSessions(store, signInProvider{})
+	require.NoError(t, err)
+	directory := t.TempDir()
+	require.NoError(t, mintSession(t.Context(), store, filepath.Join(directory, "session")))
+	minted, err := fs.ReadFile(os.DirFS(directory), "session")
+	require.NoError(t, err)
+
+	identity, err := sessions.Verify(t.Context(), string(minted))
+	require.NoError(t, err)
+	assert.Equal(t, demoSubject, identity.Subject)
+
+	unknown := base64.RawURLEncoding.EncodeToString(make([]byte, 32))
+	_, err = sessions.Verify(t.Context(), unknown)
+	require.ErrorIs(t, err, session.ErrInvalid)
+
+	expired := sha256.Sum256(make([]byte, 32))
+	past := time.Now().Add(-time.Hour)
+	require.NoError(t, store.CreateSession(
+		t.Context(), expired[:], demoSubject, demoDisplay, demoNickname, true, past, past.Add(time.Minute)))
+	_, err = sessions.Verify(t.Context(), unknown)
+	require.ErrorIs(t, err, session.ErrInvalid)
+
+	require.NoError(t, store.Close())
+	_, err = sessions.Verify(t.Context(), string(minted))
+	require.Error(t, err)
+	assert.NotErrorIs(t, err, session.ErrInvalid)
 }

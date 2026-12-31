@@ -86,6 +86,21 @@ func exchangedIdentityFrom(identity auth0.Identity) session.ExchangedIdentity {
 	}
 }
 
+// sessionStore tells the session service which of the store's errors mean the
+// token names no live session, as opposed to a read that failed.
+type sessionStore struct{ *sqlite.Store }
+
+func (s sessionStore) Session(
+	ctx context.Context, tokenDigest []byte, now time.Time,
+) (subject, display, nickname string, admin bool, err error) {
+	subject, display, nickname, admin, err = s.Store.Session(ctx, tokenDigest, now)
+	if errors.Is(err, sqlite.ErrSessionNotFound) || errors.Is(err, sqlite.ErrSessionExpired) {
+		err = fmt.Errorf("%w: %w", session.ErrInvalid, err)
+	}
+
+	return subject, display, nickname, admin, err
+}
+
 // webhookTokens answers whether an inbound notification carries the configured
 // token. Kept here rather than in the HTTP surface, which is never handed a
 // credential's value.

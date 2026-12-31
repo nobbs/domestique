@@ -101,7 +101,8 @@ func TestStartImpersonationRefuses(t *testing.T) {
 		"non-admin":       {prepare: func(s *fakeSessions, _ *fakeState, _ *http.Request) { s.identity.Admin = false }, subject: testRiderB, code: http.StatusForbidden},
 		"foreign origin":  {prepare: func(_ *fakeSessions, _ *fakeState, r *http.Request) { r.Header.Set("Origin", "https://evil.example") }, subject: testRiderB, code: http.StatusForbidden},
 		"no session":      {prepare: func(_ *fakeSessions, _ *fakeState, r *http.Request) { r.Header.Del("Cookie") }, subject: testRiderB, code: http.StatusUnauthorized},
-		"expired session": {prepare: func(s *fakeSessions, _ *fakeState, _ *http.Request) { s.verifyErr = assert.AnError }, subject: testRiderB, code: http.StatusUnauthorized},
+		"expired session": {prepare: func(s *fakeSessions, _ *fakeState, _ *http.Request) { s.verifyErr = session.ErrInvalid }, subject: testRiderB, code: http.StatusUnauthorized},
+		"unread session":  {prepare: func(s *fakeSessions, _ *fakeState, _ *http.Request) { s.verifyErr = assert.AnError }, subject: testRiderB, code: http.StatusServiceUnavailable},
 		"state down":      {prepare: func(_ *fakeSessions, st *fakeState, _ *http.Request) { st.targetErr = assert.AnError }, subject: testRiderB, code: http.StatusServiceUnavailable},
 		"unknown rider":   {subject: "auth0|nobody", code: http.StatusBadRequest},
 		"own subject":     {subject: testSubject, code: http.StatusBadRequest},
@@ -179,7 +180,7 @@ func TestStopImpersonationRefusesAKeptTokenThatIsNoLongerAdmin(t *testing.T) {
 
 	for name, prepare := range map[string]func(*fakeSessions){
 		"lost admin": func(s *fakeSessions) { s.identity.Admin = false },
-		"expired":    func(s *fakeSessions) { s.verifyErr = assert.AnError },
+		"expired":    func(s *fakeSessions) { s.verifyErr = session.ErrInvalid },
 	} {
 		t.Run(name, func(t *testing.T) {
 			sessions := newFakeSessions()
@@ -195,6 +196,24 @@ func TestStopImpersonationRefusesAKeptTokenThatIsNoLongerAdmin(t *testing.T) {
 			assert.Negative(t, cleared.MaxAge)
 		})
 	}
+}
+
+// Neither session is touched when the kept one cannot be read, so the admin
+// can stop again once the store answers.
+func TestStopImpersonationChangesNothingWhenTheKeptSessionCannotBeChecked(t *testing.T) {
+	t.Parallel()
+
+	sessions := newFakeSessions()
+	sessions.verifyErr = assert.AnError
+	handler := newImpersonationHandler(t, sessions)
+
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, stopRequest(t, testSessionToken))
+
+	assert.Equal(t, http.StatusServiceUnavailable, response.Code)
+	assert.Empty(t, sessions.revoked)
+	assert.Nil(t, setCookie(t, response, sessionCookie))
+	assert.Nil(t, setCookie(t, response, impersonatorCookie))
 }
 
 func TestStopImpersonationRefusesAForeignOrigin(t *testing.T) {
