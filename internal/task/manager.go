@@ -609,7 +609,7 @@ func (m *Manager) runSuccessorOver(
 // outranks whatever the runner returned: an attempt it ended did not finish.
 func (m *Manager) attempt(ctx context.Context, entry *registered, invocation Invocation) Result {
 	startedAt := m.now().UTC()
-	result := entry.definition.Run.Run(ctx, invocation)
+	result := entry.definition.Run.Run(context.WithValue(ctx, runningKey{}, invocation.Task), invocation)
 	if ctx.Err() != nil {
 		return Result{Outcome: Cancelled}
 	}

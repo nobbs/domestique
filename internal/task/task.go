@@ -145,6 +145,20 @@ type Invocation struct {
 	Trigger  Trigger
 }
 
+// runningKey addresses the name of the task an attempt belongs to.
+type runningKey struct{}
+
+// Running is the name of the task whose attempt ctx belongs to, empty outside
+// one. It is for naming what work was done for, never for deciding anything.
+func Running(ctx context.Context) string {
+	name, ok := ctx.Value(runningKey{}).(string)
+	if !ok {
+		return ""
+	}
+
+	return name
+}
+
 // Runner performs one attempt.
 type Runner interface {
 	Run(ctx context.Context, invocation Invocation) Result

@@ -50,7 +50,10 @@ func classifyRetrieveError(retrieve *oauth2.RetrieveError) error {
 				retrieve.Response.StatusCode, ErrUnauthorized),
 		}
 	case http.StatusTooManyRequests:
-		return &tokenError{category: "rate_limited", err: ErrRateLimited}
+		return &tokenError{
+			category: "rate_limited",
+			err:      fmt.Errorf("wahoo: token request rejected with HTTP 429: %w", ErrRateLimited),
+		}
 	}
 
 	return &tokenError{

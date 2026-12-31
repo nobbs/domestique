@@ -272,6 +272,15 @@ the run ends and reports the limit rather than sleeping through it. Each route i
 recorded as its own write succeeds, so the next scheduled run resumes from stored
 state and the library converges over successive runs.
 
+A quota that runs out is logged when its last request is answered, and again as
+a warning on every request it then holds back or Wahoo answers `429`. The line
+names the task that asked, the remaining count and the limit of each window as
+Wahoo advertised them, when the quota refills, and how many requests each task
+spent within the last five minutes, hour and day. Requests made for a rider at
+the browser are counted as `interactive`. The counts are kept in memory alone,
+so the line also says since when they were counted. It carries no token, no
+target and nothing from a response body.
+
 ## Device route identity
 
 An ELEMNT keys each cloud route by its `provider_id` and stores it under that
