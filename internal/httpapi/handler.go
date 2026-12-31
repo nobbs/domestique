@@ -576,6 +576,7 @@ func (h *Handler) gated(next http.Handler) http.Handler {
 		}
 		identity, err := h.sessions.Verify(request.Context(), cookie.Value)
 		if err != nil && !errors.Is(err, session.ErrInvalid) {
+			failedBy(request, err)
 			h.unavailable(writer)
 
 			return

@@ -394,7 +394,7 @@ func (c *Client) fetch(
 
 	response, err := c.client.Do(request)
 	if err != nil {
-		return nil, errors.New("openmeteo: request failed")
+		return nil, requestError(err)
 	}
 	defer func() {
 		err = errors.Join(err, response.Body.Close())
@@ -432,6 +432,18 @@ func (c *Client) fetch(
 	}
 
 	return result, nil
+}
+
+// requestError says whether a request that got no answer was given up or timed
+// out, and nothing else of cause: its text quotes the URL and the coordinates.
+func requestError(cause error) error {
+	for _, ended := range []error{context.Canceled, context.DeadlineExceeded} {
+		if errors.Is(cause, ended) {
+			return fmt.Errorf("openmeteo: request failed: %w", ended)
+		}
+	}
+
+	return errors.New("openmeteo: request failed")
 }
 
 // rawForecastResponse is one coordinate's response as Open-Meteo shapes it.
@@ -529,7 +541,7 @@ func (raw *rawSeries) parse(
 		}
 		parsed, err := time.ParseInLocation(hourFormat, value, location)
 		if err != nil {
-			return Series{}, fmt.Errorf("openmeteo: parsing a step time: %w", err)
+			return Series{}, errors.New("openmeteo: a step time was not readable")
 		}
 		hourly.Time = append(hourly.Time, parsed)
 		hourly.TemperatureCelsius = append(hourly.TemperatureCelsius, *raw.Temperature2m[index])

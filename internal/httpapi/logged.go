@@ -1,6 +1,8 @@
 package httpapi
 
 import (
+	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -17,12 +19,15 @@ func (h *Handler) logged(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		start := h.now()
 		recorder := &statusRecorder{ResponseWriter: writer, status: http.StatusOK}
+		request = request.WithContext(context.WithValue(request.Context(), failureKey{}, new(failure)))
 		next.ServeHTTP(recorder, request)
 		duration := h.now().Sub(start)
 
 		var level slog.Level
 		var message string
 		switch {
+		case recorder.status >= http.StatusInternalServerError && abandoned(request):
+			level, message = slog.LevelDebug, "request abandoned"
 		case recorder.status >= http.StatusInternalServerError:
 			level, message = slog.LevelError, "request failed"
 		case duration > slowRequest:
@@ -41,16 +46,49 @@ func (h *Handler) logged(next http.Handler) http.Handler {
 	})
 }
 
+// failureKey carries the failure a handler reports back to logged.
+type failureKey struct{}
+
+type failure struct{ cause error }
+
+// failedBy tells logged why this request is about to be answered with a 5xx.
+// A handler that does not say is logged as failed, whoever is still waiting.
+func failedBy(request *http.Request, cause error) {
+	if reported, ok := request.Context().Value(failureKey{}).(*failure); ok {
+		reported.cause = cause
+	}
+}
+
+// abandoned reports a request that failed only because its browser left. A
+// dependency that failed by itself is a fault even when nobody waits any more.
+func abandoned(request *http.Request) bool {
+	reported, ok := request.Context().Value(failureKey{}).(*failure)
+
+	return ok && errors.Is(request.Context().Err(), context.Canceled) && errors.Is(reported.cause, context.Canceled)
+}
+
+// logFailure is failedBy for a cause nothing else logs.
+func logFailure(request *http.Request, message string, cause error) {
+	failedBy(request, cause)
+	if !abandoned(request) {
+		slog.Error(message, "error", cause)
+	}
+}
+
 // pathClass is the path with every identifier cut off: the first segment, plus
 // the second under the prefixes whose second segment names a resource kind
-// rather than an instance. "/v1/routes/abc/geometry" becomes "/v1/routes";
-// "/routes/abc/view" becomes "/routes".
+// rather than an instance, and the third under "/v1/settings", which names a
+// section. "/v1/routes/abc/geometry" becomes "/v1/routes"; "/routes/abc/view"
+// becomes "/routes".
 func pathClass(path string) string {
-	segments := strings.SplitN(strings.TrimPrefix(path, "/"), "/", 3)
+	segments := strings.SplitN(strings.TrimPrefix(path, "/"), "/", 4)
 	keep := 1
 	switch segments[0] {
 	case "v1", "auth", "oauth", "account", "admin":
 		keep = 2
+	}
+	if strings.HasPrefix(path, "/v1/settings/") {
+		keep = 3
 	}
 	if len(segments) > keep {
 		segments = segments[:keep]

@@ -2,6 +2,7 @@ package photon_test
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -236,7 +237,91 @@ func TestReverseStopsOnACancelledContext(t *testing.T) {
 
 	_, err := client.Reverse(ctx, 49, 8)
 
-	require.Error(t, err)
+	require.ErrorIs(t, err, context.Canceled)
+}
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (r roundTrip) RoundTrip(request *http.Request) (*http.Response, error) { return r(request) }
+
+type readFunc func([]byte) (int, error)
+
+func (r readFunc) Read(into []byte) (int, error) { return r(into) }
+
+// Each place a request can end early keeps the context's own error, and never
+// the coordinate the transport's error quotes.
+func TestReverseKeepsWhyItsRequestEndedEarly(t *testing.T) {
+	t.Parallel()
+
+	for name, abandonedBy := range map[string]func(context.CancelFunc) roundTrip{
+		"before the answer": func(cancel context.CancelFunc) roundTrip {
+			return func(request *http.Request) (*http.Response, error) {
+				cancel()
+
+				return nil, request.Context().Err()
+			}
+		},
+		"within the answer": func(cancel context.CancelFunc) roundTrip {
+			return func(request *http.Request) (*http.Response, error) {
+				return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(readFunc(func([]byte) (int, error) {
+					cancel()
+
+					return 0, request.Context().Err()
+				}))}, nil
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			client, err := photon.New(&photon.Options{BaseURL: "https://photon.test", Transport: abandonedBy(cancel)})
+			require.NoError(t, err)
+
+			_, err = client.Reverse(ctx, 49, 8.123)
+
+			require.ErrorIs(t, err, context.Canceled)
+			assert.NotContains(t, err.Error(), "8.123")
+		})
+	}
+}
+
+func TestReverseNamesItsOwnTimeout(t *testing.T) {
+	t.Parallel()
+	client, err := photon.New(&photon.Options{
+		BaseURL: "https://photon.test", Timeout: time.Millisecond,
+		Transport: roundTrip(func(request *http.Request) (*http.Response, error) {
+			<-request.Context().Done()
+
+			return nil, request.Context().Err()
+		}),
+	})
+	require.NoError(t, err)
+
+	_, err = client.Reverse(t.Context(), 49, 8)
+
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	assert.EqualError(t, err, "photon: unreachable")
+}
+
+func TestReverseStopsWaitingItsTurnOnceAbandoned(t *testing.T) {
+	t.Parallel()
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		write(t, writer, answer(`"name":"Somewhere"`))
+	}))
+	t.Cleanup(server.Close)
+	client, err := photon.New(&photon.Options{
+		BaseURL: server.URL, MinInterval: time.Hour, Transport: server.Client().Transport,
+	})
+	require.NoError(t, err)
+	_, err = client.Reverse(t.Context(), 49, 8)
+	require.NoError(t, err)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, err = client.Reverse(ctx, 50, 9)
+
+	require.ErrorIs(t, err, context.Canceled)
 }
 
 func TestReverseLabelsAPlaceByWhatItKnowsOfIt(t *testing.T) {
