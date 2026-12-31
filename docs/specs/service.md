@@ -1612,11 +1612,12 @@ that route when the two account for each other within forty metres of its line:
 at least 92 per cent of the route's length lay under the ride, and at least 92
 per cent of the ride's length lay on the route. The second half is what keeps a
 day out that takes a short route in on its way from being recorded as a ride of
-it. That share is fitted to the operator's own judgement over 89 decided rides
-and swept across every share from 0.85 to 0.95: it is the last at which no ride
-clears the gate against two routes at once. It separates a route ridden from one
-merely followed for most of its length, and the margin below the whole is what a
-closure detour and a commute either side of the route cost. Neither share alone
+it. That share is fitted to the operator's own judgement over 89 decided rides,
+swept across every share from 0.85 to 0.95. Routes over the same roads can still
+both clear it, and the order below settles which is recorded. The share separates
+a route ridden from one merely followed for most of its length, and the margin
+below the whole is what a closure detour and a commute either side of the route
+cost. Neither share alone
 settles a route that doubles back along its own road, whose return leg lies
 under a ride that only went out, so the route length credited may not exceed the
 ride's own length beside that route by more than 15 per cent: riding a road
