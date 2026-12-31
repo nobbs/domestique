@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sync"
 	"time"
 
@@ -54,6 +55,9 @@ func (c *forecastCache) get(
 		}
 		series, missErr := miss(context.WithoutCancel(ctx))
 		if missErr != nil {
+			// Logged here because every caller may have left by now.
+			slog.Error("reading a forecast failed", "error", missErr)
+
 			return nil, missErr
 		}
 		c.store(key, series)

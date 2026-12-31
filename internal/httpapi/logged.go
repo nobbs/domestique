@@ -19,6 +19,7 @@ func (h *Handler) logged(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		start := h.now()
 		recorder := &statusRecorder{ResponseWriter: writer, status: http.StatusOK}
+		request = request.WithContext(context.WithValue(request.Context(), failureKey{}, new(failure)))
 		next.ServeHTTP(recorder, request)
 		duration := h.now().Sub(start)
 
@@ -45,16 +46,32 @@ func (h *Handler) logged(next http.Handler) http.Handler {
 	})
 }
 
-// abandoned reports a request whose browser is no longer waiting. Whatever then
-// failed did so because the request was cancelled, and nobody read the answer.
-func abandoned(request *http.Request) bool {
-	return errors.Is(request.Context().Err(), context.Canceled)
+// failureKey carries the failure a handler reports back to logged.
+type failureKey struct{}
+
+type failure struct{ cause error }
+
+// failedBy tells logged why this request is about to be answered with a 5xx.
+// A handler that does not say is logged as failed, whoever is still waiting.
+func failedBy(request *http.Request, cause error) {
+	if reported, ok := request.Context().Value(failureKey{}).(*failure); ok {
+		reported.cause = cause
+	}
 }
 
-// logFailure reports why a request failed, unless the browser gave up on it.
-func logFailure(request *http.Request, message string, err error) {
+// abandoned reports a request that failed only because its browser left. A
+// dependency that failed by itself is a fault even when nobody waits any more.
+func abandoned(request *http.Request) bool {
+	reported, ok := request.Context().Value(failureKey{}).(*failure)
+
+	return ok && errors.Is(request.Context().Err(), context.Canceled) && errors.Is(reported.cause, context.Canceled)
+}
+
+// logFailure is failedBy for a cause nothing else logs.
+func logFailure(request *http.Request, message string, cause error) {
+	failedBy(request, cause)
 	if !abandoned(request) {
-		slog.Error(message, "error", err)
+		slog.Error(message, "error", cause)
 	}
 }
 

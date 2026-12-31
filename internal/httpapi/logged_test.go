@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -58,15 +59,14 @@ func TestLoggedReportsFailuresWithoutRouteIDsOrQueries(t *testing.T) {
 	assert.NotContains(t, output.String(), "secret")
 }
 
-// abandonable serves one request whose dependency fails, with or without the
-// browser having given up on it, and answers what was logged above Debug.
-func abandonable(t *testing.T, handler *Handler, target string, status int, abandon bool) string {
+// loggedAnswer serves one request, whose browser may have left already, and
+// answers what was logged above Debug.
+func loggedAnswer(t *testing.T, handler *Handler, request *http.Request, status int, left bool) string {
 	t.Helper()
 	output := captureLog(t, slog.LevelInfo)
-	request := authenticatedRequest(http.MethodGet, target)
 	ctx, cancel := context.WithCancel(request.Context())
 	defer cancel()
-	if abandon {
+	if left {
 		cancel()
 	}
 
@@ -77,48 +77,96 @@ func abandonable(t *testing.T, handler *Handler, target string, status int, aban
 	return output.String()
 }
 
-// Only the browser giving up is silent. A dependency that timed out also
-// reports a context error, and that one is a fault.
-func TestAnAbandonedRequestIsNotLoggedAsAFailure(t *testing.T) {
-	riders := riderState()
-	riders.riderSuggestionErr = context.Canceled
-	upstream := errors.New("upstream timed out")
-	forecast := &fakeWeather{ForecastFunc: func(
-		context.Context, []float64, []float64, time.Time, time.Time,
-	) ([]WeatherSeries, error) {
-		return nil, upstream
-	}}
-
+// Silence takes both a browser that left and a failure that is nothing but its
+// leaving. Either one alone is a fault worth a line.
+func TestOnlyAnAbandonedRequestIsNotLoggedAsAFailure(t *testing.T) {
+	cancelled := fmt.Errorf("reading: %w", context.Canceled)
 	for name, test := range map[string]struct {
-		handler *Handler
+		handler func(*testing.T, error) *Handler
 		target  string
 		path    string
-		cause   string
 		status  int
 	}{
 		"place": {
-			handler: placesHandler(t, newFakeSessions(), &fakePlaces{err: upstream}),
-			target:  reversePath, path: "/v1/places", cause: upstream.Error(), status: http.StatusBadGateway,
+			handler: func(t *testing.T, err error) *Handler {
+				t.Helper()
+
+				return placesHandler(t, newFakeSessions(), &fakePlaces{err: err})
+			},
+			target: reversePath, path: "/v1/places", status: http.StatusBadGateway,
 		},
 		"weather": {
-			handler: newHandlerWithWeather(t, forecast),
-			target:  "/v1/weather?point=50.11,8.68,2026-08-24T06:00:00Z",
-			path:    "/v1/weather", cause: upstream.Error(), status: http.StatusBadGateway,
+			handler: func(t *testing.T, err error) *Handler {
+				t.Helper()
+
+				return newHandlerWithWeather(t, &fakeWeather{ForecastFunc: func(
+					context.Context, []float64, []float64, time.Time, time.Time,
+				) ([]WeatherSeries, error) {
+					return nil, err
+				}})
+			},
+			target: "/v1/weather?point=50.11,8.68,2026-08-24T06:00:00Z",
+			path:   "/v1/weather", status: http.StatusBadGateway,
 		},
 		"rider": {
-			handler: riderHandler(t, riders, "rider-a"),
-			target:  riderPath, path: "/v1/settings/rider", status: http.StatusServiceUnavailable,
+			handler: func(t *testing.T, err error) *Handler {
+				t.Helper()
+				riders := riderState()
+				riders.riderSuggestionErr = err
+
+				return riderHandler(t, riders, "rider-a")
+			},
+			target: riderPath, path: "/v1/settings/rider", status: http.StatusServiceUnavailable,
+		},
+		"session": {
+			handler: func(t *testing.T, err error) *Handler {
+				t.Helper()
+				sessions := newFakeSessions()
+				sessions.verifyErr = err
+
+				return placesHandler(t, sessions, &fakePlaces{})
+			},
+			target: reversePath, path: "/v1/places", status: http.StatusServiceUnavailable,
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			assert.Empty(t, abandonable(t, test.handler, test.target, test.status, true), "an abandoned request")
+			answer := func(cause error, left bool) string {
+				return loggedAnswer(t, test.handler(t, cause),
+					authenticatedRequest(http.MethodGet, test.target), test.status, left)
+			}
 
-			logged := abandonable(t, test.handler, test.target, test.status, false)
-			assert.Contains(t, logged, `"level":"ERROR","msg":"request failed"`)
-			assert.Contains(t, logged, `"path":"`+test.path+`"`)
-			assert.Contains(t, logged, test.cause)
+			assert.Empty(t, answer(cancelled, true), "an abandoned request")
+			for when, logged := range map[string]string{
+				"a failure after the browser left": answer(errors.New("HTTP 500"), true),
+				"a timeout after the browser left": answer(context.DeadlineExceeded, true),
+				"a cancellation nobody asked for":  answer(cancelled, false),
+				"a failure the browser waits for":  answer(errors.New("HTTP 500"), false),
+			} {
+				assert.Contains(t, logged, `"level":"ERROR","msg":"request failed"`, when)
+				assert.Contains(t, logged, `"path":"`+test.path+`"`, when)
+			}
 		})
 	}
+}
+
+func TestAFailedPlaceLookupLogsItsCauseAfterTheBrowserLeft(t *testing.T) {
+	handler := placesHandler(t, newFakeSessions(), &fakePlaces{err: errors.New("photon: geocoder error")})
+
+	logged := loggedAnswer(t, handler, authenticatedRequest(http.MethodGet, reversePath), http.StatusBadGateway, true)
+
+	assert.Contains(t, logged, "photon: geocoder error")
+}
+
+// A handler that never says why it failed is logged, or a lost save would pass
+// in silence.
+func TestAFailedSaveIsLoggedAfterTheBrowserLeft(t *testing.T) {
+	riders := riderState()
+	riders.riderProfileWriteErr = context.Canceled
+	request := authenticatedRequestWithBody(http.MethodPut, riderPath, riderSubmission)
+
+	logged := loggedAnswer(t, riderHandler(t, riders, "rider-a"), request, http.StatusServiceUnavailable, true)
+
+	assert.Contains(t, logged, `"level":"ERROR","msg":"request failed"`)
 }
 
 func TestLoggedReportsSlowAnswers(t *testing.T) {
