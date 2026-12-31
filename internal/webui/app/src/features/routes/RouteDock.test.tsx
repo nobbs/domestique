@@ -161,6 +161,30 @@ describe("RouteDock", () => {
     expect(screen.queryByRole("button", { name: "More about this" })).not.toBeInTheDocument();
   });
 
+  it("says which way round the wind favours a loop, on the forecast stop", () => {
+    // The last leg runs due south, into the seeded 10 km/h southerly.
+    const corners: [number, number][] = [
+      [8, 49],
+      [8.02, 49],
+      [8.02, 49.01],
+      [8, 49.01],
+      [8, 49],
+    ];
+    renderDock({ coordinates: corners });
+    fireEvent.click(screen.getByRole("tab", { name: /Forecast/ }));
+
+    expect(screen.getByText(/^Wind favours/)).toHaveTextContent(
+      "Wind favours the other way round: 1 km/h headwind on the last third, not 6 km/h headwind",
+    );
+  });
+
+  it("gives a route that is not a loop no such hint", () => {
+    renderDock();
+    fireEvent.click(screen.getByRole("tab", { name: /Forecast/ }));
+
+    expect(screen.queryByText(/Wind favours/)).toBeNull();
+  });
+
   it("folds to a strip with only the two stop buttons, reopening on the chosen stop", async () => {
     const user = userEvent.setup();
     const client = new QueryClient({
