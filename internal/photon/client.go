@@ -99,9 +99,27 @@ type Names interface {
 	StorePlaceName(ctx context.Context, coordinate, name string) error
 }
 
+// Within confines the client to an area: the rectangle around it, in degrees,
+// and the test for the area itself. A rectangle of no width holds nothing.
+type Within struct {
+	Holds                    func(latitude, longitude float64) bool
+	West, South, East, North float64
+}
+
+func (w *Within) empty() bool { return w.West >= w.East || w.South >= w.North }
+
+// holds reports whether a point may be asked about or answered with; a nil
+// Within is everywhere.
+func (w *Within) holds(latitude, longitude float64) bool {
+	return w == nil || (!w.empty() && w.Holds(latitude, longitude))
+}
+
 // Options configures a Photon client.
 type Options struct {
 	Transport http.RoundTripper
+	// Within is read per call and answers the area in force, or nil for
+	// everywhere. It is optional.
+	Within func() *Within
 	// Names is optional: without it a name lasts as long as the client.
 	Names   Names
 	BaseURL string
@@ -117,6 +135,7 @@ type Client struct {
 	client  *http.Client
 	baseURL *url.URL
 	held    Names
+	within  func() *Within
 	names   map[string]string
 	// upstream holds one token, and with lastCall serialises calls to the
 	// geocoder, so a plan's waypoints trickle rather than burst.
@@ -152,6 +171,10 @@ func New(options *Options) (*Client, error) {
 	if interval < 0 {
 		return nil, errors.New("photon: minimum interval must not be negative")
 	}
+	within := options.Within
+	if within == nil {
+		within = func() *Within { return nil }
+	}
 	transport := options.Transport
 	if transport == nil {
 		transport = http.DefaultTransport
@@ -168,6 +191,7 @@ func New(options *Options) (*Client, error) {
 		timeout:     timeout,
 		minInterval: interval,
 		held:        options.Names,
+		within:      within,
 		names:       make(map[string]string),
 		upstream:    make(chan struct{}, 1),
 	}, nil
@@ -185,7 +209,8 @@ func parseOrigin(value string) (*url.URL, error) {
 }
 
 // Reverse names the place at a coordinate. An empty name is an answer, not a
-// failure: open country has nothing to be called.
+// failure: open country has nothing to be called, and a coordinate outside the
+// area is not asked about. A name already known is answered wherever it is.
 func (c *Client) Reverse(ctx context.Context, latitude, longitude float64) (string, error) {
 	if math.IsNaN(latitude) || math.IsNaN(longitude) ||
 		math.Abs(latitude) > 90 || math.Abs(longitude) > 180 {
@@ -194,6 +219,9 @@ func (c *Client) Reverse(ctx context.Context, latitude, longitude float64) (stri
 	key := cacheKey(latitude, longitude)
 	if cached, ok := c.recall(ctx, key); ok {
 		return cached, nil
+	}
+	if !c.within().holds(latitude, longitude) {
+		return "", nil
 	}
 
 	name, err := c.lookup(ctx, latitude, longitude)

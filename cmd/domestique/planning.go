@@ -59,16 +59,37 @@ func (p modelPace) Predict(points []route.Point) (movingSeconds float64, cumulat
 // newPlaceNamer builds the geocoder the planner names waypoints and searches
 // for places with, when planning.photon_url is set. A nil result is the shape a
 // build without one takes: waypoints read as coordinates, and nothing searches.
-func newPlaceNamer(settings *config.Settings, names photon.Names) (httpapi.Places, error) {
+func newPlaceNamer(
+	settings *config.Settings, names photon.Names, enabled func() *region.Area,
+) (httpapi.Places, error) {
 	if !settings.Planning.Enabled() || settings.Planning.PhotonURL == "" {
 		return nil, nil //nolint:nilnil // an absent geocoder is a configuration, not a failure
 	}
-	client, err := photon.New(&photon.Options{BaseURL: settings.Planning.PhotonURL, Names: names})
+	client, err := photon.New(&photon.Options{
+		BaseURL: settings.Planning.PhotonURL, Names: names,
+		Within: func() *photon.Within { return photonWithin(enabled()) },
+	})
 	if err != nil {
 		return nil, fmt.Errorf("creating Photon client: %w", err)
 	}
 
 	return photonPlaces{client}, nil
+}
+
+// photonWithin puts the enabled area in Photon's terms. An area that holds
+// nothing has no bounds, which leaves the rectangle empty.
+func photonWithin(area *region.Area) *photon.Within {
+	if area.Unlimited() {
+		return nil
+	}
+	bounds, _ := area.Bounds()
+
+	return &photon.Within{
+		West: bounds.West, South: bounds.South, East: bounds.East, North: bounds.North,
+		Holds: func(latitude, longitude float64) bool {
+			return area.Contains(measure.Coordinate{Longitude: longitude, Latitude: latitude})
+		},
+	}
 }
 
 // photonPlaces answers the planner's place searches in the HTTP port's terms.
