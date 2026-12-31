@@ -17,7 +17,7 @@ permissions: {}
 jobs:
   changes:
     name: Changes
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
 
     permissions:
@@ -45,7 +45,7 @@ jobs:
 
   lint:
     name: Lint
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     needs: changes
     if: github.event_name == 'pull_request' && needs.changes.outputs.lint == 'true'
@@ -73,7 +73,7 @@ jobs:
 
   test:
     name: Test
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     # Must exceed the suite's own -timeout.
     timeout-minutes: 15
     # Unfiltered on purpose, on both events: the branch ruleset requires
@@ -145,7 +145,7 @@ jobs:
 
   race:
     name: Race
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     # Must exceed the suite's own -timeout plus the race build.
     timeout-minutes: 20
     needs: changes
@@ -168,7 +168,7 @@ jobs:
 
   ui:
     name: UI
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     needs: changes
     if: github.event_name == 'pull_request' && needs.changes.outputs.ui == 'true'
@@ -212,7 +212,7 @@ jobs:
 
   image:
     name: Image
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     needs: changes
     # Only a PR that touched a container input; a Go-only change is compiled by
@@ -269,7 +269,7 @@ jobs:
 
   caches:
     name: Caches
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     needs: changes
     # Fills what every pull request's Lint, Race and UI jobs start from; `test`
@@ -333,7 +333,7 @@ jobs:
 
   publish:
     name: Publish
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     needs: changes
     if: github.event_name == 'push' && needs.changes.outputs.image == 'true'
@@ -450,7 +450,7 @@ jobs:
 
   deploy:
     name: Deploy
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     needs: publish
     # `!cancelled()` rather than the implicit success() over every ancestor:
@@ -548,7 +548,7 @@ jobs:
 
   required:
     name: Required
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     needs:
       - changes
