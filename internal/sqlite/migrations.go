@@ -19,7 +19,7 @@ const (
 	// baselineSchemaVersion never advances; currentSchemaVersion advances with
 	// each additive migration after the legacy cutover.
 	baselineSchemaVersion = 27
-	currentSchemaVersion  = 68
+	currentSchemaVersion  = 69
 	migrationsTable       = "domestique_migrations"
 )
 

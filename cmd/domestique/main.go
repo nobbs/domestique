@@ -268,6 +268,10 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("creating the session service: %w", err)
 	}
+	apiTokens, err := session.NewTokens(store, nil)
+	if err != nil {
+		return fmt.Errorf("creating the api token service: %w", err)
+	}
 
 	// Which source produced this binary, and which image carries it. The revision
 	// is compiled in by CI; the image reference is what the deploying host pinned,
@@ -304,6 +308,7 @@ func run(ctx context.Context) error {
 			BuildRevision:    buildInfo.Revision,
 			BuildImageDigest: buildInfo.ImageDigest,
 			Sessions:         sessions,
+			Tokens:           apiTokens,
 			BrowserOriginURL: settings.HTTP.BrowserOriginURL,
 			// What the page reports is the map build classifications are
 			// actually being read from, not the one the state database last

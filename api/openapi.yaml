@@ -4,14 +4,18 @@ info:
   version: 2.0.0
   description: |
     The API contract served by Domestique. JSON property names are camelCase.
-    All routes except `GET /healthz` require the browser session cookie;
-    state-changing routes also require the same-origin `Origin` header. The
+    All routes except `GET /healthz` require the browser session cookie or an
+    API token; state-changing routes also require the same-origin `Origin`
+    header of a browser session. An operation that names its own security
+    without `apiToken` refuses every token, and one that changes state refuses
+    a token that was not created to make changes. The
     sign-in routes under `/auth/` are browser navigation rather than API
     operations, and are not described here.
 servers:
   - url: /
 security:
   - session: []
+  - apiToken: []
 x-domestique-unmatched-path:
   status: 404
   content:
@@ -81,6 +85,7 @@ paths:
       operationId: listTasks
       security:
         - session: []
+        - apiToken: []
       description: >-
         Every background activity this build registers, in the order a status
         page reads best.
@@ -103,6 +108,7 @@ paths:
       security:
         - session: []
           browserOrigin: []
+        - apiToken: []
       description: >-
         Sets whether the schedule may start this task. It governs unattended
         runs only: a task switched off still runs when an operator asks for it.
@@ -139,6 +145,7 @@ paths:
       security:
         - session: []
           browserOrigin: []
+        - apiToken: []
       description: >-
         Starts one attempt of a task and reports whether it was accepted. An
         accepted attempt continues independently of this request.
@@ -163,6 +170,7 @@ paths:
       security:
         - session: []
           browserOrigin: []
+        - apiToken: []
       description: >-
         Starts one attempt of a task over one argument, such as a single target
         slot. Otherwise identical to running it with none. The `404` is about
@@ -381,6 +389,7 @@ paths:
       security:
         - session: []
           browserOrigin: []
+        - apiToken: []
       responses:
         "202":
           $ref: '#/components/responses/Accepted'
@@ -744,6 +753,7 @@ paths:
       security:
         - session: []
           browserOrigin: []
+        - apiToken: []
       responses:
         "202":
           $ref: '#/components/responses/Accepted'
@@ -803,6 +813,7 @@ paths:
       security:
         - session: []
           browserOrigin: []
+        - apiToken: []
       responses:
         "308":
           $ref: '#/components/responses/LegacyRedirect'
@@ -857,6 +868,7 @@ paths:
       security:
         - session: []
           browserOrigin: []
+        - apiToken: []
       responses:
         "308":
           $ref: '#/components/responses/LegacyRedirect'
@@ -876,6 +888,7 @@ paths:
       security:
         - session: []
           browserOrigin: []
+        - apiToken: []
       description: >-
         Routes a set of waypoints over the configured engine and returns the
         normalised geometry with its distance and ascent, storing nothing.
@@ -1083,6 +1096,7 @@ paths:
       security:
         - session: []
           browserOrigin: []
+        - apiToken: []
       description: >-
         Routes the waypoints server-side and stores a new plan as a draft,
         regardless of the published field this request carries.
@@ -1144,6 +1158,7 @@ paths:
       security:
         - session: []
           browserOrigin: []
+        - apiToken: []
       description: >-
         Replaces one plan whole, published state included, routing the
         waypoints server-side again. The version last read travels as
@@ -1186,6 +1201,7 @@ paths:
       security:
         - session: []
           browserOrigin: []
+        - apiToken: []
       description: >-
         Removes one plan. The version last read travels as If-Match; a stale
         version is refused with 412.
@@ -1357,6 +1373,7 @@ paths:
       security:
         - session: []
           browserOrigin: []
+        - apiToken: []
       description: >-
         Records which alerts are delivered. Deciding is what creates a record,
         so an alert left out keeps whatever it had.
@@ -1385,6 +1402,7 @@ paths:
       security:
         - session: []
           browserOrigin: []
+        - apiToken: []
       description: >-
         Replaces the basemap list whole, in the order it is offered. The first
         is what a browser that has never chosen one loads.
@@ -1413,6 +1431,7 @@ paths:
       security:
         - session: []
           browserOrigin: []
+        - apiToken: []
       description: Replaces the surface index's regions and rebuild cadence, and starts a rebuild.
       requestBody:
         required: true
@@ -1439,6 +1458,7 @@ paths:
       security:
         - session: []
           browserOrigin: []
+        - apiToken: []
       description: >-
         Replaces which areas of the service are in use. An area switched off
         answers not found and its background tasks do not run; everything it
@@ -1468,6 +1488,7 @@ paths:
       security:
         - session: []
           browserOrigin: []
+        - apiToken: []
       description: >-
         Replaces the zone this service reads local time in. A zone it cannot
         load is refused, because a schedule with no local time has no time to
@@ -1497,6 +1518,7 @@ paths:
       security:
         - session: []
           browserOrigin: []
+        - apiToken: []
       description: >-
         Replaces the settings a run reads when it starts, including the gate
         that lets an empty library delete a target's routes.
@@ -1547,6 +1569,7 @@ paths:
       security:
         - session: []
           browserOrigin: []
+        - apiToken: []
       description: >-
         Replaces the caller's own parameters whole. A parameter left out is
         cleared rather than kept: this is the rider's whole profile, not a patch
@@ -1697,6 +1720,91 @@ paths:
           $ref: '#/components/responses/NotFound'
         "502":
           $ref: '#/components/responses/ProviderUnavailable'
+  /v1/tokens:
+    get:
+      tags:
+        - browser-api
+      operationId: listApiTokens
+      security:
+        - session: []
+      description: >-
+        Every live API token, newest first, whichever administrator created it.
+        Admin-only. A token's own value is in no answer but the one that created
+        it.
+      responses:
+        "200":
+          description: The live tokens.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiTokenList'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "503":
+          $ref: '#/components/responses/Unavailable'
+    post:
+      tags:
+        - browser-api
+      operationId: createApiToken
+      security:
+        - session: []
+          browserOrigin: []
+      description: >-
+        Creates an API token acting as the calling administrator. This answer is
+        the only one that ever carries its value.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApiTokenCreate'
+      responses:
+        "201":
+          description: The new token, with its value.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiTokenCreated'
+        "400":
+          $ref: '#/components/responses/InvalidRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "503":
+          $ref: '#/components/responses/Unavailable'
+  /v1/tokens/{tokenId}:
+    delete:
+      tags:
+        - browser-api
+      operationId: revokeApiToken
+      security:
+        - session: []
+          browserOrigin: []
+      description: Revokes an API token. The next request presenting it is refused.
+      parameters:
+        - name: tokenId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      responses:
+        "204":
+          $ref: '#/components/responses/NoContent'
+        "400":
+          $ref: '#/components/responses/InvalidRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "503":
+          $ref: '#/components/responses/Unavailable'
   /v1/webui/config:
     get:
       tags:
@@ -1860,6 +1968,8 @@ paths:
       tags:
         - oauth
       operationId: startOwnOAuth
+      security:
+        - session: []
       description: >-
         Starts the flow for the caller's own target, creating it on first use.
         The bare path exists because the browser is never told its own
@@ -1881,6 +1991,8 @@ paths:
       tags:
         - oauth
       operationId: startOAuth
+      security:
+        - session: []
       parameters:
         - $ref: '#/components/parameters/Target'
       responses:
@@ -1899,6 +2011,8 @@ paths:
       tags:
         - oauth
       operationId: completeOAuth
+      security:
+        - session: []
       parameters:
         - name: state
           in: query
@@ -1924,6 +2038,12 @@ components:
       in: cookie
       name: __Host-domestique_session
       description: Browser session cookie issued by the sign-in flow.
+    apiToken:
+      type: http
+      scheme: bearer
+      description: >-
+        An API token an administrator created, sent as `Authorization: Bearer`.
+        It is not ambient, so a request carrying one needs no `Origin`.
     browserOrigin:
       type: apiKey
       in: header
@@ -2045,13 +2165,13 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
     Unauthorized:
-      description: Missing or invalid browser session.
+      description: Missing or invalid browser session or API token.
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
     Forbidden:
-      description: Session identity or origin is not permitted.
+      description: The identity, its API token, or the origin is not permitted.
       content:
         application/json:
           schema:
@@ -2178,6 +2298,85 @@ components:
         status:
           type: string
           const: accepted
+    ApiToken:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - owner
+        - writable
+        - createdAt
+        - expiresAt
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: What the service's log names this token by.
+        name:
+          type: string
+        owner:
+          type: string
+          description: >-
+            The administrator the token acts as, as they were named when they
+            created it.
+        writable:
+          type: boolean
+          description: Whether the token may change anything, rather than only read.
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          type: string
+          format: date-time
+          description: >-
+            When the token was last presented, to within a minute. Absent until
+            it has been.
+    ApiTokenList:
+      type: object
+      additionalProperties: false
+      required:
+        - tokens
+      properties:
+        tokens:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApiToken'
+    ApiTokenCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - writable
+        - expiresInDays
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        writable:
+          type: boolean
+        expiresInDays:
+          type: integer
+          minimum: 1
+          maximum: 90
+    ApiTokenCreated:
+      type: object
+      additionalProperties: false
+      required:
+        - value
+        - token
+      properties:
+        value:
+          type: string
+          description: >-
+            The bearer value. Only its digest is stored, so it cannot be shown
+            again.
+        token:
+          $ref: '#/components/schemas/ApiToken'
     TargetRoutes:
       type: object
       additionalProperties: false

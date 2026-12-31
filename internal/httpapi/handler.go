@@ -78,6 +78,10 @@ type Options struct {
 	// session. Required: without it the service has no gate at all.
 	Sessions Sessions
 
+	// Tokens issues and admits API tokens. Optional: without it no bearer token
+	// is admitted and the /v1/tokens addresses are unregistered.
+	Tokens Tokens
+
 	// contract is the parsed document and its compiled schemas. Building one
 	// costs seconds under the race detector, so the tests share a single one.
 	contract *servedContract
@@ -200,6 +204,7 @@ type Handler struct {
 	// handler: parameter bounds, request bodies, and provenance.
 	validate     func(http.Handler) http.Handler
 	sessions     Sessions
+	tokens       Tokens
 	surfaceIndex func() (string, time.Time, bool)
 	now          func() time.Time
 	mux          *http.ServeMux
@@ -294,6 +299,7 @@ func New(
 		surface:             options.SurfaceClassifier,
 
 		sessions: options.Sessions,
+		tokens:   options.Tokens,
 	}
 	if err := handler.useContractValidation(options.contract); err != nil {
 		return nil, err
@@ -376,6 +382,11 @@ func (h *Handler) routes() {
 		h.mux.HandleFunc("GET /plan", h.GetPlanPage)
 		h.mux.HandleFunc("GET /plan/{planId}", h.GetPlanPage)
 	}
+	if h.tokens != nil {
+		h.mux.HandleFunc("GET /v1/tokens", h.adminOnly(h.browserOnly(h.ListAPITokens)))
+		h.mux.HandleFunc("POST /v1/tokens", h.adminOnly(h.browserOnly(h.CreateAPIToken)))
+		h.mux.HandleFunc("DELETE /v1/tokens/{tokenId}", h.adminOnly(h.browserOnly(h.RevokeAPIToken)))
+	}
 	// Not admin-gated: this section is the rider's own, read and written over
 	// their own subject and no other's.
 	h.mux.HandleFunc("GET /v1/settings/rider", h.GetRiderProfile)
@@ -446,7 +457,7 @@ func (h *Handler) serve(writer http.ResponseWriter, request *http.Request) {
 	// Set on every answer, not only the ones that read the cookie: a blanket
 	// Vary is what keeps a shared cache from reusing one caller's page for
 	// another, and /healthz below is static enough not to mind.
-	header.Set("Vary", "Cookie")
+	header.Set("Vary", "Cookie, Authorization")
 	// HEAD as well as GET: Go's "GET /healthz" pattern answers both, and a
 	// liveness probe that sends HEAD must not be told it needs an identity.
 	if (request.Method == http.MethodGet || request.Method == http.MethodHead) &&
@@ -482,7 +493,12 @@ func (h *Handler) serve(writer http.ResponseWriter, request *http.Request) {
 
 		return
 	}
-	if strings.HasPrefix(request.URL.Path, "/v1/") || strings.HasPrefix(request.URL.Path, "/oauth/") {
+	if strings.HasPrefix(request.URL.Path, "/v1/") {
+		h.tokenGated(h.bounded(h.validate(h.mux))).ServeHTTP(writer, request)
+
+		return
+	}
+	if strings.HasPrefix(request.URL.Path, "/oauth/") {
 		h.gated(h.bounded(h.validate(h.mux))).ServeHTTP(writer, request)
 
 		return
