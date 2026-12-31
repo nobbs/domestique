@@ -281,6 +281,10 @@ type Definition struct {
 	// while what it needs is held, and starts it on a release. At most one waits
 	// per argument, in memory only; Trigger is still refused at once.
 	ParkWhenHeld bool
+	// ParkRequests keeps an attempt Request asked for whatever is under way, the
+	// same work included: that attempt may have read its inputs before they
+	// changed. A schedule, a chain and Trigger are still refused.
+	ParkRequests bool
 	// Retain is how many of this task's attempts are kept. Zero means the
 	// default; the store keeps some beyond that count, as RecordTaskRun says.
 	Retain int

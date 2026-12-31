@@ -1159,10 +1159,14 @@ browser origin described above, and answer 403 without it.
   with, and `/v1/settings/notifications`, `/v1/settings/basemaps`,
   `/v1/settings/surface`, `/v1/settings/sync` and
   `/v1/settings/features` for the rest. The `{provider}` a source path names is one of the libraries the
-  service reads; any other is refused. Writing the surface section also starts
-  a surface-index rebuild, on the terms a manual trigger starts one: the change
-  is what that pass consumes, and the next scheduled run is otherwise up to a
-  rebuild interval away.
+  service reads; any other is refused. Writing the surface section also asks for a
+  surface-index rebuild when it changes which regions are named, or when the live
+  index was built from other regions than the ones named: the next scheduled run
+  is otherwise up to a rebuild interval away. The lists are compared as sets, so
+  neither a new order nor a new cadence alone asks for one. A rebuild already
+  under way read its regions when it started, so the one asked for
+  [waits for it](task-layer.md#mutual-exclusion): the last list saved is the one
+  that ends up built.
 
   Each replaces the whole of the section it names. A body naming only some of
   that section's fields is refused. Sections the request does not name are not

@@ -31,7 +31,7 @@ import type {
   TaskRun,
   WebUIConfig,
 } from "../api/types";
-import { HOME_REGIONS } from "../features/settings/regions/RegionMap";
+import { HOME_REGIONS } from "../features/settings/regions/model";
 import type { Climb } from "../lib/climbs";
 import type { ForecastSample } from "../lib/forecastSamples";
 import { buildProfile, gradientShares } from "../lib/profile";

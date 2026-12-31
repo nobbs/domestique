@@ -143,8 +143,8 @@ func (h *Handler) SetBasemaps(writer http.ResponseWriter, request *http.Request)
 }
 
 // SetSurface replaces the regions the surface index is built from and how often
-// it is rebuilt. A stored edit starts the rebuild the new regions or cadence
-// feed.
+// it is rebuilt. It asks for a rebuild when the regions changed, or when the
+// live index does not cover them because the rebuild for them failed.
 func (h *Handler) SetSurface(writer http.ResponseWriter, request *http.Request) {
 	body, ok := settingsBody[openapi.SurfaceSettings](h, writer, request)
 	if !ok {
@@ -153,7 +153,9 @@ func (h *Handler) SetSurface(writer http.ResponseWriter, request *http.Request) 
 	if !h.regionsPublished(writer, request, runtimeconfig.TrimmedRegions(body.Regions)) {
 		return
 	}
+	changed := false
 	stored := h.storeSection(writer, request, func(values runtimeconfig.Values) runtimeconfig.Values {
+		changed = !runtimeconfig.SameRegions(values.Surface.Regions, body.Regions)
 		values.Surface = runtimeconfig.Surface{
 			Regions:         slices.Clone(body.Regions),
 			RebuildInterval: time.Duration(body.RebuildIntervalSeconds) * time.Second,
@@ -161,11 +163,18 @@ func (h *Handler) SetSurface(writer http.ResponseWriter, request *http.Request) 
 
 		return values
 	}, nil)
-	if stored {
-		// The trigger result is ignored: a refused start means the work is
-		// already happening.
-		h.tasks.Run(TaskSurfaceIndex, "")
+	if stored && (changed || h.indexMisses(body.Regions)) {
+		// Request rather than Run: a rebuild under way read the regions before
+		// this save, so this one waits for it.
+		h.tasks.Request(TaskSurfaceIndex, "")
 	}
+}
+
+// indexMisses reports whether the live index was built from other regions than
+// these. With none to build from there is nothing to miss.
+func (h *Handler) indexMisses(regions []string) bool {
+	return h.surfaceRegions != nil && len(runtimeconfig.TrimmedRegions(regions)) > 0 &&
+		!runtimeconfig.SameRegions(h.surfaceRegions(), regions)
 }
 
 // regionsPublished refuses an edit naming a region no border is held for: it

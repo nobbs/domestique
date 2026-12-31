@@ -96,6 +96,13 @@ asking is still refused at once, so the answer to pressing Run is immediate.
 Parked attempts live in memory only: a restart forgets them, and the next
 scheduled poll is the backstop, which parking also keeps from losing its race.
 
+`surface:index` parks only the rebuild a saved region list asks for, and parks it
+even behind an attempt over the same argument: that build read its regions when
+it started, so it is not the work the save wants. The schedule and an operator
+are still refused. A restart that forgets the parked rebuild, or cuts one short,
+finds the index built from other regions than the saved ones and treats it as
+[overdue](configuration.md#surface-classification).
+
 `ridemodel:predict` does not park. Its later is near, because every successful
 source read asks for it again, and parked it would be offered that read's release
 ahead of `sync:target`, which does not park and would be refused.

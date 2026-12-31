@@ -323,6 +323,11 @@ func run(ctx context.Context) error {
 
 				return metadata.Generation, metadata.BuiltAt, ok
 			},
+			SurfaceRegionsFunc: func() []string {
+				metadata, _ := surfaceIndex.Metadata()
+
+				return metadata.Regions
+			},
 			RideModelValidationFunc: rideModel.validationView,
 			RideModelStatusFunc:     rideModel.statusView,
 			Plans:                   httpapiPlans(planService),
@@ -441,6 +446,13 @@ func startSurfaceIndex(
 			"generation", index.Metadata().Generation,
 			"built_at", index.Metadata().BuiltAt.Format(time.RFC3339),
 		)
+	}
+
+	// A build for the saved regions that failed, or that a restart cut short, is
+	// due now rather than a whole interval after the one before it.
+	saved := runtimeSettings.Values().Surface.Regions
+	if metadata, _ := current.Metadata(); len(saved) > 0 && !runtimeconfig.SameRegions(metadata.Regions, saved) {
+		lastBuiltAt = time.Time{}
 	}
 
 	runner, err := osmindex.NewRunner(osmindex.Options{

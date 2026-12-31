@@ -1036,7 +1036,7 @@ function EnabledRegions({ settings }: { settings: Settings }) {
           label="Rebuild the surface index every"
           srLabel="(hours)"
           htmlFor={`${id}-rebuild`}
-          hint="Saving starts a rebuild too, and routes get their surface once it is done. Required whether or not a region is chosen: with none, the schedule builds nothing."
+          hint="Changing the regions starts a rebuild too, and routes get their surface once it is done. Required whether or not a region is chosen: with none, the schedule builds nothing."
         >
           <UnitInput
             id={`${id}-rebuild`}

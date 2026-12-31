@@ -608,7 +608,9 @@ the service records when the last build finished and counts from there, so a
 deployment restarted several times a day still rebuilds weekly. A build that is
 already overdue when the process starts still waits a few minutes. An index
 written by an earlier version of the builder is overdue whatever its age: it
-keeps serving surfaces until its replacement is built, and names no streets.
+keeps serving surfaces until its replacement is built, and names no streets. So
+is one built from other regions than the saved ones, or missing while regions
+are saved.
 
 The index is written beside the state database, which is the one directory a
 deployment is guaranteed to have made durable. It is named for the generation it

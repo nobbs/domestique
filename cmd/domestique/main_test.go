@@ -592,19 +592,7 @@ func TestStartSurfaceIndexRebuildsAnOutdatedIndexSoon(t *testing.T) {
 	const generation = "abcdef012345"
 	directory := t.TempDir()
 	store := testStore(t, directory)
-	database, err := sql.Open("sqlite", osmindex.IndexPath(directory, generation))
-	require.NoError(t, err)
-	for _, statement := range []string{
-		`CREATE TABLE cell (x INTEGER NOT NULL, y INTEGER NOT NULL, ways BLOB NOT NULL, PRIMARY KEY (x, y)) WITHOUT ROWID`,
-		`CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
-		`INSERT INTO meta (key, value) VALUES ('generation', '` + generation + `'), ('regions', 'europe/germany'),
-			('built_at', '2026-12-31T13:42:55Z'), ('cell_degrees', '0.01'), ('coordinate_scale', '1e+06'),
-			('builder_version', '1')`,
-	} {
-		_, err = database.ExecContext(t.Context(), statement)
-		require.NoError(t, err, "writing the old index")
-	}
-	require.NoError(t, database.Close())
+	writeIndex(t, directory, generation, "1")
 	require.NoError(t, store.RecordSurfaceIndexBuild(t.Context(), time.Now().UTC(), generation))
 
 	current, definition, err := startSurfaceIndex(t.Context(), stateSettings(directory), surfaceSettings(t, store), store, allEnabled)
@@ -613,6 +601,61 @@ func TestStartSurfaceIndexRebuildsAnOutdatedIndexSoon(t *testing.T) {
 
 	assert.Equal(t, generation, current.Generation(), "the old index is not served")
 	assert.Equal(t, osmindex.InitialBuildDelay, definition.InitialDelay(), "InitialDelay()")
+}
+
+// A restart forgets a rebuild that waited and cuts short one under way.
+func TestStartSurfaceIndexSoonRebuildsAnIndexOfOtherRegions(t *testing.T) {
+	t.Parallel()
+
+	for name, test := range map[string]struct {
+		saved []string
+		soon  bool
+	}{
+		"the regions it was built from": {saved: []string{"europe/germany"}},
+		"other regions":                 {saved: []string{"europe/germany/hessen"}, soon: true},
+		"no regions":                    {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			const generation = "abcdef012345"
+			directory := t.TempDir()
+			store := testStore(t, directory)
+			writeIndex(t, directory, generation, "2")
+			require.NoError(t, store.RecordSurfaceIndexBuild(t.Context(), time.Now().UTC(), generation))
+			settings := surfaceSettings(t, store)
+			values := settings.Values()
+			values.Surface.Regions = test.saved
+			storeSettings(t, settings, values)
+
+			current, definition, err := startSurfaceIndex(t.Context(), stateSettings(directory), settings, store, allEnabled)
+			require.NoError(t, err, "startSurfaceIndex()")
+			t.Cleanup(func() { assert.NoError(t, current.Close(), "Close()") })
+
+			assert.Equal(t, generation, current.Generation(), "the index is not served")
+			assert.Equal(t, test.soon, definition.InitialDelay() == osmindex.InitialBuildDelay, "due soon")
+		})
+	}
+}
+
+// writeIndex writes an empty index of Germany, as the named builder left it.
+func writeIndex(t *testing.T, directory, generation, builder string) {
+	t.Helper()
+	database, err := sql.Open("sqlite", osmindex.IndexPath(directory, generation))
+	require.NoError(t, err)
+	for _, statement := range []string{
+		`CREATE TABLE cell (x INTEGER NOT NULL, y INTEGER NOT NULL, ways BLOB NOT NULL, PRIMARY KEY (x, y)) WITHOUT ROWID`,
+		`CREATE TABLE name (id INTEGER PRIMARY KEY, text TEXT NOT NULL)`,
+		`CREATE TABLE way_name (way INTEGER PRIMARY KEY, name INTEGER NOT NULL)`,
+		`CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
+		`INSERT INTO meta (key, value) VALUES ('generation', '` + generation + `'), ('regions', 'europe/germany'),
+			('built_at', '2026-12-31T13:42:55Z'), ('cell_degrees', '0.01'), ('coordinate_scale', '1e+06'),
+			('builder_version', '` + builder + `')`,
+	} {
+		_, err = database.ExecContext(t.Context(), statement)
+		require.NoError(t, err, "writing the index")
+	}
+	require.NoError(t, database.Close())
 }
 
 func TestStartSurfaceIndexWhenTheRememberedIndexIsGone(t *testing.T) {

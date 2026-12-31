@@ -823,6 +823,9 @@ func surfaceIndexTask(
 		Resources: func(string) []task.Resource {
 			return []task.Resource{{Name: resourceSurfaceIndex, Exclusive: true}}
 		},
+		// A build reads its regions when it starts, so a list saved meanwhile
+		// needs one of its own.
+		ParkRequests: true,
 		Schedule: task.Every(func() time.Duration {
 			return settings.Values().Surface.RebuildInterval
 		}),

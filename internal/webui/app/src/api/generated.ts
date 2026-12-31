@@ -9450,7 +9450,7 @@ export const getSetSurfaceUrl = () => {
 };
 
 /**
- * Replaces the enabled regions and the surface index's rebuild cadence, and starts a rebuild. A region Geofabrik does not publish is refused.
+ * Replaces the enabled regions and the surface index's rebuild cadence, and starts a rebuild when the index does not already cover those regions or they changed. A region Geofabrik does not publish is refused.
  */
 export const setSurface = async (
   surfaceSettings: SurfaceSettings,
@@ -9511,7 +9511,7 @@ export type SetSurfaceMutationError = ErrorType<
 >;
 export type SetSurfaceMutationVariables = { data: SurfaceSettings };
 
-/** Replaces the enabled regions and the surface index's rebuild cadence, and starts a rebuild. A region Geofabrik does not publish is refused. */
+/** Replaces the enabled regions and the surface index's rebuild cadence, and starts a rebuild when the index does not already cover those regions or they changed. A region Geofabrik does not publish is refused. */
 export const useSetSurface = <
   TError = ErrorType<
     InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse

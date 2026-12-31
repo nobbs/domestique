@@ -8,11 +8,22 @@
  */
 
 import { IconSearch, IconX } from "@tabler/icons-react";
+import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { covers, deselect, formatBytes, region, search, select } from "./model";
+import { regionBordersQuery } from "../../../api/queries";
+import {
+  covers,
+  deselect,
+  formatBytes,
+  GERMAN_STATES,
+  HOME_REGIONS,
+  region,
+  search,
+  select,
+} from "./model";
 import { RegionMap } from "./RegionMap";
 import { Size, Summary } from "./Summary";
 
@@ -47,7 +58,30 @@ function Chips({ value, onChange }: { value: string[]; onChange: (value: string[
   );
 }
 
-function Search({ value, onChange }: { value: string[]; onChange: (value: string[]) => void }) {
+/** Says that a click on a state takes away the whole of the larger region it is on through. */
+function WholeHint({ value }: { value: string[] }) {
+  const whole = value.find((held) => GERMAN_STATES.some((state) => covers(held, state.slug)));
+  if (whole === undefined) {
+    return null;
+  }
+  const name = region(whole)?.name ?? whole;
+
+  return (
+    <FieldDescription>
+      {name} is on as a whole. Clicking one of its states switches all of {name} off.
+    </FieldDescription>
+  );
+}
+
+function Search({
+  value,
+  onChange,
+  onMap,
+}: {
+  value: string[];
+  onChange: (value: string[]) => void;
+  onMap: boolean;
+}) {
   const id = useId();
   const [query, setQuery] = useState("");
   // Neither what is already chosen, nor what a chosen region already contains:
@@ -61,7 +95,10 @@ function Search({ value, onChange }: { value: string[]; onChange: (value: string
 
   return (
     <div className="grid gap-2">
-      <FieldLabel htmlFor={id}>Click a region on the map, or search</FieldLabel>
+      <FieldLabel htmlFor={id}>
+        {onMap ? "Click a region on the map, or search" : "Search for a region"}
+      </FieldLabel>
+      {onMap ? <WholeHint value={value} /> : null}
       <div className="relative">
         <IconSearch className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[var(--ink-2)]" />
         <Input
@@ -114,6 +151,8 @@ export function RegionPicker({
   value: string[];
   onChange: (value: string[]) => void;
 }) {
+  const onMap = !useQuery(regionBordersQuery(HOME_REGIONS)).isLoadingError;
+
   return (
     <div className="grid gap-4">
       <FieldDescription>
@@ -123,7 +162,7 @@ export function RegionPicker({
       <div className="grid gap-5 md:grid-cols-2">
         <RegionMap value={value} onChange={onChange} />
         <div className="grid content-start gap-4">
-          <Search value={value} onChange={onChange} />
+          <Search value={value} onChange={onChange} onMap={onMap} />
           {value.length > 0 ? <Chips value={value} onChange={onChange} /> : null}
           <Summary value={value} />
         </div>

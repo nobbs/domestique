@@ -274,7 +274,7 @@ func (m *Manager) Trigger(ctx context.Context, name, argument string) bool {
 }
 
 // Request starts one attempt like Trigger, except that a task declaring
-// ParkWhenHeld waits for what it needs rather than being refused. It reports
+// ParkWhenHeld or ParkRequests waits rather than being refused. It reports
 // whether the attempt started or is waiting.
 func (m *Manager) Request(ctx context.Context, name, argument string) bool {
 	entry, known := m.tasks[name]
@@ -879,8 +879,8 @@ func (m *Manager) admit(entry *registered, invocation Invocation) (func(), admis
 	return m.admitLocked(entry, invocation)
 }
 
-// admitOrPark admits like admit, and parks an attempt refused as held when its
-// task declares ParkWhenHeld. Parking under the same lock as the refusal is
+// admitOrPark admits like admit, and parks a refused attempt when its task
+// declares that it waits. Parking under the same lock as the refusal is
 // what keeps a release from landing between the two and stranding it.
 func (m *Manager) admitOrPark(ctx context.Context, entry *registered, invocation Invocation) (func(), admission) {
 	m.mutex.Lock()
@@ -895,7 +895,9 @@ func (m *Manager) admitOrPark(ctx context.Context, entry *registered, invocation
 		}
 	}
 	release, outcome := m.admitLocked(entry, invocation)
-	if outcome != admitHeld || !entry.definition.ParkWhenHeld {
+	parks := outcome == admitHeld && entry.definition.ParkWhenHeld ||
+		outcome != admitStarted && entry.definition.ParkRequests && invocation.Trigger == TriggerManual
+	if !parks {
 		return release, outcome
 	}
 	m.parked = append(m.parked, parkedAttempt{ctx: ctx, entry: entry, invocation: invocation})
@@ -905,7 +907,7 @@ func (m *Manager) admitOrPark(ctx context.Context, entry *registered, invocation
 
 // unpark starts every parked attempt that can now take what it needs, oldest
 // first. One whose context has ended is dropped, and one whose work is already
-// under way is recorded as refused.
+// under way is recorded as refused, unless its task declares ParkRequests.
 func (m *Manager) unpark() {
 	m.mutex.Lock()
 	type admitted struct {
@@ -928,6 +930,11 @@ func (m *Manager) unpark() {
 		case admitHeld:
 			kept = append(kept, waiting)
 		case admitWorking:
+			if waiting.entry.definition.ParkRequests {
+				kept = append(kept, waiting)
+
+				continue
+			}
 			working = append(working, waiting)
 		case admitParked:
 		}

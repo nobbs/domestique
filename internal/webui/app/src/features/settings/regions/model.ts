@@ -156,6 +156,9 @@ export const GERMAN_STATES: readonly CatalogueRegion[] = CATALOGUE.filter(
   (entry) => entry.parent === "germany",
 );
 
+/** The regions the map asks for whatever is chosen, so that choosing one of them loads nothing. */
+export const HOME_REGIONS: string[] = [GERMANY, ...GERMAN_STATES.map((state) => state.slug)];
+
 /**
  * The regions nested directly inside one slug, or the top level for null. The
  * tree is read off the slug path rather than Geofabrik's parent ids, since the

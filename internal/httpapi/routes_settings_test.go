@@ -3,6 +3,7 @@ package httpapi
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -443,15 +444,47 @@ func TestASectionRejectsAnythingButOneWholeSection(t *testing.T) {
 	}
 }
 
-// A stored surface edit starts the index rebuild the new regions or cadence
-// feed.
-func TestSetSurfaceStartsTheIndexRebuild(t *testing.T) {
+// The rebuild waits for one under way, so it is requested rather than run.
+func TestSetSurfaceRequestsARebuildOnlyForRegionsNotYetBuilt(t *testing.T) {
 	t.Parallel()
 
-	handler, tasks := settingsHandlerWithTasks(t)
+	const hesse, bavaria = `"europe/germany/hessen"`, `"europe/germany/bayern"`
+	both := []string{"europe/germany/bayern", "europe/germany/hessen"}
+	for name, test := range map[string]struct {
+		before, after string
+		built         []string
+		interval      int
+		rebuilds      int
+	}{
+		"other regions":                    {before: hesse, after: hesse + "," + bavaria, built: both, rebuilds: 1},
+		"no regions any more":              {before: hesse, after: ``, built: both[1:], rebuilds: 1},
+		"the same list":                    {before: hesse + "," + bavaria, after: hesse + "," + bavaria, built: both},
+		"another order, a blank, a repeat": {before: hesse + "," + bavaria, after: bavaria + `," ",` + hesse + "," + hesse, built: both},
+		"another cadence":                  {before: hesse + "," + bavaria, after: hesse + "," + bavaria, built: both, interval: 60},
+		"none, still":                      {built: both},
+		"the same list, never built":       {before: hesse, after: hesse, rebuilds: 1},
+		"the same list, its build failed":  {before: hesse, after: hesse, built: both, rebuilds: 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 
-	saveSection(t, handler, settingsSurfacePath, surfaceSubmission)
-	assert.Equal(t, []startedTask{{name: TaskSurfaceIndex}}, tasks.started, "started tasks")
+			handler, tasks := settingsHandlerWithTasks(t)
+			handler.surfaceRegions = func() []string { return test.built }
+			save := func(regions string, interval int) {
+				saveSection(t, handler, settingsSurfacePath,
+					fmt.Sprintf(`{"regions": [%s], "rebuildIntervalSeconds": %d}`, regions, interval))
+			}
+			save(test.before, 604800)
+			tasks.requested = nil
+
+			save(test.after, 604800+test.interval)
+
+			require.Len(t, tasks.requested, test.rebuilds, "rebuilds requested")
+			for _, requested := range tasks.requested {
+				assert.Equal(t, startedTask{name: TaskSurfaceIndex}, requested)
+			}
+		})
+	}
 }
 
 // A refused edit changed nothing for either pass to consume, so it starts no

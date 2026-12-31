@@ -10,14 +10,12 @@ import { regionBordersQuery, webUIConfigQuery } from "../../../api/queries";
 import type { BoundingBox, RegionBorder } from "../../../api/types";
 import { MapViewport } from "../../../components/map/MapViewport";
 import { MapWidget } from "../../../components/map/MapWidget";
+import { Alert, AlertDescription, AlertTitle } from "../../../components/ui/alert";
 import { basemapFor, useBasemapChoice, usePrefersDarkScheme } from "../../../lib/basemap";
 import { regionShade } from "../../../lib/regionShade";
 import { resolvesDark, useThemeChoice } from "../../../lib/theme";
 import { useThemeColour } from "../../../lib/themeColour";
-import { covers, GERMAN_STATES, GERMANY, press, region } from "./model";
-
-/** The regions the map asks for whatever is chosen, so that choosing one of them loads nothing. */
-export const HOME_REGIONS: string[] = [GERMANY, ...GERMAN_STATES.map((state) => state.slug)];
+import { covers, GERMANY, HOME_REGIONS, press, region } from "./model";
 
 const HOME_BOUNDS: BoundingBox = [5.7, 47.2, 15.1, 55.1];
 
@@ -78,7 +76,7 @@ export function RegionMap({
   }
 
   return (
-    <div className="h-[460px] overflow-hidden rounded-lg border border-[var(--rule)]">
+    <div className="relative h-[460px] overflow-hidden rounded-lg border border-[var(--rule)]">
       <MapWidget
         styleUrl={basemap.styleUrl}
         ariaLabel="Enabled regions map"
@@ -111,6 +109,20 @@ export function RegionMap({
           />
         </Source>
       </MapWidget>
+      {home.isLoadingError || others.isLoadingError ? (
+        <Alert variant="destructive" className="absolute inset-x-3 top-3 z-30 w-auto">
+          <AlertTitle>
+            {home.isLoadingError
+              ? "The regions could not be drawn"
+              : "Some enabled regions could not be drawn"}
+          </AlertTitle>
+          <AlertDescription>
+            {home.isLoadingError
+              ? "Search for a region by name to switch it on, and remove it from the list to switch it off."
+              : "They are still enabled, and listed by name."}
+          </AlertDescription>
+        </Alert>
+      ) : null}
     </div>
   );
 }

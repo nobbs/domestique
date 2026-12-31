@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { regionBordersQuery, webUIConfigQuery } from "../../../api/queries";
 import { seedQuery } from "../../../test/seedQuery";
 
@@ -38,7 +38,8 @@ vi.mock("react-map-gl/maplibre", () => ({
 }));
 
 const { RegionPicker } = await import("./RegionPicker");
-const { drawnRegions, HOME_REGIONS } = await import("./RegionMap");
+const { drawnRegions } = await import("./RegionMap");
+const { HOME_REGIONS } = await import("./model");
 
 const border = (region: string) => ({ region, polygons: [] });
 const HESSEN = "europe/germany/hessen";
@@ -92,6 +93,14 @@ describe("RegionPicker", () => {
     expect(screen.getByText(/nothing is limited/)).toBeInTheDocument();
   });
 
+  it("says that a click on a state switches off the whole country it is on through", () => {
+    show(["europe/germany"]);
+    expect(screen.getByText(/switches all of Germany off/)).toBeInTheDocument();
+    press(HESSEN);
+    expect(chosen()).toEqual([]);
+    expect(screen.queryByText(/switches all of/)).toBeNull();
+  });
+
   it("finds a region by name, adds it, and draws it", () => {
     show([HESSEN], ["europe/luxembourg"]);
     expect(screen.queryByRole("list", { name: "Matching regions" })).toBeNull();
@@ -110,6 +119,55 @@ describe("RegionPicker", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Remove Hessen/ }));
 
     expect(chosen()).toEqual([]);
+  });
+});
+
+describe("RegionPicker without its borders", () => {
+  const showFailing = (initial: string[], home: boolean) => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
+    });
+    seedQuery(client, webUIConfigQuery().queryKey, {
+      basemaps: [{ name: "Streets", styleUrl: "https://tiles.example/style.json" }],
+      sourceBaseUrls: {},
+      timezone: "Europe/Berlin",
+      identity: { display: "admin@example.test", admin: true },
+    });
+    if (home) {
+      seedQuery(client, regionBordersQuery(HOME_REGIONS).queryKey, {
+        borders: HOME_REGIONS.map(border),
+      });
+    }
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ error: {} }), { status: 503 })),
+    );
+    render(
+      <QueryClientProvider client={client}>
+        <Held initial={initial} />
+      </QueryClientProvider>,
+    );
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("says the map cannot be used, and points to the search, which still works", async () => {
+    showFailing([], false);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Search for a region by name/);
+    expect(screen.queryByText(/Click a region on the map/)).toBeNull();
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Search for a region" }), {
+      target: { value: "Hessen" },
+    });
+    fireEvent.click(screen.getByText(HESSEN));
+    expect(chosen()).toEqual([HESSEN]);
+  });
+
+  it("says so when only the regions outside Germany are missing", async () => {
+    showFailing(["europe/luxembourg"], true);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/They are still enabled/);
+    expect(screen.getByText(/Click a region on the map/)).toBeInTheDocument();
   });
 });
 

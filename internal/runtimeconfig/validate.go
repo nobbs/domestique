@@ -286,6 +286,16 @@ func TrimmedRegions(regions []string) []string {
 	return trimmed
 }
 
+// SameRegions reports whether two lists name the same regions, whatever their
+// order, blanks and repeats.
+func SameRegions(one, other []string) bool {
+	one, other = TrimmedRegions(one), TrimmedRegions(other)
+	slices.Sort(one)
+	slices.Sort(other)
+
+	return slices.Equal(one, other)
+}
+
 // ValidateHTTPSURL accepts an absolute HTTPS URL carrying nothing but a scheme,
 // a host, and a path.
 func ValidateHTTPSURL(name, value string) error {

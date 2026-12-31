@@ -2420,6 +2420,49 @@ func TestARequestHeldBackStartsOnceTheResourceIsReleased(t *testing.T) {
 	}
 }
 
+func TestARequestForWorkAlreadyUnderWayRunsAfterIt(t *testing.T) {
+	t.Parallel()
+
+	manager, _ := newTestManager(t)
+	building, released := make(chan struct{}, 3), make(chan struct{})
+	var saved atomic.Int64
+	var built []int64
+	require.NoError(t, manager.Register(&Definition{
+		Name: "build", Resources: exclusive("index"), ParkRequests: true,
+		Run: RunnerFunc(func(context.Context, Invocation) Result {
+			built = append(built, saved.Load())
+			building <- struct{}{}
+			<-released
+
+			return Result{Outcome: Succeeded}
+		}),
+	}), "Register(build)")
+	require.NoError(t, manager.Register(&Definition{Name: "other", Run: succeeds()}), "Register(other)")
+
+	require.True(t, manager.Request(t.Context(), "build", ""), "Request()")
+	<-building
+	assert.False(t, manager.Trigger(t.Context(), "build", ""), "a trigger waited")
+	for value := range int64(2) {
+		saved.Store(value + 1)
+		require.True(t, manager.Request(t.Context(), "build", ""), "Request() during the build")
+	}
+
+	// Another task's release offers the parked request a start it cannot take yet.
+	require.True(t, manager.Trigger(t.Context(), "other", ""), "Trigger(other)")
+	require.Eventually(t, func() bool {
+		manager.mutex.Lock()
+		defer manager.mutex.Unlock()
+
+		return manager.tasks["other"].inFlight == 0
+	}, time.Second, time.Millisecond, "the other task never finished")
+	manager.unpark()
+
+	close(released)
+	manager.Wait()
+
+	assert.Equal(t, []int64{0, 2}, built, "one more build, over what was saved last")
+}
+
 func TestTriggerStillRefusesATaskThatParks(t *testing.T) {
 	t.Parallel()
 

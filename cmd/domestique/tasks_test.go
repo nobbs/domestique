@@ -299,6 +299,51 @@ func TestSurfaceIndexTaskHoldsOnlyItsOwnIndex(t *testing.T) {
 	assert.Equal(t, 1, builder.builds, "builds")
 }
 
+// A list saved while the index is being rebuilt is built once that ends, going
+// back to the earlier list included.
+func TestARebuildUnderWayIsFollowedByOneOverTheLastRegionsSaved(t *testing.T) {
+	t.Parallel()
+
+	settings := liveSettings(t)
+	builder := &regionBuilder{settings: settings, building: make(chan struct{}, 4), released: make(chan struct{})}
+	manager, err := registerTasks(&countingStore{}, &silentNotifier{}, undecided{}, alwaysOn,
+		[]task.Definition{surfaceIndexTask(builder, settings, allEnabled, time.Time{})})
+	require.NoError(t, err, "registerTasks()")
+	tasks := taskSurface{ctx: t.Context(), manager: manager}
+	save := func(region string) {
+		values := settings.Values()
+		values.Surface.Regions = []string{region}
+		storeSettings(t, settings, values)
+		assert.True(t, tasks.Request(taskSurfaceIndex, ""), "the rebuild was refused")
+	}
+
+	save("europe/germany/hessen")
+	<-builder.building
+	save("europe/germany/bayern")
+	save("europe/germany/hessen")
+	save("europe/germany/saarland")
+	close(builder.released)
+	manager.Wait()
+
+	assert.Equal(t, [][]string{{"europe/germany/hessen"}, {"europe/germany/saarland"}}, builder.built)
+}
+
+// regionBuilder records the regions saved when each build starts.
+type regionBuilder struct {
+	settings *runtimeconfig.Current
+	building chan struct{}
+	released chan struct{}
+	built    [][]string
+}
+
+func (b *regionBuilder) Run(context.Context) (osmindex.Outcome, error) {
+	b.built = append(b.built, b.settings.Values().Surface.Regions)
+	b.building <- struct{}{}
+	<-b.released
+
+	return osmindex.Rebuilt, nil
+}
+
 // A host that has never built waits out the floor rather than starting a
 // memory-hungry build behind a process that has only just come up.
 func TestSurfaceIndexTaskDelaysTheFirstBuildOfAHostThatHasNeverBuilt(t *testing.T) {
