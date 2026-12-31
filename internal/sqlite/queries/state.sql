@@ -113,6 +113,19 @@ WHERE provider = ? AND route_id = ? AND stage_order = ? AND pass = ?;
 -- name: CountTrustedInventory :one
 SELECT COUNT(*) FROM source_stages WHERE provider = ?;
 
+-- name: RecordImportedRoutes :exec
+INSERT INTO imported_source_routes (provider, route_id)
+SELECT DISTINCT source_stages.provider, source_stages.route_id FROM source_stages
+WHERE source_stages.provider = ?
+ON CONFLICT DO NOTHING;
+
+-- name: ListKnownRoutes :many
+-- The stored and the synced ones are asked for themselves: a previous release
+-- running on this schema writes both without recording either.
+SELECT route_id FROM imported_source_routes WHERE imported_source_routes.provider = sqlc.arg(provider)
+UNION SELECT route_id FROM source_stages WHERE source_stages.provider = sqlc.arg(provider)
+UNION SELECT route_id FROM target_stages WHERE target_stages.provider = sqlc.arg(provider);
+
 -- name: DeleteSourceStagesByProvider :exec
 DELETE FROM source_stages WHERE provider = ?;
 

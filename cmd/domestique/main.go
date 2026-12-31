@@ -193,6 +193,7 @@ func run(ctx context.Context) error {
 		},
 		Withheld: runtimeSettings.WithheldProviders,
 		Unread:   runtimeSettings.UnreadProviders,
+		Enabled:  regions.current,
 		Labeler:  deviceLabeler,
 	}, store, elevation.New(), courseEncoder(planService), destination, annotator, predictorFor(rideModel))
 	if err != nil {

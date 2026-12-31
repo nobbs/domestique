@@ -1260,6 +1260,7 @@ type fakeState struct {
 	upsertErr           error
 	deleteStageErr      error
 	trustedErr          error
+	knownRoutesErr      error
 	trustedCountErr     error
 	storeErr            error
 	authorizationErr    error
@@ -1268,6 +1269,7 @@ type fakeState struct {
 	authorizations      map[string]string
 	refreshTokens       map[string]string
 	mappings            map[string]map[route.Key]targetStage
+	imported            map[route.Key]bool
 	trusted             []route.Route
 	storeInventoryCalls int
 }
@@ -1277,6 +1279,7 @@ func newFakeState(targetIDs ...string) *fakeState {
 		authorizations: make(map[string]string, len(targetIDs)),
 		refreshTokens:  make(map[string]string, len(targetIDs)),
 		mappings:       make(map[string]map[route.Key]targetStage, len(targetIDs)),
+		imported:       make(map[route.Key]bool),
 	}
 	for _, targetID := range targetIDs {
 		state.authorizations[targetID] = authorizedState
@@ -1351,6 +1354,25 @@ func (s *fakeState) TrustedInventoryCount(_ context.Context, provider route.Prov
 	return count, nil
 }
 
+func (s *fakeState) KnownRoutes(_ context.Context, provider route.Provider) ([]int64, error) {
+	if s.knownRoutesErr != nil {
+		return nil, s.knownRoutesErr
+	}
+	var known []int64
+	for key := range s.imported {
+		if key.Provider() == provider {
+			known = append(known, key.SourceRouteID())
+		}
+	}
+	for index := range s.trusted {
+		if key := s.trusted[index].Key(); key.Provider() == provider {
+			known = append(known, key.SourceRouteID())
+		}
+	}
+
+	return known, nil
+}
+
 func (s *fakeState) StoreTrustedInventory(_ context.Context, provider route.Provider, stages []route.Route) error {
 	if s.storeErr != nil {
 		return s.storeErr
@@ -1358,6 +1380,7 @@ func (s *fakeState) StoreTrustedInventory(_ context.Context, provider route.Prov
 	s.storeInventoryCalls++
 	kept := make([]route.Route, 0, len(s.trusted))
 	for _, stage := range s.trusted {
+		s.imported[stage.Key()] = true
 		if stage.Key().Provider() != provider {
 			kept = append(kept, stage)
 		}

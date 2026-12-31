@@ -11,6 +11,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/nobbs/domestique/internal/region"
 	"github.com/nobbs/domestique/internal/route"
 )
 
@@ -51,6 +52,10 @@ type Options struct {
 	// read removes. Nil removes nothing.
 	Unread func() []route.Provider
 
+	// Enabled is the area new routes are taken from, asked once per source. It
+	// never holds back a route already stored. Nil takes them from everywhere.
+	Enabled func() *region.Area
+
 	// Labeler runs after each target's reconciliation, whatever its outcome.
 	// Nil labels nothing.
 	Labeler Labeler
@@ -72,6 +77,7 @@ type Service struct {
 	targetIDs                func() []string
 	withheld                 func() []route.Provider
 	unread                   func() []route.Provider
+	enabled                  func() *region.Area
 	now                      func() time.Time
 	attempts                 planAttempts
 }
@@ -111,6 +117,7 @@ func New(
 		allowEmptySourceDeletion: options.AllowEmptySourceDeletion,
 		withheld:                 options.Withheld,
 		unread:                   options.Unread,
+		enabled:                  options.Enabled,
 		now:                      time.Now,
 	}, nil
 }
@@ -254,6 +261,12 @@ func (s *Service) runOneSource(
 	if err != nil {
 		return sourceFailed(provider, FailureSource, reasonResponse)
 	}
+	ordered, err = s.withoutNewOutside(ctx, provider, ordered)
+	if err != nil {
+		return sourceFailed(provider, FailureState, failureReason(err, reasonStore))
+	}
+	// Asked after the skip above, which keeps every stored route, so an empty
+	// result still means that all of them have gone.
 	// The local source is exempt: an empty read of it is a true statement that
 	// the last plan was unpublished or deleted, never a truncated upstream listing.
 	if len(ordered) == 0 && trustedCount > 0 && provider != route.ProviderLocal && !s.allowEmptySourceDeletion() {
