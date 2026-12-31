@@ -3,8 +3,8 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { statusQuery, syncRunsQueryKey } from "../../api/queries";
-import type { Status, SyncPhaseRun, SyncRun } from "../../api/types";
+import { statusQuery, syncRunsQueryKey, webUIConfigQuery } from "../../api/queries";
+import type { Status, SyncPhaseRun, SyncRun, WebUIConfig } from "../../api/types";
 import { seedQuery } from "../../test/seedQuery";
 import { noticeRun, RunNotice } from "./RunNotice";
 
@@ -119,6 +119,7 @@ function renderNotice(
   reference: string | null,
   runs: SyncRun[],
   value: Status = status(),
+  admin = true,
 ): QueryClient {
   const client = new QueryClient({
     defaultOptions: {
@@ -127,6 +128,13 @@ function renderNotice(
     },
   });
   seedQuery(client, statusQuery().queryKey, value);
+  const config: WebUIConfig = {
+    basemaps: [],
+    sourceBaseUrls: {},
+    timezone: "Europe/Berlin",
+    identity: { display: "rider@example.test", admin },
+  };
+  seedQuery(client, webUIConfigQuery().queryKey, config);
   seedQuery(client, syncRunsQueryKey(100), {
     pages: [{ runs }],
     pageParams: [undefined],
@@ -167,13 +175,27 @@ describe("RunNotice", () => {
    * the service's configuration or in the cards below, so the second action
    * leaves rather than offering a control that cannot do it.
    */
-  it("offers the run again and a way out, and nothing it cannot do", () => {
+  it("offers an admin the run again and a way out, and nothing it cannot do", () => {
     renderNotice("aaaaaaaaaaaa", [
       run({ reference: "aaaaaaaaaaaa", result: "blocked", failure: "deletion_limit" }),
     ]);
 
     expect(screen.getByRole("button", { name: "Run the write again" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Dismiss" })).toHaveAttribute("href", "/account/sync");
+  });
+
+  // Running a half is an admin's: the service refuses it from any other rider.
+  it("tells a rider what went wrong without offering the run again", () => {
+    renderNotice(
+      null,
+      [],
+      status({ source: phaseRun({ lastResult: "failed", lastFailure: "source" }) }),
+      false,
+    );
+
+    expect(screen.getByRole("heading")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Dismiss" })).toBeInTheDocument();
   });
 
   it("asks the service to run the half the notice is about", async () => {

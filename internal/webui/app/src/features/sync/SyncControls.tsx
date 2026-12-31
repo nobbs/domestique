@@ -104,12 +104,13 @@ export function idleSummary(status: Status): string {
 export function SyncControls() {
   const queryClient = useQueryClient();
   const { data, isPending, isError } = useQuery(statusQuery());
-  const tasks = useQuery(tasksQuery());
-  const config = useQuery(webUIConfigQuery());
   // Both phase run buttons and the classification retry run a task over
   // every target or the whole library, not the caller's own — an admin-only
-  // trigger regardless of which half it starts.
+  // trigger regardless of which half it starts. So is the task list behind the
+  // switches: a rider reads how each half went and is offered neither.
   const admin = useAdmin();
+  const config = useQuery(webUIConfigQuery());
+  const tasks = useQuery({ ...tasksQuery(), enabled: admin });
   // The sources this build can name, which is every provider a base URL is
   // configured for. Unresolved while the config is still loading, which reads
   // as the generic phrase below rather than blocking on a second query.
@@ -134,10 +135,10 @@ export function SyncControls() {
   });
 
   // Required, not decorative: a switch drawn before the task list arrives would show a guess.
-  if (isPending || tasks.isPending) {
+  if (isPending || config.isPending || (admin && tasks.isPending)) {
     return <Skeleton className="h-28 w-full" role="status" aria-label="Loading sync controls" />;
   }
-  if (isError || tasks.isError) {
+  if (isError || (admin && tasks.isError)) {
     return <p className="text-sm text-[var(--alert)]">The service did not say what it is doing.</p>;
   }
 
@@ -220,10 +221,16 @@ export function SyncControls() {
               phase={phase}
               label={labels[phase]}
               lastRun={data.sync.phases[phase]}
-              enabled={enabledFor(phase)}
-              cadence={cadenceFor(phase)}
-              scheduleDisabled={schedule.isPending}
-              onToggle={() => toggle(phase)}
+              schedule={
+                admin
+                  ? {
+                      enabled: enabledFor(phase),
+                      cadence: cadenceFor(phase),
+                      disabled: schedule.isPending,
+                      onToggle: () => toggle(phase),
+                    }
+                  : undefined
+              }
               running={run.isPending}
               onRun={admin ? () => run.mutate({ name: SYNC_PHASE_TASKS[phase] }) : undefined}
             />

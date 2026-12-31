@@ -24,13 +24,29 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   decorators: [
     (Story) => (
-      <StoryProviders>
+      <StoryProviders admin>
         <Story />
       </StoryProviders>
     ),
   ],
   play: async ({ canvas }) => {
     await expect(canvas.getByText(/^Nothing is running/)).toBeInTheDocument();
+    await expect(canvas.getAllByRole("switch")).toHaveLength(2);
+  },
+};
+
+/** The schedule and the runs are an admin's; any other rider reads how each half went. */
+export const Rider: Story = {
+  decorators: [
+    (Story) => (
+      <StoryProviders>
+        <Story />
+      </StoryProviders>
+    ),
+  ],
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText("Write to Wahoo")).toBeInTheDocument();
+    await expect(canvas.queryByRole("switch")).not.toBeInTheDocument();
   },
 };
 

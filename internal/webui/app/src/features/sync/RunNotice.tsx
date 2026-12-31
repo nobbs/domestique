@@ -28,6 +28,7 @@ import { Button } from "../../components/Button";
 import { Alert, AlertDescription, AlertTitle } from "../../components/ui/alert";
 import { Spinner } from "../../components/ui/spinner";
 import { formatTimestamp } from "../../lib/format";
+import { useAdmin } from "../../lib/identity";
 import { syncGuidance } from "../../lib/syncGuidance";
 
 /** What the notice is about: one run, in the terms guidance can read. */
@@ -88,6 +89,8 @@ const RETRY_LABELS: Record<SyncPhase, string> = {
 
 export function RunNotice({ reference }: { reference: string | null }) {
   const queryClient = useQueryClient();
+  // Running either half is an admin's to ask for; the service refuses anyone else.
+  const admin = useAdmin();
   const status = useQuery(statusQuery());
   /*
    * Only asked when a notification named a run. The history card below reads
@@ -190,10 +193,16 @@ export function RunNotice({ reference }: { reference: string | null }) {
         {guidance ? guidance.remediation : "Nothing needs doing. It is in the history below."}
       </AlertDescription>
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <Button variant="default" disabled={run.isPending} onClick={() => run.mutate(notice.phase)}>
-          {run.isPending ? <Spinner aria-label="Starting run" /> : null}
-          {RETRY_LABELS[notice.phase]}
-        </Button>
+        {admin ? (
+          <Button
+            variant="default"
+            disabled={run.isPending}
+            onClick={() => run.mutate(notice.phase)}
+          >
+            {run.isPending ? <Spinner aria-label="Starting run" /> : null}
+            {RETRY_LABELS[notice.phase]}
+          </Button>
+        ) : null}
         {/*
          * The other way out. Whatever the remediation asks for beyond running
          * the half again — a limit raised, a target reconnected — is settled

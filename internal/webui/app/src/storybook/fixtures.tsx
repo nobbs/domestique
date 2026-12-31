@@ -384,10 +384,13 @@ export const apiTokens: ApiToken[] = [
 export function StoryProviders({
   children,
   path,
+  admin = false,
 }: {
   children: ReactNode;
   /** The address the story opens at; the router's default when absent. */
   path?: string;
+  /** Whether the signed-in rider is an admin. */
+  admin?: boolean;
 }) {
   const [client] = useState(() => {
     const next = new QueryClient({
@@ -395,7 +398,10 @@ export function StoryProviders({
     });
     seedQuery(next, statusQuery().queryKey, status);
     seedQuery(next, tasksQuery().queryKey, tasks);
-    seedQuery(next, webUIConfigQuery().queryKey, config);
+    seedQuery(next, webUIConfigQuery().queryKey, {
+      ...config,
+      identity: { ...config.identity, admin },
+    });
     seedQuery(next, settingsQuery().queryKey, settings);
     seedQuery(next, regionBordersQuery(HOME_REGIONS).queryKey, { borders: [] });
     seedQuery(next, apiTokensQuery().queryKey, { tokens: apiTokens });
