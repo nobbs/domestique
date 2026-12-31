@@ -43,7 +43,8 @@ export function useRouteProgress(
 
   useEffect(() => {
     if (outdated) {
-      setShown((current) => (current ? { phase: "updating" } : null));
+      // The old message must not outlive its route, but the spinner still waits.
+      setShown(null);
       const timer = window.setTimeout(() => setShown({ phase: "updating" }), PROGRESS_DELAY_MS);
       return () => window.clearTimeout(timer);
     }

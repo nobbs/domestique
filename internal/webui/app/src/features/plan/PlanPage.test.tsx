@@ -643,10 +643,10 @@ describe("PlanPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Route type" }));
     act(() => vi.advanceTimersByTime(0));
     fireEvent.click(screen.getByRole("menuitem", { name: "Gravel" }));
+    // Only an edit to the route clears it: the figures no longer describe the plan.
+    expect(screen.queryByText(/Tracing stopped before/)).not.toBeInTheDocument();
     act(() => vi.advanceTimersByTime(300));
     expect(screen.queryByTestId("plan-copied-route-deviations")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
-    expect(screen.queryByText(/Tracing stopped before/)).not.toBeInTheDocument();
   });
 
   it("pauses tracing while the routing engine is busy and resumes where it stopped", async () => {
@@ -844,6 +844,52 @@ describe("PlanPage", () => {
       expect(screen.queryByText(/Gravel route/)).not.toBeInTheDocument();
     });
 
+    it("takes the old message away at once, but never flashes a spinner between fast answers", () => {
+      drawRoute();
+      for (let edit = 0; edit < 3; edit++) {
+        act(() => vi.advanceTimersByTime(1_000));
+        expect(screen.getByText("Trekking route updated")).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Reverse" }));
+        expect(screen.queryByText(/route updated/)).not.toBeInTheDocument();
+        act(() => vi.advanceTimersByTime(450));
+        expect(screen.queryByText(/Calculating/)).not.toBeInTheDocument();
+        expect(figures()).not.toHaveClass("opacity-40");
+        answer();
+      }
+    });
+
+    it("replaces the alert of a failed preview once the plan is edited again", () => {
+      drawRoute();
+      preview.mockImplementationOnce(
+        (_variables: unknown, callbacks: { onError: (error: Error) => void }) =>
+          callbacks.onError(new ApiError(502, "routing_failed", "could not route")),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Reverse" }));
+      act(() => vi.advanceTimersByTime(600));
+      expect(screen.getByText("Preview unavailable")).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "Reverse" }));
+      act(() => vi.advanceTimersByTime(500));
+      expect(screen.queryByText("Preview unavailable")).not.toBeInTheDocument();
+      expect(screen.getByText("Calculating trekking route…")).toBeInTheDocument();
+      answer();
+      expect(screen.getByText("Trekking route updated")).toBeInTheDocument();
+    });
+
+    it("clears a finished trace's summary out of the bar's way once the route is edited", async () => {
+      preview.mockImplementation(straightRouter);
+      renderPage(cornerCopy);
+      await act(async () => {});
+      for (let step = 0; step < 20 && screen.queryByText(/Tracing the copied route/); step++) {
+        act(() => vi.runOnlyPendingTimers());
+      }
+      fireEvent.change(screen.getByLabelText("Plan name"), { target: { value: "Renamed" } });
+      expect(screen.getByText("3 wp")).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "Reverse" }));
+      expect(screen.queryByText("3 wp")).not.toBeInTheDocument();
+    });
+
     it("keeps quiet about an opened plan whose route comes back as stored", async () => {
       answers.length = 0;
       preview.mockImplementation(slowRouter(() => 10_000));
@@ -879,7 +925,14 @@ describe("PlanPage", () => {
       act(() => vi.advanceTimersByTime(300));
       expect(answers).toHaveLength(1);
       answer();
+      expect(screen.queryByText(/route updated/)).not.toBeInTheDocument();
 
+      // Neither a new name nor turn cues calculate anything.
+      fireEvent.change(screen.getByLabelText("Plan name"), { target: { value: "Renamed" } });
+      expect(screen.queryByText(/route updated/)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: /Turn cues/ }));
+      act(() => vi.advanceTimersByTime(300));
+      expect(answers).toHaveLength(0);
       expect(screen.queryByText(/route updated/)).not.toBeInTheDocument();
     });
   });

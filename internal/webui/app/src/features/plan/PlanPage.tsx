@@ -744,6 +744,8 @@ export function PlanPage() {
   // Whether the shown route answers an older request than the plan now makes, and what the last answer changed.
   const [outdated, setOutdated] = useState(false);
   const [change, setChange] = useState<RouteChange | null>(null);
+  const untouched = useRef(true);
+  untouched.current = state.past.length === 0 && state.future.length === 0;
   const [saveError, setSaveError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [activeMetres, setActiveMetres] = useState<number | null>(null);
@@ -839,6 +841,14 @@ export function PlanPage() {
     if (next.waypoints !== state.waypoints || next.avoid !== state.avoid) {
       cameraTaken.current = true;
     }
+    // A finished trace's summary describes the route as traced, and covers the bars over the map.
+    if (
+      next.waypoints !== state.waypoints ||
+      next.avoid !== state.avoid ||
+      next.profile !== state.profile
+    ) {
+      setTraceSummary(null);
+    }
     dispatch(action);
   };
   const [copiedRouteShown, setCopiedRouteShown] = useState(true);
@@ -933,7 +943,10 @@ export function PlanPage() {
     }
     hydrating.current = false;
     setOutdated(true);
+    setPreviewError(null);
     const current = ++request.current;
+    // An opened or just saved plan is asked for again too: only worth a word if its figures moved.
+    const quiet = untouched.current;
     const requested = state.waypoints;
     let timeout: number | undefined;
     const ask = (retries: number) => {
@@ -954,9 +967,12 @@ export function PlanPage() {
                     JSON.stringify(previewRef.current?.geometry),
               );
               setOutdated(false);
+              const changed = routeChange(previewRef.current, response.data);
               // A trace reports its own end.
               setChange(
-                trace.current === null ? routeChange(previewRef.current, response.data) : null,
+                trace.current !== null || (quiet && !changed.first && !changesFigures(changed))
+                  ? null
+                  : changed,
               );
               setPreview(response.data);
               setRoutedFor(requested);
@@ -1208,12 +1224,7 @@ export function PlanPage() {
     });
     setFocusId(state.nextWaypointID);
   };
-  // An opened or just saved plan is asked for again too: only worth a word if its figures moved.
-  const untouched = state.past.length === 0 && state.future.length === 0;
-  const progress = useRouteProgress(
-    outdated && !tracing,
-    change && untouched && !change.first && !changesFigures(change) ? null : change,
-  );
+  const progress = useRouteProgress(outdated && !tracing, change);
   const stale = progress?.phase === "updating";
   const saving = create.isPending || replace.isPending;
   const deletePlan = async () => {
