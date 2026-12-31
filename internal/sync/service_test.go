@@ -1260,6 +1260,7 @@ type fakeState struct {
 	upsertErr           error
 	deleteStageErr      error
 	trustedErr          error
+	sourceStagesErr     error
 	trustedCountErr     error
 	storeErr            error
 	authorizationErr    error
@@ -1349,6 +1350,24 @@ func (s *fakeState) TrustedInventoryCount(_ context.Context, provider route.Prov
 	}
 
 	return count, nil
+}
+
+func (s *fakeState) ForEachSourceStage(
+	_ context.Context,
+	visit func(provider route.Provider, routeID int64, stageOrder int, sourceRevision, contentHash string) error,
+) error {
+	if s.sourceStagesErr != nil {
+		return s.sourceStagesErr
+	}
+	for index := range s.trusted {
+		stage := &s.trusted[index]
+		key := stage.Key()
+		if err := visit(key.Provider(), key.SourceRouteID(), key.StageOrder(), stage.Revision(), stage.ContentHash()); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 func (s *fakeState) StoreTrustedInventory(_ context.Context, provider route.Provider, stages []route.Route) error {

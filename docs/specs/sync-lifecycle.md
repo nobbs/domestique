@@ -414,7 +414,26 @@ prior route count. A source that had routes and now reports none is blocked for
 that source alone unless the operator's empty-source acknowledgement is set, and
 every other configured source proceeds independently of it.
 
-The local source is exempt from that gate. Its inventory is the published
+Where regions are enabled ([configuration.md](configuration.md)), a source read
+adds a route only if all of it lies inside them. A source route the stored
+inventory does not hold, any stage of which leaves them, is left out with all of
+its stages, and one log line counts those left out. The limit only ever holds
+back what is new:
+
+- a source route already stored is kept and kept up to date whatever its line or
+  the enabled regions become, stages added to it included, so the limit never
+  makes a route absent and never leads to a deletion;
+- the empty-source gate is evaluated on what remains, so a listing whose stored
+  routes have all gone is blocked even where it lists new ones that were left
+  out;
+- a stored inventory that cannot be read fails that source as a state failure
+  rather than taking its routes for new ones; and
+- the local source is exempt, its plans being limited where they are drawn.
+
+A source whose share was removed because it was no longer read, and a state
+lost, hold no routes, so what is read afterwards is new and limited like it.
+
+The local source is exempt from the empty-source gate. Its inventory is the published
 plans in this service's own state, read locally: there is no session to lose,
 no listing to truncate, and no upstream to answer with less than it holds, so an
 empty read is a true statement that the last plan was unpublished or deleted,
