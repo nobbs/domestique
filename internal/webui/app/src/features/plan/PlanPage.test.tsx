@@ -1870,6 +1870,41 @@ describe("PlanPage", () => {
     );
   });
 
+  it("mounts a folded run's highlight after the route's own layers, whenever those come back", () => {
+    const stops = Array.from({ length: 10 }, (_, index) => ({
+      longitude: 8 + index * 0.01,
+      latitude: 49,
+    }));
+    preview.mockImplementation(straightRouter);
+    renderPage();
+    const map = screen.getByRole("button", { name: "Plan route map" });
+    for (const stop of stops) {
+      mapPoint.value = stop;
+      fireEvent.click(map);
+    }
+    const highlight = () => screen.queryByTestId("plan-hidden-run-line");
+    const route = () => screen.queryByTestId("route-line");
+    // Once for the preview, and once for the morph its answer starts.
+    const settleRoute = () => {
+      act(() => vi.runAllTimers());
+      act(() => vi.runAllTimers());
+    };
+    settleRoute();
+    expect(route()).not.toBeNull();
+    expect(highlight()).toBeNull();
+
+    // An edit takes the route's layers down; the highlight must not be up before them.
+    mapPoint.value = { longitude: 8.1, latitude: 49 };
+    fireEvent.click(map);
+    fireEvent.mouseEnter(screen.getByRole("button", { name: /more waypoints/ }));
+    expect(route()).toBeNull();
+    expect(highlight()).toBeNull();
+
+    settleRoute();
+    expect(route()).not.toBeNull();
+    expect(highlight()).not.toBeNull();
+  });
+
   it("draws a pressed waypoint and its legs straight before the click lands, and drops it on a pan", () => {
     renderPage();
     const map = screen.getByRole("button", { name: "Plan route map" });

@@ -258,7 +258,11 @@ export function avoidRadiusTo(
   return Math.round(Math.min(AVOID_MAX_METRES, Math.max(AVOID_MIN_METRES, Math.hypot(x, y))));
 }
 
-/** The stretch of line a folded run of waypoints covers, drawn over the route while its row is hovered. */
+/**
+ * The stretch of line a folded run of waypoints covers, drawn over the route while its row is
+ * hovered. Its layer mounts with the hover: the route's own mount again after every edit, and
+ * MapLibre stacks a new layer above those already there.
+ */
 function HiddenRunLayer({
   line,
   preview,
@@ -291,12 +295,14 @@ function HiddenRunLayer({
 
   return (
     <Source id="plan-hidden-run" type="geojson" data={data}>
-      <Layer
-        id="plan-hidden-run-line"
-        type="line"
-        layout={{ "line-cap": "round", "line-join": "round" }}
-        paint={{ "line-color": colour, "line-width": 7, "line-opacity": 0.9 }}
-      />
+      {run ? (
+        <Layer
+          id="plan-hidden-run-line"
+          type="line"
+          layout={{ "line-cap": "round", "line-join": "round" }}
+          paint={{ "line-color": colour, "line-width": 7, "line-opacity": 0.9 }}
+        />
+      ) : null}
     </Source>
   );
 }
@@ -1295,7 +1301,7 @@ export function PlanPage() {
                   <CopiedRouteDeviations stretches={strayed} />
                 ) : null}
                 {line.length > 1 ? (
-                  <HiddenRunLayer line={line} preview={preview} run={hiddenRun} />
+                  <HiddenRunLayer line={line} preview={preview} run={settled ? hiddenRun : null} />
                 ) : null}
                 <AvoidAreasLayer
                   areas={state.avoid.map((area) =>
