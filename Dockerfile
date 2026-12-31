@@ -18,7 +18,7 @@
 # The -dev variant carries corepack and a shell. Corepack installs the pnpm
 # version pinned by `packageManager` in package.json, so the build resolves the
 # same pnpm the repository does without pinning it a second time here.
-FROM --platform=$BUILDPLATFORM dhi.io/node:26.15.1-dev@sha256:fbc0bce3d04ff9ae11a31c19359d919344a10264ddf2f249c705f51b6398a806 AS webui
+FROM --platform=$BUILDPLATFORM dhi.io/node:26.15.1-dev@sha256:556eb9e431a38e749fe1a7110883bcd1eede3346f9b707e6d8aa11e2b97df6f6 AS webui
 
 USER root
 WORKDIR /app
