@@ -105,6 +105,18 @@ export const SaveFailed: Story = {
   },
 };
 
+/** The line crosses the border of the enabled regions, so Save is off. */
+export const LeavesTheEnabledRegions: Story = {
+  args: {
+    ...Draft.args,
+    outside: {
+      message:
+        "The route leaves the enabled regions between waypoints 2 and 3. Add or move a waypoint to keep it inside.",
+      blocks: "save",
+    },
+  },
+};
+
 /** A running trace owns the plan: every editing control the sidebar offers is disabled. */
 export const LockedWhileTracing: Story = {
   args: {

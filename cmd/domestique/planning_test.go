@@ -422,24 +422,39 @@ func TestSurfaceSnapperMovesAWaypointOntoTheWayBesideIt(t *testing.T) {
 	t.Parallel()
 	way := surface.Way{ID: 1, Line: []measure.Coordinate{{Longitude: 8, Latitude: 49}, {Longitude: 8, Latitude: 49.001}}}
 
-	latitude, longitude, moved, err := surfaceSnapper{source: snapSurfaceSource{ways: []surface.Way{way}}}.
+	latitude, longitude, moved, err := surfaceSnapper{source: snapSurfaceSource{ways: []surface.Way{way}}, enabled: everywhere}.
 		Snap(t.Context(), 49.0005, 8.0001)
 	require.NoError(t, err)
 	assert.True(t, moved)
 	assert.InDelta(t, 8, longitude, 1e-9)
 	assert.InDelta(t, 49.0005, latitude, 1e-6)
 
-	_, _, _, err = surfaceSnapper{source: snapSurfaceSource{err: assert.AnError}}.Snap(t.Context(), 49, 8)
+	_, _, _, err = surfaceSnapper{source: snapSurfaceSource{err: assert.AnError}, enabled: everywhere}.Snap(t.Context(), 49, 8)
 	require.ErrorIs(t, err, assert.AnError)
 }
 
+func TestSurfaceSnapperMovesNoWaypointOutOfTheEnabledRegions(t *testing.T) {
+	t.Parallel()
+	way := surface.Way{ID: 1, Line: []measure.Coordinate{{Longitude: 8, Latitude: 49}, {Longitude: 8, Latitude: 49.001}}}
+	regions := newEnabledRegions(region.Load, func() []string { return []string{"europe/germany/hessen"} })
+
+	latitude, longitude, moved, err := surfaceSnapper{
+		source: snapSurfaceSource{ways: []surface.Way{way}}, enabled: regions.current,
+	}.Snap(t.Context(), 49.0005, 8.0001)
+
+	require.NoError(t, err)
+	assert.False(t, moved)
+	assert.InDelta(t, 49.0005, latitude, 0)
+	assert.InDelta(t, 8.0001, longitude, 0)
+}
+
 func TestHTTPAPISnapperSnapsOnlyForAPlanner(t *testing.T) {
-	assert.Nil(t, httpapiSnapper(nil, planningSurfaceSource{}))
+	assert.Nil(t, httpapiSnapper(nil, planningSurfaceSource{}, everywhere))
 
 	service, configured, err := newLocalSource(testPlanningSettings(t), testStore(t, t.TempDir()), nil, nil, everywhere)
 	require.NoError(t, err)
 	require.True(t, configured)
-	assert.NotNil(t, httpapiSnapper(service, planningSurfaceSource{}))
+	assert.NotNil(t, httpapiSnapper(service, planningSurfaceSource{}, everywhere))
 }
 
 func (snapSurfaceSource) Names(context.Context, []int64) (map[int64]string, error) {

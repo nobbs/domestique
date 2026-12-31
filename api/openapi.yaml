@@ -1341,6 +1341,46 @@ paths:
           $ref: '#/components/responses/NotFound'
         "503":
           $ref: '#/components/responses/Unavailable'
+  /v1/regions/borders:
+    get:
+      tags:
+        - browser-api
+      operationId: getRegionBorders
+      security:
+        - session: []
+        - apiToken: []
+      description: >-
+        The outlines of the regions named, for drawing them on a map. A region
+        this build holds no border for is left out of the answer.
+      parameters:
+        - name: region
+          in: query
+          required: true
+          description: The Geofabrik region paths to answer for, repeated.
+          style: form
+          explode: true
+          schema:
+            type: array
+            minItems: 1
+            maxItems: 100
+            items:
+              type: string
+              maxLength: 200
+      responses:
+        "200":
+          description: The outlines held, in the order they were asked for.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegionBorders'
+        "400":
+          $ref: '#/components/responses/InvalidRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "503":
+          $ref: '#/components/responses/Unavailable'
   /v1/settings:
     get:
       tags:
@@ -3596,6 +3636,41 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Route'
+    RegionBorders:
+      type: object
+      additionalProperties: false
+      required:
+        - borders
+      properties:
+        borders:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegionBorder'
+    RegionBorder:
+      type: object
+      additionalProperties: false
+      required:
+        - region
+        - polygons
+      properties:
+        region:
+          type: string
+        polygons:
+          type: array
+          description: >-
+            A GeoJSON MultiPolygon's coordinates, a few kilometres rough: each
+            polygon is its outline and then the holes in it.
+          items:
+            type: array
+            items:
+              type: array
+              items:
+                type: array
+                minItems: 2
+                maxItems: 2
+                items:
+                  type: number
+                  format: double
     Place:
       type: object
       additionalProperties: false
@@ -3725,6 +3800,31 @@ components:
         endMetres:
           type: number
           format: double
+    PlanExcursion:
+      type: object
+      additionalProperties: false
+      description: >-
+        A stretch of a plan's line outside the enabled regions. The two indices
+        are inclusive positions in the geometry's coordinates, and the waypoints
+        the ones it lies between, counted from zero.
+      required:
+        - startIndex
+        - endIndex
+        - fromWaypoint
+        - toWaypoint
+      properties:
+        startIndex:
+          type: integer
+          minimum: 0
+        endIndex:
+          type: integer
+          minimum: 0
+        fromWaypoint:
+          type: integer
+          minimum: 0
+        toWaypoint:
+          type: integer
+          minimum: 0
     PlanProgress:
       type: object
       additionalProperties: false
@@ -3804,6 +3904,13 @@ components:
             none.
           items:
             $ref: '#/components/schemas/PlanWindow'
+        outside:
+          type: array
+          description: >-
+            Where the line leaves the enabled regions. A save of these waypoints
+            is refused while it does. Absent where it stays inside.
+          items:
+            $ref: '#/components/schemas/PlanExcursion'
         surface:
           $ref: '#/components/schemas/SurfaceClassification'
     PlanWrite:
@@ -3915,6 +4022,14 @@ components:
             none.
           items:
             $ref: '#/components/schemas/PlanWindow'
+        outside:
+          type: array
+          description: >-
+            Where the stored line leaves the enabled regions, which only a
+            change of the regions can make it do. Such a plan keeps its line and
+            takes no other. Absent where it stays inside.
+          items:
+            $ref: '#/components/schemas/PlanExcursion'
         surface:
           $ref: '#/components/schemas/SurfaceClassification'
         createdAt:

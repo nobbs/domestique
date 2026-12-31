@@ -58,6 +58,24 @@ func (b *Borders) Known(slug string) bool {
 	return known
 }
 
+// Outline is one region's border as polygons of rings of [longitude, latitude],
+// each polygon its outline and then the holes in it. It is empty for a region
+// whose border is not held.
+func (b *Borders) Outline(slug string) [][][][]float64 {
+	outline := make([][][][]float64, len(b.polygons[slug]))
+	for index, shape := range b.polygons[slug] {
+		outline[index] = make([][][]float64, len(shape.rings))
+		for at, ring := range shape.rings {
+			outline[index][at] = make([][]float64, len(ring))
+			for vertex, point := range ring {
+				outline[index][at][vertex] = []float64{point.Longitude, point.Latitude}
+			}
+		}
+	}
+
+	return outline
+}
+
 // Area joins regions into one area, and names those left out because their
 // border is not held. No regions is the unlimited area, which holds every
 // point; regions of which none is known hold nothing.

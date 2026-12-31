@@ -591,6 +591,17 @@ type RouteList struct {
 	Routes []Route `json:"routes"`
 }
 
+type RegionBorders struct {
+	Borders []RegionBorder `json:"borders"`
+}
+
+type RegionBorder struct {
+	Region string `json:"region"`
+	// A GeoJSON MultiPolygon's coordinates, a few kilometres rough: each polygon
+	// is its outline and then the holes in it.
+	Polygons [][][][]float64 `json:"polygons"`
+}
+
 // Place One short label for a coordinate. The name is absent where the
 // geocoder knows of no place there, which open country legitimately is.
 type Place struct {
@@ -655,6 +666,16 @@ type PlanWindow struct {
 	EndMetres   float64 `json:"endMetres"`
 }
 
+// PlanExcursion is a stretch of a plan's line outside the enabled regions. The
+// two indices are inclusive positions in the geometry's coordinates, and the
+// waypoints the ones it lies between, counted from zero.
+type PlanExcursion struct {
+	StartIndex   int `json:"startIndex"`
+	EndIndex     int `json:"endIndex"`
+	FromWaypoint int `json:"fromWaypoint"`
+	ToWaypoint   int `json:"toWaypoint"`
+}
+
 // PlanProgress How far into a plan one waypoint is, read along the routed line
 // rather than between waypoints. movingSeconds is absent where the line
 // carries no prediction.
@@ -691,7 +712,10 @@ type PlanRoutePreview struct {
 	WaypointProgress []PlanProgress `json:"waypointProgress,omitempty"`
 	// Where the line runs along a way bicycles are refused and a rider walks, as
 	// the routing engine priced it. Absent where it runs along none.
-	Pushing []PlanWindow           `json:"pushing,omitempty"`
+	Pushing []PlanWindow `json:"pushing,omitempty"`
+	// Where the line leaves the enabled regions. A save of these waypoints is
+	// refused while it does. Absent where it stays inside.
+	Outside []PlanExcursion        `json:"outside,omitempty"`
 	Surface *SurfaceClassification `json:"surface,omitempty"`
 }
 
@@ -732,7 +756,11 @@ type Plan struct {
 	WaypointProgress []PlanProgress `json:"waypointProgress,omitempty"`
 	// Where the line runs along a way bicycles are refused and a rider walks, as
 	// the routing engine priced it. Absent where it runs along none.
-	Pushing   []PlanWindow           `json:"pushing,omitempty"`
+	Pushing []PlanWindow `json:"pushing,omitempty"`
+	// Where the stored line leaves the enabled regions, which only a change of the
+	// regions can make it do. Such a plan keeps its line and takes no other.
+	// Absent where it stays inside.
+	Outside   []PlanExcursion        `json:"outside,omitempty"`
 	Surface   *SurfaceClassification `json:"surface,omitempty"`
 	CreatedAt time.Time              `json:"createdAt"`
 	UpdatedAt time.Time              `json:"updatedAt"`

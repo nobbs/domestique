@@ -122,3 +122,16 @@ func (i *builtIndex) Ways(_ context.Context, points []route.Point) ([]surface.Wa
 
 	return []surface.Way{{ID: 1, Kind: surface.KindAsphalt, Line: route.Line(points)}}, nil
 }
+
+func TestRegionBordersAnswersTheOutlinesHeld(t *testing.T) {
+	t.Parallel()
+
+	borders, err := regionBorders(region.Load)([]string{"europe/germany/hessen", "europe/atlantis"})
+	require.NoError(t, err)
+	require.Len(t, borders, 1, "a region without a border is left out")
+	assert.Equal(t, "europe/germany/hessen", borders[0].Region)
+	assert.NotEmpty(t, borders[0].Polygons)
+
+	_, err = regionBorders(func() (*region.Borders, error) { return nil, assert.AnError })(nil)
+	require.ErrorIs(t, err, assert.AnError)
+}

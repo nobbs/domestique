@@ -2436,6 +2436,7 @@ func newHandlerWithSync(t *testing.T, oauthService OAuth, state State, syncRuns 
 			Places:         &fakePlaces{name: "Kaiserstraße 12, Karlsruhe"},
 			Snapper:        &fakeSnapper{},
 			PlanDeliveries: &fakePlanDeliveries{},
+			RegionBorders:  squareBorders,
 		},
 		oauthService, state, syncRuns, &fakeAssets{}, &fakeWeather{}, &fakeWeatherGrid{},
 	)

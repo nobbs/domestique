@@ -168,3 +168,15 @@ func TestAreaOfOnlyUnknownRegionsHoldsNothing(t *testing.T) {
 	_, bounded := area.Bounds()
 	assert.False(t, bounded)
 }
+
+func TestOutlineAnswersABorderWithItsHoles(t *testing.T) {
+	t.Parallel()
+	borders, err := decode(compressed(t, synthetic))
+	require.NoError(t, err)
+
+	assert.Equal(t, [][][][]float64{{
+		{{0, 0}, {10, 0}, {10, 10}, {0, 10}, {0, 0}},
+		{{4, 4}, {6, 4}, {6, 6}, {4, 6}, {4, 4}},
+	}}, borders.Outline("holed"))
+	assert.Empty(t, borders.Outline("atlantis"))
+}

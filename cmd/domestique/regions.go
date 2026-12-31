@@ -1,10 +1,12 @@
 package main
 
 import (
+	"fmt"
 	"log/slog"
 	"slices"
 	"sync"
 
+	"github.com/nobbs/domestique/internal/httpapi"
 	"github.com/nobbs/domestique/internal/osmindex"
 	"github.com/nobbs/domestique/internal/region"
 	"github.com/nobbs/domestique/internal/surface"
@@ -26,6 +28,25 @@ func newEnabledRegions(
 	load func() (*region.Borders, error), slugs func() []string,
 ) *enabledRegions {
 	return &enabledRegions{load: load, slugs: slugs}
+}
+
+// regionBorders answers the outlines of the regions asked for, leaving out one
+// with none.
+func regionBorders(load func() (*region.Borders, error)) httpapi.RegionBorders {
+	return func(slugs []string) ([]httpapi.RegionBorder, error) {
+		borders, err := load()
+		if err != nil {
+			return nil, fmt.Errorf("loading the region borders: %w", err)
+		}
+		held := make([]httpapi.RegionBorder, 0, len(slugs))
+		for _, slug := range slugs {
+			if borders.Known(slug) {
+				held = append(held, httpapi.RegionBorder{Region: slug, Polygons: borders.Outline(slug)})
+			}
+		}
+
+		return held, nil
+	}
 }
 
 // surfaceMap is the live surface index: the ways it holds, and what it was
