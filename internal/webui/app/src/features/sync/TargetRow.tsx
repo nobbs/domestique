@@ -154,12 +154,19 @@ export function TargetRow({ target, actions, reconciling, onReconcile, clear }: 
         (guidance ? GUIDANCE_LABELS[guidance.kind] : tone === "good" ? "In sync" : "Behind")
       }
       title={
-        <span className="flex items-center gap-2">
-          <span className="truncate">{name.title}</span>
+        // Wraps rather than truncates: beside the actions a phone leaves too little for one line.
+        <span className="flex flex-wrap items-center gap-x-2 whitespace-normal">
+          <span className="wrap-anywhere">{name.title}</span>
           {name.tagOwn ? <Badge variant="secondary">You</Badge> : null}
         </span>
       }
-      detail={[target.id, stagesSummary(target), failure]}
+      detail={[
+        <span key="id" className="wrap-anywhere">
+          {target.id}
+        </span>,
+        stagesSummary(target),
+        failure,
+      ]}
       actions={
         authorisation?.action ? (
           <div className="flex shrink-0 items-center gap-2">
@@ -172,8 +179,9 @@ export function TargetRow({ target, actions, reconciling, onReconcile, clear }: 
             <a
               className="inline-flex h-8 items-center rounded-[9px] bg-[var(--primary)] px-3 text-sm font-semibold text-[var(--primary-foreground)] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
               href={authorisationStartHref(target.id)}
+              aria-label={`${authorisation.action} ${name.account}`}
             >
-              {authorisation.action} {name.account}
+              {authorisation.action}
             </a>
           </div>
         ) : authorisation ? null : actions !== undefined ? (
@@ -220,7 +228,7 @@ export function TargetRow({ target, actions, reconciling, onReconcile, clear }: 
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <label className="grid gap-1 text-sm" htmlFor={`clear-${target.id}`}>
-                    Type <strong>{target.id}</strong> to confirm.
+                    Type <strong className="wrap-anywhere">{target.id}</strong> to confirm.
                     <Input
                       id={`clear-${target.id}`}
                       value={clear.confirmation}
