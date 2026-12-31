@@ -74,7 +74,7 @@ func TestRiderProfileReportsAnUnreadableStore(t *testing.T) {
 	require.ErrorContains(t, store.SetRiderProfile(t.Context(), "rider-a", rider.Profile{}),
 		"storing the rider profile")
 	_, err = store.RiderSuggestions(t.Context(), []string{"rider-a"}, nil, activityNow())
-	require.ErrorContains(t, err, "reading the recorded samples")
+	require.ErrorContains(t, err, "listing the rides awaiting best efforts")
 }
 
 func TestRiderCredentialsIsEmptyForASubjectThatHasEnteredNothing(t *testing.T) {

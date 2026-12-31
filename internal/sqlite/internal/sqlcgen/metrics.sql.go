@@ -421,7 +421,7 @@ type ListPowerBestsRow struct {
 // targets, so the curve covers exactly the rides the timeline beside it does. The
 // fold to a curve is done in Go: an aggregate here would leave sqlc with no
 // type to scan into, and a rider's ninety days is a hundred rows of six floats.
-// The scalar bound before the slice, as ListActivitySensorSamples does.
+// The scalar bound before the slice, as ListActivityBestEfforts does.
 func (q *Queries) ListPowerBests(ctx context.Context, arg ListPowerBestsParams) ([]ListPowerBestsRow, error) {
 	query := listPowerBests
 	var queryParams []any

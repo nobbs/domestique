@@ -469,6 +469,9 @@ func (s *Store) StoreActivityRecords(
 			return fmt.Errorf("recording an activity sample: %w", execErr)
 		}
 	}
+	if effortsErr := storeBestEfforts(ctx, queries, targetID, id); effortsErr != nil {
+		return effortsErr
+	}
 	if sessionErr := storeActivitySession(ctx, queries, targetID, id, &fit.Session); sessionErr != nil {
 		return sessionErr
 	}

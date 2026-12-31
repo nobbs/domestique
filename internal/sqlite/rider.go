@@ -142,45 +142,27 @@ func (s *Store) RiderSuggestions(
 	if err != nil {
 		return rider.Suggestions{}, err
 	}
-	rows, err := s.queries.ListActivitySensorSamples(ctx, sqlcgen.ListActivitySensorSamplesParams{
-		SinceUnix:   since.Unix(),
-		TargetSlots: targetIDs,
-	})
+	efforts, err := s.bestEfforts(ctx, targetIDs, since)
 	if err != nil {
-		return rider.Suggestions{}, fmt.Errorf("reading the recorded samples: %w", err)
+		return rider.Suggestions{}, err
 	}
-	suggestions := accumulateSuggestions(rows)
+	suggestions := foldBestEfforts(efforts)
 	if !suggestions.FunctionalThresholdPowerWatts.Set {
 		// Also when the window held power but no estimate, a ride too short for
 		// one: an older, dated estimate says more than none.
-		fallbackSince := since.Add(rider.SuggestionWindow - rider.FunctionalThresholdPowerFallbackWindow)
-		watts, from, fallbackErr := s.riderFallbackFTP(ctx, targetIDs, fallbackSince)
-		if fallbackErr != nil {
-			return rider.Suggestions{}, fallbackErr
+		older, olderErr := s.bestEfforts(
+			ctx, targetIDs, since.Add(rider.SuggestionWindow-rider.FunctionalThresholdPowerFallbackWindow),
+		)
+		if olderErr != nil {
+			return rider.Suggestions{}, olderErr
 		}
-		suggestions.FunctionalThresholdPowerWatts, suggestions.FunctionalThresholdPowerFrom = watts, from
+		fallback := foldBestEfforts(older)
+		suggestions.FunctionalThresholdPowerWatts = fallback.FunctionalThresholdPowerWatts
+		suggestions.FunctionalThresholdPowerFrom = fallback.FunctionalThresholdPowerFrom
 	}
 	suggestions.Stopping = stopping
 
 	return suggestions, nil
-}
-
-// riderFallbackFTP re-scans power alone over the fallback window, for a rider
-// whose SuggestionWindow held none: an indoor-only rider can go half a year
-// without an outdoor power ride.
-func (s *Store) riderFallbackFTP(
-	ctx context.Context, targetIDs []string, since time.Time,
-) (rider.Value, time.Time, error) {
-	rows, err := s.queries.ListActivityPowerSamples(ctx, sqlcgen.ListActivityPowerSamplesParams{
-		SinceUnix:   since.Unix(),
-		TargetSlots: targetIDs,
-	})
-	if err != nil {
-		return rider.Value{}, time.Time{}, fmt.Errorf("reading the recorded power samples: %w", err)
-	}
-	watts, from := accumulateFallbackFTP(rows)
-
-	return watts, from, nil
 }
 
 // riderStopping reads the habit off the summaries of the rider's own rides of
@@ -213,157 +195,6 @@ func (s *Store) riderStopping(
 	}
 
 	return rider.MeasureStopping(rides), nil
-}
-
-// accumulateSuggestions folds the samples in a ride at a time: a best effort is
-// held within one ride, so each ride's series is closed before the next opens.
-// The rows arrive grouped by target and ride, which is what makes one pass
-// enough.
-//
-// The threshold suggestions are worked out here rather than read off the stored
-// curve, though the twenty-minute one is 95% of the same best twenty minutes. A
-// derivation runs only for a rider who has entered something, so a curve is
-// empty for the rider with no profile at all — who is exactly the rider a
-// threshold is suggested to. Where the suggestion is that twenty-minute one,
-// the two can differ only while a ride's samples are stored and its derivation
-// is still owed; where a ramp reading wins, they differ for good, because the
-// curve holds durations and a ramp reading is a protocol the curve has no
-// point for.
-func accumulateSuggestions(rows []sqlcgen.ListActivitySensorSamplesRow) rider.Suggestions {
-	suggestions := rider.Suggestions{}
-	var heartRate, power sensorSeries
-	var ride struct {
-		startedAt  time.Time
-		targetSlot string
-		workoutID  int64
-	}
-	closeRide := func() {
-		heartRate.best(rider.MaxHeartRateWindow, &suggestions.MaxHeartRateBPM, nil)
-		// Unscaled: the heart rate over that window is itself the LTHR estimate,
-		// not a figure some share is taken of.
-		heartRate.best(rider.ThresholdHeartRateWindow, &suggestions.ThresholdHeartRateBPM, nil)
-		if power.threshold(&suggestions.FunctionalThresholdPowerWatts) {
-			suggestions.FunctionalThresholdPowerFrom = ride.startedAt
-		}
-		heartRate, power = sensorSeries{}, sensorSeries{}
-	}
-	for index, row := range rows {
-		if index == 0 || row.WorkoutID != ride.workoutID || row.TargetSlot != ride.targetSlot {
-			closeRide()
-			ride.targetSlot, ride.workoutID = row.TargetSlot, row.WorkoutID
-			ride.startedAt = time.Unix(row.StartedAtUnix, 0).UTC()
-		}
-		at := time.Unix(row.RecordedAtUnix, 0).UTC()
-		heartRate.add(at, beating(row.HeartRateBpm))
-		power.add(at, row.PowerWatts)
-	}
-	closeRide()
-
-	return suggestions
-}
-
-// accumulateFallbackFTP folds only the FTP suggestion from power-only rows,
-// the same rule accumulateSuggestions applies to power, and reports the ride
-// it came from.
-func accumulateFallbackFTP(rows []sqlcgen.ListActivityPowerSamplesRow) (watts rider.Value, from time.Time) {
-	var power sensorSeries
-	var ride struct {
-		startedAt  time.Time
-		targetSlot string
-		workoutID  int64
-	}
-	closeRide := func() {
-		if power.threshold(&watts) {
-			from = ride.startedAt
-		}
-		power = sensorSeries{}
-	}
-	for index, row := range rows {
-		if index == 0 || row.WorkoutID != ride.workoutID || row.TargetSlot != ride.targetSlot {
-			closeRide()
-			ride.targetSlot, ride.workoutID = row.TargetSlot, row.WorkoutID
-			ride.startedAt = time.Unix(row.StartedAtUnix, 0).UTC()
-		}
-		power.add(time.Unix(row.RecordedAtUnix, 0).UTC(), row.PowerWatts)
-	}
-	closeRide()
-
-	return watts, from
-}
-
-// beating drops a heart rate that is not one. An unpaired strap writes nought,
-// and a nought averaged into a window reads as rest the rider never took --
-// the same rule ActivityRideSamples applies on the derivation path. Power keeps
-// its own nought, which is a rider coasting.
-func beating(value sql.NullFloat64) sql.NullFloat64 {
-	if value.Valid && value.Float64 <= 0 {
-		return sql.NullFloat64{}
-	}
-
-	return value
-}
-
-// sensorSeries is one ride's samples from one sensor. A record without that
-// sensor is left out rather than read as a zero, which would read as rest the
-// rider never took.
-type sensorSeries struct {
-	times  []time.Time
-	values []float64
-}
-
-func (s *sensorSeries) add(at time.Time, value sql.NullFloat64) {
-	if !value.Valid {
-		return
-	}
-	s.times = append(s.times, at)
-	s.values = append(s.values, value.Float64)
-}
-
-// best keeps the series' own best window if it beats what is already held,
-// scaled by derive when the suggestion is not the effort itself, and reports
-// whether it did.
-func (s *sensorSeries) best(window time.Duration, into *rider.Value, derive func(float64) float64) bool {
-	mean, ok := rider.BestAverage(s.times, s.values, window)
-	if !ok {
-		return false
-	}
-	if derive != nil {
-		mean = derive(mean)
-	}
-	if !into.Set || mean > into.Number {
-		*into = rider.Set(mean)
-
-		return true
-	}
-
-	return false
-}
-
-// threshold keeps the better of this power series' two FTP estimates, and
-// reports whether either beat what was already held.
-func (s *sensorSeries) threshold(into *rider.Value) bool {
-	twenty := s.best(rider.ThresholdPowerWindow, into, rider.ThresholdPower)
-	ramp := s.ramp(into)
-
-	return twenty || ramp
-}
-
-// ramp keeps the estimate a ride shaped like a ramp test implies. Both it and
-// the twenty-minute estimate are floors on the same number, true only of a
-// rider who actually rode that protocol, so the higher stands whichever test
-// they ran. It reports whether it replaced what was held.
-func (s *sensorSeries) ramp(into *rider.Value) bool {
-	watts, ok := rider.RampThresholdPower(s.times, s.values)
-	if !ok {
-		return false
-	}
-	if !into.Set || watts > into.Number {
-		*into = rider.Set(watts)
-
-		return true
-	}
-
-	return false
 }
 
 func riderValue(value sql.NullFloat64) rider.Value {
