@@ -39,6 +39,15 @@ type ActivityAnalysis struct {
 	Document       sql.NullString
 }
 
+type ActivityBestEffort struct {
+	TargetSlot            string
+	WorkoutID             int64
+	EffortsVersion        int64
+	MaxHeartRateBpm       sql.NullFloat64
+	ThresholdHeartRateBpm sql.NullFloat64
+	ThresholdPowerWatts   sql.NullFloat64
+}
+
 type ActivityClimbAttempt struct {
 	TargetSlot          string
 	WorkoutID           int64

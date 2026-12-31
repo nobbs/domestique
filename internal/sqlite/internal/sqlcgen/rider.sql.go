@@ -85,31 +85,91 @@ func (q *Queries) GetRiderZwiftFTP(ctx context.Context, subject string) (GetRide
 	return i, err
 }
 
-const listActivityPowerSamples = `-- name: ListActivityPowerSamples :many
-SELECT r.target_slot, r.workout_id, a.started_at_unix, r.recorded_at_unix, r.power_watts
-FROM activity_records AS r
-JOIN activities AS a ON a.target_slot = r.target_slot AND a.workout_id = r.workout_id
+const listActivitiesAwaitingBestEfforts = `-- name: ListActivitiesAwaitingBestEfforts :many
+SELECT a.target_slot, a.workout_id
+FROM activities AS a
+LEFT JOIN activity_best_efforts AS e ON e.target_slot = a.target_slot AND e.workout_id = a.workout_id
 WHERE a.started_at_unix >= ?1
-  AND r.target_slot IN (/*SLICE:target_slots*/?)
-  AND r.power_watts IS NOT NULL
-ORDER BY r.target_slot, r.workout_id, r.record_index
+  AND (e.efforts_version IS NULL OR e.efforts_version <> ?2)
+  AND a.target_slot IN (/*SLICE:target_slots*/?)
+  AND EXISTS (SELECT 1 FROM activity_records AS r
+              WHERE r.target_slot = a.target_slot AND r.workout_id = a.workout_id)
 `
 
-type ListActivityPowerSamplesParams struct {
+type ListActivitiesAwaitingBestEffortsParams struct {
+	SinceUnix      int64
+	EffortsVersion int64
+	TargetSlots    []string
+}
+
+type ListActivitiesAwaitingBestEffortsRow struct {
+	TargetSlot string
+	WorkoutID  int64
+}
+
+// Rides whose samples are stored but whose best efforts are not, or not by the
+// current method.
+// The scalars bound before the slice, as ListActivityRides does: sqlc numbers a
+// parameter that follows an expanded slice by its source position, which is no
+// longer the position it binds at.
+func (q *Queries) ListActivitiesAwaitingBestEfforts(ctx context.Context, arg ListActivitiesAwaitingBestEffortsParams) ([]ListActivitiesAwaitingBestEffortsRow, error) {
+	query := listActivitiesAwaitingBestEfforts
+	var queryParams []any
+	queryParams = append(queryParams, arg.SinceUnix)
+	queryParams = append(queryParams, arg.EffortsVersion)
+	if len(arg.TargetSlots) > 0 {
+		for _, v := range arg.TargetSlots {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:target_slots*/?", strings.Repeat(",?", len(arg.TargetSlots))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:target_slots*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListActivitiesAwaitingBestEffortsRow{}
+	for rows.Next() {
+		var i ListActivitiesAwaitingBestEffortsRow
+		if err := rows.Scan(&i.TargetSlot, &i.WorkoutID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listActivityBestEfforts = `-- name: ListActivityBestEfforts :many
+SELECT a.started_at_unix, e.max_heart_rate_bpm, e.threshold_heart_rate_bpm, e.threshold_power_watts
+FROM activity_best_efforts AS e
+JOIN activities AS a ON a.target_slot = e.target_slot AND a.workout_id = e.workout_id
+WHERE a.started_at_unix >= ?1
+  AND e.target_slot IN (/*SLICE:target_slots*/?)
+ORDER BY e.target_slot, e.workout_id
+`
+
+type ListActivityBestEffortsParams struct {
 	SinceUnix   int64
 	TargetSlots []string
 }
 
-type ListActivityPowerSamplesRow struct {
-	TargetSlot     string
-	WorkoutID      int64
-	StartedAtUnix  int64
-	RecordedAtUnix int64
-	PowerWatts     sql.NullFloat64
+type ListActivityBestEffortsRow struct {
+	StartedAtUnix         int64
+	MaxHeartRateBpm       sql.NullFloat64
+	ThresholdHeartRateBpm sql.NullFloat64
+	ThresholdPowerWatts   sql.NullFloat64
 }
 
-func (q *Queries) ListActivityPowerSamples(ctx context.Context, arg ListActivityPowerSamplesParams) ([]ListActivityPowerSamplesRow, error) {
-	query := listActivityPowerSamples
+func (q *Queries) ListActivityBestEfforts(ctx context.Context, arg ListActivityBestEffortsParams) ([]ListActivityBestEffortsRow, error) {
+	query := listActivityBestEfforts
 	var queryParams []any
 	queryParams = append(queryParams, arg.SinceUnix)
 	if len(arg.TargetSlots) > 0 {
@@ -125,15 +185,14 @@ func (q *Queries) ListActivityPowerSamples(ctx context.Context, arg ListActivity
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListActivityPowerSamplesRow{}
+	items := []ListActivityBestEffortsRow{}
 	for rows.Next() {
-		var i ListActivityPowerSamplesRow
+		var i ListActivityBestEffortsRow
 		if err := rows.Scan(
-			&i.TargetSlot,
-			&i.WorkoutID,
 			&i.StartedAtUnix,
-			&i.RecordedAtUnix,
-			&i.PowerWatts,
+			&i.MaxHeartRateBpm,
+			&i.ThresholdHeartRateBpm,
+			&i.ThresholdPowerWatts,
 		); err != nil {
 			return nil, err
 		}
@@ -148,61 +207,35 @@ func (q *Queries) ListActivityPowerSamples(ctx context.Context, arg ListActivity
 	return items, nil
 }
 
-const listActivitySensorSamples = `-- name: ListActivitySensorSamples :many
-SELECT r.target_slot, r.workout_id, a.started_at_unix, r.recorded_at_unix, r.heart_rate_bpm, r.power_watts
-FROM activity_records AS r
-JOIN activities AS a ON a.target_slot = r.target_slot AND a.workout_id = r.workout_id
-WHERE a.started_at_unix >= ?1
-  AND r.target_slot IN (/*SLICE:target_slots*/?)
-  AND (r.heart_rate_bpm IS NOT NULL OR r.power_watts IS NOT NULL)
-ORDER BY r.target_slot, r.workout_id, r.record_index
+const listActivityEffortSamples = `-- name: ListActivityEffortSamples :many
+SELECT recorded_at_unix, heart_rate_bpm, power_watts
+FROM activity_records
+WHERE target_slot = ?1 AND workout_id = ?2
+  AND (heart_rate_bpm IS NOT NULL OR power_watts IS NOT NULL)
+ORDER BY record_index
 `
 
-type ListActivitySensorSamplesParams struct {
-	SinceUnix   int64
-	TargetSlots []string
+type ListActivityEffortSamplesParams struct {
+	TargetSlot string
+	WorkoutID  int64
 }
 
-type ListActivitySensorSamplesRow struct {
-	TargetSlot     string
-	WorkoutID      int64
-	StartedAtUnix  int64
+type ListActivityEffortSamplesRow struct {
 	RecordedAtUnix int64
 	HeartRateBpm   sql.NullFloat64
 	PowerWatts     sql.NullFloat64
 }
 
-// The scalar bound before the slice, as ListActivityRides does: sqlc numbers a
-// parameter that follows an expanded slice by its source position, which is no
-// longer the position it binds at.
-func (q *Queries) ListActivitySensorSamples(ctx context.Context, arg ListActivitySensorSamplesParams) ([]ListActivitySensorSamplesRow, error) {
-	query := listActivitySensorSamples
-	var queryParams []any
-	queryParams = append(queryParams, arg.SinceUnix)
-	if len(arg.TargetSlots) > 0 {
-		for _, v := range arg.TargetSlots {
-			queryParams = append(queryParams, v)
-		}
-		query = strings.Replace(query, "/*SLICE:target_slots*/?", strings.Repeat(",?", len(arg.TargetSlots))[1:], 1)
-	} else {
-		query = strings.Replace(query, "/*SLICE:target_slots*/?", "NULL", 1)
-	}
-	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+func (q *Queries) ListActivityEffortSamples(ctx context.Context, arg ListActivityEffortSamplesParams) ([]ListActivityEffortSamplesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listActivityEffortSamples, arg.TargetSlot, arg.WorkoutID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListActivitySensorSamplesRow{}
+	items := []ListActivityEffortSamplesRow{}
 	for rows.Next() {
-		var i ListActivitySensorSamplesRow
-		if err := rows.Scan(
-			&i.TargetSlot,
-			&i.WorkoutID,
-			&i.StartedAtUnix,
-			&i.RecordedAtUnix,
-			&i.HeartRateBpm,
-			&i.PowerWatts,
-		); err != nil {
+		var i ListActivityEffortSamplesRow
+		if err := rows.Scan(&i.RecordedAtUnix, &i.HeartRateBpm, &i.PowerWatts); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -268,7 +301,7 @@ type ListRiderStoppingRidesRow struct {
 	DistanceMetres float64
 }
 
-// The scalar bound before the slices, as ListActivitySensorSamples does.
+// The scalar bound before the slices, as ListActivityBestEfforts does.
 func (q *Queries) ListRiderStoppingRides(ctx context.Context, arg ListRiderStoppingRidesParams) ([]ListRiderStoppingRidesRow, error) {
 	query := listRiderStoppingRides
 	var queryParams []any
@@ -309,6 +342,37 @@ func (q *Queries) ListRiderStoppingRides(ctx context.Context, arg ListRiderStopp
 		return nil, err
 	}
 	return items, nil
+}
+
+const upsertActivityBestEfforts = `-- name: UpsertActivityBestEfforts :exec
+INSERT INTO activity_best_efforts (
+  target_slot, workout_id, efforts_version, max_heart_rate_bpm, threshold_heart_rate_bpm, threshold_power_watts
+) VALUES (?, ?, ?, ?, ?, ?)
+ON CONFLICT(target_slot, workout_id) DO UPDATE SET efforts_version = excluded.efforts_version,
+  max_heart_rate_bpm = excluded.max_heart_rate_bpm,
+  threshold_heart_rate_bpm = excluded.threshold_heart_rate_bpm,
+  threshold_power_watts = excluded.threshold_power_watts
+`
+
+type UpsertActivityBestEffortsParams struct {
+	TargetSlot            string
+	WorkoutID             int64
+	EffortsVersion        int64
+	MaxHeartRateBpm       sql.NullFloat64
+	ThresholdHeartRateBpm sql.NullFloat64
+	ThresholdPowerWatts   sql.NullFloat64
+}
+
+func (q *Queries) UpsertActivityBestEfforts(ctx context.Context, arg UpsertActivityBestEffortsParams) error {
+	_, err := q.db.ExecContext(ctx, upsertActivityBestEfforts,
+		arg.TargetSlot,
+		arg.WorkoutID,
+		arg.EffortsVersion,
+		arg.MaxHeartRateBpm,
+		arg.ThresholdHeartRateBpm,
+		arg.ThresholdPowerWatts,
+	)
+	return err
 }
 
 const upsertRiderCredential = `-- name: UpsertRiderCredential :exec

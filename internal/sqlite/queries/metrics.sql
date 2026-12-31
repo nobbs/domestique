@@ -143,7 +143,7 @@ ORDER BY a.started_at_unix;
 -- targets, so the curve covers exactly the rides the timeline beside it does. The
 -- fold to a curve is done in Go: an aggregate here would leave sqlc with no
 -- type to scan into, and a rider's ninety days is a hundred rows of six floats.
--- The scalar bound before the slice, as ListActivitySensorSamples does.
+-- The scalar bound before the slice, as ListActivityBestEfforts does.
 -- name: ListPowerBests :many
 SELECT m.best_power_5s, m.best_power_30s, m.best_power_60s,
   m.best_power_300s, m.best_power_1200s, m.best_power_3600s

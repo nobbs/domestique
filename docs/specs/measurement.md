@@ -744,6 +744,14 @@ empty for a rider with no profile at all — who is exactly the rider a threshol
 is suggested to. Every suggestion is therefore worked out from the stored
 samples, the ramp-test estimate below included.
 
+**When it is worked out.** Each ride's own best efforts are worked out once, in
+the transaction that stores its samples, and kept in `activity_best_efforts`
+whether or not the rider has a profile. A suggestion is the best of them across
+the window, so a read never rescans the samples. A ride with samples but no
+current row — one stored before the table existed, or by an earlier method — has
+its row worked out by the first read that needs it
+(`internal/sqlite/best_efforts.go`).
+
 Where the suggestion is the twenty-minute estimate, it and the curve's point can
 differ only while a ride's samples are stored and its derivation is still owed.
 Where a ramp reading wins, they differ for good: the curve holds durations, and
