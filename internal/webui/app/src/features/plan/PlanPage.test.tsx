@@ -643,10 +643,10 @@ describe("PlanPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Route type" }));
     act(() => vi.advanceTimersByTime(0));
     fireEvent.click(screen.getByRole("menuitem", { name: "Gravel" }));
+    // Only an edit to the route clears it: the figures no longer describe the plan.
+    expect(screen.queryByText(/Tracing stopped before/)).not.toBeInTheDocument();
     act(() => vi.advanceTimersByTime(300));
     expect(screen.queryByTestId("plan-copied-route-deviations")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
-    expect(screen.queryByText(/Tracing stopped before/)).not.toBeInTheDocument();
   });
 
   it("pauses tracing while the routing engine is busy and resumes where it stopped", async () => {
@@ -737,6 +737,23 @@ describe("PlanPage", () => {
       expect(preview.mock.calls[1]?.[0].data.waypoints).toHaveLength(3);
     });
 
+    it("greys out the old figures, and leaves saying why to the busy bar", async () => {
+      preview.mockImplementationOnce(straightRouter);
+      preview.mockImplementation(turnAway);
+      renderPage(twoPoints);
+      await act(async () => {});
+      act(() => vi.advanceTimersByTime(300));
+
+      fireEvent.click(screen.getByRole("button", { name: "Reverse" }));
+      act(() => vi.advanceTimersByTime(1_000));
+
+      expect(screen.getByText("Routing engine busy")).toBeInTheDocument();
+      expect(screen.queryByText(/Calculating/)).not.toBeInTheDocument();
+      expect(screen.getByLabelText("Planned route summary").parentElement).toHaveClass(
+        "opacity-40",
+      );
+    });
+
     it("does not ask again for waypoints that cannot be routed", async () => {
       preview.mockImplementation(
         (_variables: unknown, callbacks: { onError: (error: Error) => void }) =>
@@ -748,6 +765,175 @@ describe("PlanPage", () => {
 
       expect(preview).toHaveBeenCalledTimes(1);
       expect(screen.getByText("Preview unavailable")).toBeInTheDocument();
+    });
+  });
+
+  describe("while a route is being recalculated", () => {
+    const answers: Array<() => void> = [];
+    /** A router that answers only when told to, with a route `metres` long. */
+    const slowRouter = (metres: () => number) => (variables: unknown, callbacks: unknown) => {
+      answers.push(() =>
+        straightRouter(variables as Parameters<typeof straightRouter>[0], {
+          onSuccess: (value) => {
+            const { data } = value as { data: { geometry: { coordinates: number[][] } } };
+            // A longer route bends once more, so its line differs too.
+            const detour = metres() === 10_000 ? [] : [[8.1, 49.2]];
+            const coordinates = [...data.geometry.coordinates, ...detour];
+            (callbacks as Parameters<typeof straightRouter>[1]).onSuccess({
+              data: {
+                ...data,
+                geometry: { ...data.geometry, coordinates },
+                distanceMetres: metres(),
+              },
+            });
+          },
+        }),
+      );
+    };
+    const answer = () => act(() => answers.splice(0).forEach((send) => void send()));
+    const figures = () => screen.getByLabelText("Planned route summary").parentElement;
+    const chooseGravel = () => {
+      fireEvent.click(screen.getByRole("button", { name: "Route type" }));
+      act(() => vi.advanceTimersByTime(0));
+      fireEvent.click(screen.getByRole("menuitem", { name: "Gravel" }));
+    };
+    let metres = 10_000;
+    const drawRoute = () => {
+      answers.length = 0;
+      metres = 10_000;
+      preview.mockImplementation(slowRouter(() => metres));
+      renderPage();
+      fireEvent.click(screen.getByRole("button", { name: "Plan route map" }));
+      mapPoint.value = { longitude: 8.1, latitude: 49.1 };
+      fireEvent.click(screen.getByRole("button", { name: "Plan route map" }));
+      act(() => vi.advanceTimersByTime(300));
+      answer();
+    };
+
+    it("says so after a profile switch, greys out the old figures, then tells what changed", () => {
+      drawRoute();
+      expect(screen.getByText("Trekking route updated")).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(4_000));
+      expect(screen.queryByText(/route updated/)).not.toBeInTheDocument();
+
+      chooseGravel();
+      act(() => vi.advanceTimersByTime(499));
+      expect(screen.queryByText(/Calculating/)).not.toBeInTheDocument();
+      expect(figures()).not.toHaveClass("opacity-40");
+      act(() => vi.advanceTimersByTime(1));
+      expect(screen.getByText("Calculating gravel route…")).toBeInTheDocument();
+      expect(figures()).toHaveClass("opacity-40");
+
+      metres = 11_500;
+      answer();
+      expect(screen.getByText("Gravel route updated")).toBeInTheDocument();
+      expect(screen.getByText(/1\.5 km longer/)).toBeInTheDocument();
+      expect(figures()).not.toHaveClass("opacity-40");
+    });
+
+    it("confirms an answer that changed nothing, and never shows a spinner for a fast one", () => {
+      drawRoute();
+      act(() => vi.advanceTimersByTime(4_000));
+
+      chooseGravel();
+      act(() => vi.advanceTimersByTime(350));
+      answer();
+      expect(screen.queryByText(/Calculating/)).not.toBeInTheDocument();
+      expect(screen.getByText(/same as before/)).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(4_000));
+      expect(screen.queryByText(/Gravel route/)).not.toBeInTheDocument();
+    });
+
+    it("takes the old message away at once, but never flashes a spinner between fast answers", () => {
+      drawRoute();
+      for (let edit = 0; edit < 3; edit++) {
+        act(() => vi.advanceTimersByTime(1_000));
+        expect(screen.getByText("Trekking route updated")).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Reverse" }));
+        expect(screen.queryByText(/route updated/)).not.toBeInTheDocument();
+        act(() => vi.advanceTimersByTime(450));
+        expect(screen.queryByText(/Calculating/)).not.toBeInTheDocument();
+        expect(figures()).not.toHaveClass("opacity-40");
+        answer();
+      }
+    });
+
+    it("replaces the alert of a failed preview once the plan is edited again", () => {
+      drawRoute();
+      preview.mockImplementationOnce(
+        (_variables: unknown, callbacks: { onError: (error: Error) => void }) =>
+          callbacks.onError(new ApiError(502, "routing_failed", "could not route")),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Reverse" }));
+      act(() => vi.advanceTimersByTime(600));
+      expect(screen.getByText("Preview unavailable")).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "Reverse" }));
+      act(() => vi.advanceTimersByTime(500));
+      expect(screen.queryByText("Preview unavailable")).not.toBeInTheDocument();
+      expect(screen.getByText("Calculating trekking route…")).toBeInTheDocument();
+      answer();
+      expect(screen.getByText("Trekking route updated")).toBeInTheDocument();
+    });
+
+    it("clears a finished trace's summary out of the bar's way once the route is edited", async () => {
+      preview.mockImplementation(straightRouter);
+      renderPage(cornerCopy);
+      await act(async () => {});
+      for (let step = 0; step < 20 && screen.queryByText(/Tracing the copied route/); step++) {
+        act(() => vi.runOnlyPendingTimers());
+      }
+      fireEvent.change(screen.getByLabelText("Plan name"), { target: { value: "Renamed" } });
+      expect(screen.getByText("3 wp")).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "Reverse" }));
+      expect(screen.queryByText("3 wp")).not.toBeInTheDocument();
+    });
+
+    it("keeps quiet about an opened plan whose route comes back as stored", async () => {
+      answers.length = 0;
+      preview.mockImplementation(slowRouter(() => 10_000));
+      openedPlan.value = {
+        isPending: false,
+        isError: false,
+        data: {
+          data: {
+            id: 7,
+            version: 1,
+            name: "Stored",
+            profile: "trekking",
+            cues: false,
+            published: false,
+            waypoints: [
+              { longitude: 8, latitude: 49 },
+              { longitude: 8.1, latitude: 49.1 },
+            ],
+            geometry: {
+              type: "LineString",
+              coordinates: [
+                [8, 49],
+                [8.1, 49.1],
+              ],
+            },
+            distanceMetres: 10_000,
+            ascentMetres: 0,
+          },
+        },
+      };
+      renderPage("/plan/7");
+      await act(async () => {});
+      act(() => vi.advanceTimersByTime(300));
+      expect(answers).toHaveLength(1);
+      answer();
+      expect(screen.queryByText(/route updated/)).not.toBeInTheDocument();
+
+      // Neither a new name nor turn cues calculate anything.
+      fireEvent.change(screen.getByLabelText("Plan name"), { target: { value: "Renamed" } });
+      expect(screen.queryByText(/route updated/)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: /Turn cues/ }));
+      act(() => vi.advanceTimersByTime(300));
+      expect(answers).toHaveLength(0);
+      expect(screen.queryByText(/route updated/)).not.toBeInTheDocument();
     });
   });
 

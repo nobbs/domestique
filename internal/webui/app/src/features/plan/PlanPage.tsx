@@ -69,6 +69,7 @@ import { boxAround, LOCATION_ZOOM, useStartupLocation } from "../../lib/startupL
 import { type SurfaceSummary, summariseSurface } from "../../lib/surface";
 import { resolvesDark, useThemeChoice } from "../../lib/theme";
 import { useEscapeKey } from "../../lib/useEscapeKey";
+import { cn } from "../../lib/utils";
 import { ElevationProfile } from "../routes/ElevationProfile";
 import { GroundRibbon } from "../routes/GroundRibbon";
 import { RouteOverlay } from "../routes/RouteOverlay";
@@ -101,6 +102,13 @@ import {
   type TraceSummary,
   unwrapped,
 } from "./planner";
+import {
+  changesFigures,
+  type RouteChange,
+  RouteProgressBar,
+  routeChange,
+  useRouteProgress,
+} from "./RouteProgress";
 import { provisionalLegs, RouteTransition, routedLegs, samePlace } from "./RouteTransition";
 import { TraceFinished, type TracePause, TraceStatus } from "./TraceStatus";
 
@@ -619,7 +627,10 @@ function PlannerDock({
   line,
   activeMetres,
   onActiveChange,
+  stale,
 }: {
+  /** Whether what is shown belongs to an older route than the one being calculated. */
+  stale: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   preview: PlanRoutePreview | null;
@@ -648,7 +659,9 @@ function PlannerDock({
       <Tabs.Root value={showing} onValueChange={(next) => setStop(next as "profile" | "ground")}>
         <div className="flex items-center justify-between gap-3">
           {preview ? (
-            <PlanFigures preview={preview} />
+            <div className={cn("transition-opacity", stale && "opacity-40")}>
+              <PlanFigures preview={preview} />
+            </div>
           ) : (
             <span className="font-medium text-sm">Elevation</span>
           )}
@@ -684,7 +697,7 @@ function PlannerDock({
           </div>
         </div>
         {open ? (
-          <>
+          <div className={cn("transition-opacity", stale && "opacity-40")}>
             <Tabs.Panel value="profile">
               <ElevationProfile
                 title="Planned route elevation"
@@ -698,7 +711,7 @@ function PlannerDock({
                 <GroundStop surface={surface} line={line} walkedMetres={pushingMetres(preview)} />
               </Tabs.Panel>
             )}
-          </>
+          </div>
         ) : null}
       </Tabs.Root>
     </section>
@@ -728,6 +741,11 @@ export function PlanPage() {
   const [preview, setPreview] = useState<PlanRoutePreview | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [engineBusy, setEngineBusy] = useState<EngineBusyState | null>(null);
+  // Whether the shown route answers an older request than the plan now makes, and what the last answer changed.
+  const [outdated, setOutdated] = useState(false);
+  const [change, setChange] = useState<RouteChange | null>(null);
+  const untouched = useRef(true);
+  untouched.current = state.past.length === 0 && state.future.length === 0;
   const [saveError, setSaveError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [activeMetres, setActiveMetres] = useState<number | null>(null);
@@ -823,6 +841,14 @@ export function PlanPage() {
     if (next.waypoints !== state.waypoints || next.avoid !== state.avoid) {
       cameraTaken.current = true;
     }
+    // A finished trace's summary describes the route as traced, and covers the bars over the map.
+    if (
+      next.waypoints !== state.waypoints ||
+      next.avoid !== state.avoid ||
+      next.profile !== state.profile
+    ) {
+      setTraceSummary(null);
+    }
     dispatch(action);
   };
   const [copiedRouteShown, setCopiedRouteShown] = useState(true);
@@ -901,6 +927,8 @@ export function PlanPage() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: previewRetry is read nowhere in the body; it asks again for the same waypoints once the engine was busy.
   useEffect(() => {
     setEngineBusy(null);
+    setChange(null);
+    setOutdated(false);
     if (planId !== null && !loadedPlan) {
       request.current += 1;
       return;
@@ -914,7 +942,11 @@ export function PlanPage() {
       return;
     }
     hydrating.current = false;
+    setOutdated(true);
+    setPreviewError(null);
     const current = ++request.current;
+    // An opened or just saved plan is asked for again too: only worth a word if its figures moved.
+    const quiet = untouched.current;
     const requested = state.waypoints;
     let timeout: number | undefined;
     const ask = (retries: number) => {
@@ -933,6 +965,14 @@ export function PlanPage() {
                 pending.current ||
                   JSON.stringify(response.data.geometry) !==
                     JSON.stringify(previewRef.current?.geometry),
+              );
+              setOutdated(false);
+              const changed = routeChange(previewRef.current, response.data);
+              // A trace reports its own end.
+              setChange(
+                trace.current !== null || (quiet && !changed.first && !changesFigures(changed))
+                  ? null
+                  : changed,
               );
               setPreview(response.data);
               setRoutedFor(requested);
@@ -1184,6 +1224,8 @@ export function PlanPage() {
     });
     setFocusId(state.nextWaypointID);
   };
+  const progress = useRouteProgress(outdated && !tracing, change);
+  const stale = progress?.phase === "updating";
   const saving = create.isPending || replace.isPending;
   const deletePlan = async () => {
     if (planId === null || !loadedPlan) {
@@ -1519,6 +1561,9 @@ export function PlanPage() {
           {traceSummary && !tracing ? (
             <TraceFinished summary={traceSummary} onDismiss={() => setTraceSummary(null)} />
           ) : null}
+          {progress && engineBusy === null && previewError === null ? (
+            <RouteProgressBar progress={progress} profile={state.profile} />
+          ) : null}
           {engineBusy ? (
             <EngineBusy {...engineBusy} onRetry={() => setPreviewRetry((retry) => retry + 1)} />
           ) : null}
@@ -1537,6 +1582,7 @@ export function PlanPage() {
         <PlannerDock
           open={dockOpen}
           onOpenChange={setDockOpen}
+          stale={stale}
           preview={preview}
           profile={profile}
           line={line}
@@ -1557,6 +1603,7 @@ export function PlanPage() {
         saveError={saveError}
         focusId={focusId}
         routedFor={routedFor}
+        stale={stale}
         {...(loadedPlan?.turnCount === undefined ? {} : { turnCount: loadedPlan.turnCount })}
         onSave={(published) => void save(published)}
         onDelete={() => void deletePlan()}

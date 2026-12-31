@@ -345,7 +345,7 @@ function AvoidDrawer({
   );
 }
 
-function RouteFigures({ preview }: { preview: PlanRoutePreview }) {
+function RouteFigures({ preview, stale }: { preview: PlanRoutePreview; stale: boolean }) {
   const figure = (icon: typeof IconRoute, label: string, value: string) => {
     const Icon = icon;
     return (
@@ -359,7 +359,12 @@ function RouteFigures({ preview }: { preview: PlanRoutePreview }) {
   };
 
   return (
-    <dl className="mb-3 grid grid-cols-3 gap-2 rounded-lg bg-[color-mix(in_oklab,var(--ink-2)_7%,transparent)] px-3 py-2 text-center">
+    <dl
+      className={cn(
+        "mb-3 grid grid-cols-3 gap-2 rounded-lg bg-[color-mix(in_oklab,var(--ink-2)_7%,transparent)] px-3 py-2 text-center transition-opacity",
+        stale && "opacity-40",
+      )}
+    >
       {figure(IconRoute, "Distance", formatDistance(preview.distanceMetres))}
       {figure(IconMountain, "Climb", formatAscent(preview.ascentMetres))}
       {figure(
@@ -422,6 +427,8 @@ export interface PlannerSidebarProps {
   focusId?: number | null;
   /** The waypoints `preview` was routed for; a row it no longer describes shows no distance. */
   routedFor?: PlannerState["waypoints"] | null;
+  /** Whether `preview` is an older route than the one being calculated, so its figures step back. */
+  stale?: boolean;
   onSave: (published: boolean) => void;
   onDelete?: () => void;
   onHighlight?: (run: HiddenRun | null) => void;
@@ -443,6 +450,7 @@ export function PlannerSidebar({
   turnCount,
   focusId = null,
   routedFor,
+  stale = false,
   onSave,
   onDelete = () => {},
   onHighlight = () => {},
@@ -601,7 +609,7 @@ export function PlannerSidebar({
             }
           }}
         >
-          {preview && count > 1 ? <RouteFigures preview={preview} /> : null}
+          {preview && count > 1 ? <RouteFigures preview={preview} stale={stale} /> : null}
           <div className="flex flex-wrap gap-1.5 pb-3">
             <DropdownMenu>
               <DropdownMenuTrigger render={<Pill aria-label="Route type" />}>
@@ -783,7 +791,12 @@ export function PlannerSidebar({
                         className={cn("text-sm", focused ? "font-semibold" : undefined)}
                       />
                       {!routed(stateIndex) || progressLabel(preview, stateIndex) === "" ? null : (
-                        <span className="truncate text-[var(--ink-2)] text-xs tabular-nums">
+                        <span
+                          className={cn(
+                            "truncate text-[var(--ink-2)] text-xs tabular-nums transition-opacity",
+                            stale && "opacity-40",
+                          )}
+                        >
                           {progressLabel(preview, stateIndex)}
                         </span>
                       )}
