@@ -76,6 +76,7 @@ func (h *Handler) GetWeather(writer http.ResponseWriter, request *http.Request) 
 
 	series, err := h.weather.Forecast(request.Context(), latitudes, longitudes, from, to)
 	if err != nil {
+		logFailure(request, "reading a forecast failed", err)
 		h.error(writer, http.StatusBadGateway, "provider_unavailable", "the weather provider could not be reached")
 
 		return

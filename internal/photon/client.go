@@ -53,11 +53,29 @@ const (
 )
 
 // Error reports a lookup failure by category and HTTP status alone; it never
-// carries the geocoder's response body.
+// carries the geocoder's response body. A cancelled or expired context stays
+// readable through errors.Is.
 type Error struct {
+	ended    error
 	Category Failure
 	Status   int
 }
+
+// unreachable reports a request that got no answer. Only a context's own
+// sentinel is kept of cause: the rest of it can quote the URL, and with it the
+// coordinate.
+func unreachable(cause error, status int) *Error {
+	failure := &Error{Category: FailureUnreachable, Status: status}
+	for _, ended := range []error{context.Canceled, context.DeadlineExceeded} {
+		if errors.Is(cause, ended) {
+			failure.ended = ended
+		}
+	}
+
+	return failure
+}
+
+func (e *Error) Unwrap() error { return e.ended }
 
 func (e *Error) Error() string {
 	if e.Status == 0 {
@@ -220,7 +238,7 @@ func (c *Client) get(ctx context.Context, path string, query url.Values) (body [
 
 	response, err := c.client.Do(request)
 	if err != nil {
-		return nil, 0, &Error{Category: FailureUnreachable}
+		return nil, 0, unreachable(err, 0)
 	}
 	defer func() {
 		err = errors.Join(err, response.Body.Close())
@@ -240,7 +258,7 @@ func (c *Client) get(ctx context.Context, path string, query url.Values) (body [
 
 	body, readErr := io.ReadAll(io.LimitReader(response.Body, maximumBodyBytes+1))
 	if readErr != nil {
-		return nil, status, &Error{Category: FailureUnreachable, Status: status}
+		return nil, status, unreachable(readErr, status)
 	}
 	if len(body) > maximumBodyBytes {
 		return nil, status, &Error{Category: FailureResponse, Status: status}
@@ -261,7 +279,7 @@ func (c *Client) pace(ctx context.Context) error {
 		defer timer.Stop()
 		select {
 		case <-ctx.Done():
-			return &Error{Category: FailureUnreachable}
+			return unreachable(ctx.Err(), 0)
 		case <-timer.C:
 		}
 	}

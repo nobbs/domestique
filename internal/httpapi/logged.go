@@ -1,6 +1,8 @@
 package httpapi
 
 import (
+	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -23,6 +25,8 @@ func (h *Handler) logged(next http.Handler) http.Handler {
 		var level slog.Level
 		var message string
 		switch {
+		case recorder.status >= http.StatusInternalServerError && abandoned(request):
+			level, message = slog.LevelDebug, "request abandoned"
 		case recorder.status >= http.StatusInternalServerError:
 			level, message = slog.LevelError, "request failed"
 		case duration > slowRequest:
@@ -41,16 +45,33 @@ func (h *Handler) logged(next http.Handler) http.Handler {
 	})
 }
 
+// abandoned reports a request whose browser is no longer waiting. Whatever then
+// failed did so because the request was cancelled, and nobody read the answer.
+func abandoned(request *http.Request) bool {
+	return errors.Is(request.Context().Err(), context.Canceled)
+}
+
+// logFailure reports why a request failed, unless the browser gave up on it.
+func logFailure(request *http.Request, message string, err error) {
+	if !abandoned(request) {
+		slog.Error(message, "error", err)
+	}
+}
+
 // pathClass is the path with every identifier cut off: the first segment, plus
 // the second under the prefixes whose second segment names a resource kind
-// rather than an instance. "/v1/routes/abc/geometry" becomes "/v1/routes";
-// "/routes/abc/view" becomes "/routes".
+// rather than an instance, and the third under "/v1/settings", which names a
+// section. "/v1/routes/abc/geometry" becomes "/v1/routes"; "/routes/abc/view"
+// becomes "/routes".
 func pathClass(path string) string {
-	segments := strings.SplitN(strings.TrimPrefix(path, "/"), "/", 3)
+	segments := strings.SplitN(strings.TrimPrefix(path, "/"), "/", 4)
 	keep := 1
 	switch segments[0] {
 	case "v1", "auth", "oauth", "account", "admin":
 		keep = 2
+	}
+	if strings.HasPrefix(path, "/v1/settings/") {
+		keep = 3
 	}
 	if len(segments) > keep {
 		segments = segments[:keep]

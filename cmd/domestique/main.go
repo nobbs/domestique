@@ -128,7 +128,7 @@ func run(ctx context.Context) error {
 	) ([]httpapi.WeatherSeries, error) {
 		hourlies, forecastErr := weatherProvider.Forecast(ctx, weatherCoordinates(latitudes, longitudes), from, to)
 		if forecastErr != nil {
-			return nil, forecastErr //nolint:wrapcheck // the httpapi boundary discards the detail rather than reflecting it
+			return nil, forecastErr //nolint:wrapcheck // the adapter names its own failure, which httpapi logs and never reflects
 		}
 
 		return weatherSeriesOf(hourlies), nil

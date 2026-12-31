@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -29,7 +28,7 @@ func (h *Handler) ReversePlace(writer http.ResponseWriter, request *http.Request
 	if err != nil {
 		// The geocoder's own error stays in the log; the coordinate, being
 		// geometry, is logged nowhere.
-		slog.Error("naming a coordinate failed", "error", err)
+		logFailure(request, "naming a coordinate failed", err)
 		h.error(writer, http.StatusBadGateway, codeGeocodingFailed, "the geocoder could not name this coordinate")
 
 		return
@@ -63,7 +62,7 @@ func (h *Handler) SearchPlaces(writer http.ResponseWriter, request *http.Request
 	}
 	matches, err := h.places.Search(request.Context(), query, near)
 	if err != nil {
-		slog.Error("searching for a place failed", "error", err)
+		logFailure(request, "searching for a place failed", err)
 		h.error(writer, http.StatusBadGateway, codeGeocodingFailed, "the geocoder could not search for this place")
 
 		return
@@ -116,7 +115,7 @@ func (h *Handler) SnapPlace(writer http.ResponseWriter, request *http.Request) {
 	}
 	snapLatitude, snapLongitude, moved, err := h.snapper.Snap(request.Context(), latitude, longitude)
 	if err != nil {
-		slog.Error("snapping a waypoint failed", "error", err)
+		logFailure(request, "snapping a waypoint failed", err)
 		h.unavailable(writer)
 
 		return
