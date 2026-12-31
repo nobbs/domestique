@@ -160,13 +160,13 @@ export const status: Status = {
       id: "rider-a",
       authorisation: "authorized",
       convergence: "current",
-      routes: { current: 4, pending: 0 },
+      routes: { current: 4, pending: 0, withheld: 0 },
     },
     {
       id: "rider-b",
       authorisation: "authorized",
       convergence: "lagging",
-      routes: { current: 2, pending: 2 },
+      routes: { current: 2, pending: 2, withheld: 0 },
     },
   ],
   sync: {

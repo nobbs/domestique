@@ -116,6 +116,11 @@ func withSources(settings *staticSettings, sources ...runtimeconfig.Source) *sta
 	return settings
 }
 
+// veloPlannerSource is a library that is read and written to Wahoo.
+func veloPlannerSource() runtimeconfig.Source {
+	return runtimeconfig.Source{Provider: route.ProviderVeloPlanner, BaseURL: "https://veloplanner.example.test"}
+}
+
 // settingsWith is the valid set of settings these tests configure, carrying
 // whichever basemap list the test is about.
 func settingsWith(basemaps []runtimeconfig.Basemap) *staticSettings {
@@ -2357,7 +2362,7 @@ func newHandlerWithTargets(t *testing.T, state State, _ ...string) *Handler {
 			contract:         testContract,
 			Alerts:           &fakeAlerts{},
 			Tasks:            &fakeTasks{},
-			Settings:         settingsWith(testBasemaps()),
+			Settings:         withSources(settingsWith(testBasemaps()), veloPlannerSource()),
 			Sessions:         newFakeSessions(),
 			BrowserOriginURL: testBrowserOriginURL,
 		},
@@ -2377,7 +2382,7 @@ func newHandlerWithLiveSync(t *testing.T, state State, activity SyncActivityStat
 			contract:         testContract,
 			Alerts:           &fakeAlerts{},
 			Tasks:            &fakeTasks{},
-			Settings:         settingsWith(testBasemaps()),
+			Settings:         withSources(settingsWith(testBasemaps()), veloPlannerSource()),
 			Sessions:         newFakeSessions(),
 			BrowserOriginURL: testBrowserOriginURL,
 		},
@@ -3098,9 +3103,15 @@ type fakeTarget struct {
 // revision it is recorded at. Convergence is the comparison of the two tables on
 // exactly these fields.
 type storedStage struct {
+	// provider defaults to VeloPlanner, the library most of these tests hold.
+	provider   route.Provider
 	revision   string
 	routeID    int64
 	stageOrder int
+}
+
+func (s storedStage) library() route.Provider {
+	return cmp.Or(s.provider, route.ProviderVeloPlanner)
 }
 
 // fakeTargetRun is one slot's own last reconciliation.
@@ -3274,7 +3285,7 @@ func (s *fakeState) ForEachSourceStage(
 		return s.sourceStageErr
 	}
 	for _, stage := range s.sourceStages {
-		if err := visit(route.ProviderVeloPlanner, stage.routeID, stage.stageOrder, stage.revision, "hash"); err != nil {
+		if err := visit(stage.library(), stage.routeID, stage.stageOrder, stage.revision, "hash"); err != nil {
 			return err
 		}
 	}
@@ -3291,7 +3302,7 @@ func (s *fakeState) ForEachTargetStage(
 		return s.targetStageErr
 	}
 	for _, stage := range s.targetStages[targetID] {
-		if err := visit(route.ProviderVeloPlanner, stage.routeID, stage.stageOrder, stage.revision, "encoded-hash", 900+stage.routeID); err != nil {
+		if err := visit(stage.library(), stage.routeID, stage.stageOrder, stage.revision, "encoded-hash", 900+stage.routeID); err != nil {
 			return err
 		}
 	}
@@ -3666,6 +3677,54 @@ func TestHandlerCountsARouteTheLibraryNoLongerHasAsPending(t *testing.T) {
 	assert.Equal(t, openapi.TargetRoutes{Current: 1, Pending: 0}, view.Targets[1].Routes)
 	assert.Equal(t, convergenceCurrent, view.Targets[1].Convergence)
 	assert.False(t, view.Converged)
+}
+
+// A library kept off Wahoo is owed to no account, whether it is switched off
+// for Wahoo or not read at all, so it must not hold convergence back.
+func TestHandlerOwesNoTargetALibraryKeptOffWahoo(t *testing.T) {
+	t.Parallel()
+
+	komoot := runtimeconfig.Source{Provider: route.ProviderKomoot, BaseURL: "https://komoot.example.test", Withheld: true}
+	for name, sources := range map[string][]runtimeconfig.Source{
+		"switched off for Wahoo": {veloPlannerSource(), komoot},
+		"not read":               {veloPlannerSource()},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			state := convergenceStateFixture()
+			state.targets = state.targets[:1]
+			state.sourceStages = append(state.sourceStages,
+				storedStage{provider: route.ProviderKomoot, routeID: 70, stageOrder: 1, revision: "r1"},
+				storedStage{provider: route.ProviderLocal, routeID: 80, stageOrder: 1, revision: "r1"},
+			)
+			state.targetStages["rider-a"] = append(state.targetStages["rider-a"],
+				storedStage{provider: route.ProviderLocal, routeID: 80, stageOrder: 1, revision: "r1"})
+			handler := newHandlerWithTargets(t, state, "rider-a")
+			handler.settings = withSources(settingsWith(testBasemaps()), sources...)
+			view := statusOf(t, handler)
+
+			assert.Equal(t, openapi.TargetRoutes{Current: 3, Pending: 0, Withheld: 1}, view.Targets[0].Routes)
+			assert.Equal(t, convergenceCurrent, view.Targets[0].Convergence)
+			assert.True(t, view.Converged)
+		})
+	}
+}
+
+// A copy written before its library was kept off Wahoo is still to be removed,
+// so it is outstanding even though the library holds it at that revision.
+func TestHandlerCountsAWithheldRouteStillOnATargetAsPending(t *testing.T) {
+	t.Parallel()
+
+	state := convergenceStateFixture()
+	state.targets = state.targets[:1]
+	kept := storedStage{provider: route.ProviderKomoot, routeID: 70, stageOrder: 1, revision: "r1"}
+	state.sourceStages = append(state.sourceStages, kept)
+	state.targetStages["rider-a"] = append(state.targetStages["rider-a"], kept)
+	view := statusOf(t, newHandlerWithTargets(t, state, "rider-a"))
+
+	assert.Equal(t, openapi.TargetRoutes{Current: 2, Pending: 1, Withheld: 1}, view.Targets[0].Routes)
+	assert.Equal(t, convergenceLagging, view.Targets[0].Convergence)
 }
 
 // An empty library is nothing owed, not something unknown. It must not read as

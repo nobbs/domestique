@@ -33,7 +33,7 @@ function status(targets: string[] = ["rider-a", "rider-b"]): Status {
       id,
       authorisation: "authorized",
       convergence: "current",
-      routes: { current: 0, pending: 0 },
+      routes: { current: 0, pending: 0, withheld: 0 },
     })),
     sync: {
       state: "idle",

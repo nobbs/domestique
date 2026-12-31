@@ -74,7 +74,10 @@ type APITokenCreated struct {
 
 type TargetRoutes struct {
 	Current int `json:"current"`
+	// Routes still to be written to or removed from the target.
 	Pending int `json:"pending"`
+	// Stored routes of the libraries kept off Wahoo, which no target is owed.
+	Withheld int `json:"withheld"`
 }
 
 type TargetRun struct {

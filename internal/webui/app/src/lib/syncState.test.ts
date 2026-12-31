@@ -25,7 +25,7 @@ function unauthorized(): TargetStatus {
     id: "rider-b",
     authorisation: "not_authorized",
     convergence: "unauthorized",
-    routes: { current: 0, pending: 4 },
+    routes: { current: 0, pending: 4, withheld: 0 },
   };
 }
 
@@ -47,7 +47,7 @@ describe("syncState", () => {
       syncState(
         status({
           state: "running",
-          active: { phase: "targets", targets: 1, routes: { current: 0, pending: 4 } },
+          active: { phase: "targets", targets: 1, routes: { current: 0, pending: 4, withheld: 0 } },
         }),
       ),
     ).toEqual({ label: "Writing to Wahoo", tone: undefined });
@@ -58,7 +58,10 @@ describe("syncState", () => {
   it("says a run has started before it says which half", () => {
     expect(
       syncState(
-        status({ state: "running", active: { targets: 1, routes: { current: 0, pending: 0 } } }),
+        status({
+          state: "running",
+          active: { targets: 1, routes: { current: 0, pending: 0, withheld: 0 } },
+        }),
       ).label,
     ).toBe("Starting");
   });
@@ -72,7 +75,7 @@ describe("syncState", () => {
             phase: "targets",
             startsAt: "2026-08-18T06:45:00Z",
             targets: 1,
-            routes: { current: 0, pending: 4 },
+            routes: { current: 0, pending: 4, withheld: 0 },
           },
         }),
       ).label,

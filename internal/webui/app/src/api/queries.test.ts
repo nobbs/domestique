@@ -227,7 +227,9 @@ describe("a route's query key", () => {
 
 describe("statusQuery", () => {
   it("polls while a run has not finished", () => {
-    expect(intervalWhile({ targets: 1, stages: { current: 0, pending: 1 } })).toBe(2000);
+    expect(intervalWhile({ targets: 1, stages: { current: 0, pending: 1, withheld: 0 } })).toBe(
+      2000,
+    );
   });
 
   it("stops polling once nothing is under way", () => {

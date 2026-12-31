@@ -116,7 +116,7 @@ export const Admin: Story = {
 const RIDER_TARGET = {
   authorisation: "authorized",
   convergence: "current",
-  routes: { current: 12, pending: 0 },
+  routes: { current: 12, pending: 0, withheld: 0 },
 } as const;
 
 /** An admin with other riders to view as, offered under "View as…". */
