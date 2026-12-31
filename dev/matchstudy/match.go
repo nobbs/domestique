@@ -31,21 +31,24 @@ func (c coverage) joint() float64 { return math.Min(c.route, c.ride) }
 
 // coveragesOf is every library route the track came within the corridor of,
 // with both shares, the way activity.RouteMatcher.Match measures them before
-// it applies its band.
-func coveragesOf(track []measure.Coordinate, library *measure.SnapIndex, candidates []activity.RouteCandidate) []coverage {
+// it applies its band. near also counts a route refused for doubling back over
+// road the ride rode once, which has no share to report.
+func coveragesOf(
+	track []measure.Coordinate, library *measure.SnapIndex, candidates []activity.RouteCandidate,
+) (found []coverage, near bool) {
 	if len(track) < 2 || len(candidates) == 0 {
-		return nil
+		return nil, false
 	}
 	onRoute, rideMetres := coveredMetres(track, library, len(candidates))
 	if rideMetres == 0 {
-		return nil
+		return nil, false
 	}
 	rideIndex := measure.NewSnapIndex([][]measure.Coordinate{track}, corridorMetres)
-	var found []coverage
 	for index := range candidates {
 		if onRoute[index] == 0 {
 			continue
 		}
+		near = true
 		covered, routeMetres := coveredMetres(candidates[index].Geometry, rideIndex, 1)
 		if routeMetres == 0 || covered[0] > onRoute[index]*maximumCoverageRatio {
 			continue
@@ -53,7 +56,7 @@ func coveragesOf(track []measure.Coordinate, library *measure.SnapIndex, candida
 		found = append(found, coverage{candidate: index, route: covered[0] / routeMetres, ride: onRoute[index] / rideMetres})
 	}
 
-	return found
+	return found, near
 }
 
 // winner is the route a band would record for a ride, ordered the way

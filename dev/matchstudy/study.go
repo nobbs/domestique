@@ -23,6 +23,7 @@ type ride struct {
 	track      []measure.Coordinate
 	coverages  []coverage
 	production activity.RouteMatch
+	near       bool // came within the corridor of some route
 	matched    bool
 }
 
@@ -91,11 +92,24 @@ func study(ctx context.Context, store *sqlite.Store, target string, bands []floa
 		return nil, fmt.Errorf("reading stored matches: %w", err)
 	}
 
+	// The matcher reads only rides whose samples are stored; one later marked
+	// unreadable keeps its old samples and is not matched.
+	recorded, err := store.RecordedRides(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("listing recorded rides: %w", err)
+	}
+	readable := make(map[int64]bool, len(recorded))
+	for index := range recorded {
+		if recorded[index].TargetID == target {
+			readable[recorded[index].WorkoutID] = true
+		}
+	}
+
 	result := &report{candidates: candidates, bands: bands, storedMatches: len(stored)}
 	library := measure.NewSnapIndex(geometries(candidates), corridorMetres)
 	matcher := activity.NewRouteMatcher(candidates)
 	for index := range activities {
-		if slices.Contains(wahoo.IndoorWorkoutTypes(), activities[index].TypeID) {
+		if slices.Contains(wahoo.IndoorWorkoutTypes(), activities[index].TypeID) || !readable[activities[index].ID] {
 			continue
 		}
 		points, trackErr := store.ActivityTrack(ctx, target, activities[index].ID)
@@ -110,8 +124,9 @@ func study(ctx context.Context, store *sqlite.Store, target string, bands []floa
 			continue
 		}
 		production, matched := matcher.Match(track)
+		coverages, near := coveragesOf(track, library, candidates)
 		result.rides = append(result.rides, ride{
-			track: track, coverages: coveragesOf(track, library, candidates),
+			track: track, coverages: coverages, near: near,
 			production: production, matched: matched, directions: map[int]activity.Direction{},
 		})
 	}
@@ -194,7 +209,7 @@ func (r *report) String() string {
 // against any one route: both shares held together, and each alone.
 func (r *report) writeUnmatched(b *strings.Builder) {
 	var joint, routeShare, rideShare [len(coverageBins)]int
-	untouched := 0
+	untouched, doubled := 0, 0
 	var joints []float64
 	for index := range r.rides {
 		held := &r.rides[index]
@@ -202,7 +217,11 @@ func (r *report) writeUnmatched(b *strings.Builder) {
 			continue
 		}
 		if len(held.coverages) == 0 {
-			untouched++
+			if held.near {
+				doubled++
+			} else {
+				untouched++
+			}
 			continue
 		}
 		bestJoint, bestRoute, bestRide := 0.0, 0.0, 0.0
@@ -216,8 +235,8 @@ func (r *report) writeUnmatched(b *strings.Builder) {
 		rideShare[binOf(bestRide)]++
 		joints = append(joints, bestJoint)
 	}
-	fmt.Fprintf(b, "\nunmatched rides, best share against any one route (%d came within %.0f m of no route)\n",
-		untouched, corridorMetres)
+	fmt.Fprintf(b, "\nunmatched rides, best share against any one route (%d came within %.0f m of no route, "+
+		"%d only of routes doubling back over road ridden once)\n", untouched, corridorMetres, doubled)
 	fmt.Fprintf(b, "  %-10s %8s %8s %8s\n", "share", "joint", "route", "ride")
 	for index, edge := range coverageBins {
 		upper := 1.0

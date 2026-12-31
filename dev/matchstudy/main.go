@@ -70,8 +70,9 @@ func run(database, target, bandList string) error {
 func parseBands(list string) ([]float64, error) {
 	var bands []float64
 	for field := range strings.SplitSeq(list, ",") {
+		// Asked as a range, so NaN, which no comparison holds for, is refused too.
 		band, err := strconv.ParseFloat(strings.TrimSpace(field), 64)
-		if err != nil || band <= 0 || band > 1 {
+		if err != nil || !(band > 0 && band <= 1) {
 			return nil, fmt.Errorf("-bands: %q is not a share between 0 and 1", field)
 		}
 		bands = append(bands, band)
