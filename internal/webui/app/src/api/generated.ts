@@ -3,11 +3,11 @@
  * Do not edit manually.
  * Domestique API
  * The API contract served by Domestique. JSON property names are camelCase.
- * All routes except `GET /healthz` require the browser session cookie or an
- * API token; state-changing routes also require the same-origin `Origin`
- * header of a browser session. An operation that names its own security
- * without `apiToken` refuses every token, and one that changes state refuses
- * a token that was not created to make changes. The
+ * All routes except `GET /healthz` require the browser session cookie or, on
+ * `/v1/`, an API token; state-changing routes also require the same-origin
+ * `Origin` header of a browser session. An operation admits an API token only
+ * where its own security lists `apiToken`, reads included, and one that
+ * changes state refuses a token that was not created to make changes. The
  * sign-in routes under `/auth/` are browser navigation rather than API
  * operations, and are not described here.
  *
@@ -2419,7 +2419,7 @@ export const getRunTaskArgumentUrl = (name: string, argument: string) => {
 };
 
 /**
- * Starts one attempt of a task over one argument, such as a single target slot. Otherwise identical to running it with none. The `404` is about the task name; an unconfigured argument is the task's own to interpret and is accepted.
+ * Starts one attempt of a task over one argument, such as a single target slot. Otherwise identical to running it with none. The `404` is about the task name; an unconfigured argument is the task's own to interpret and is accepted. No API token may start `sync:clear`.
  * @param name The task's registered name, such as sync or surface:index.
  * @param argument What the attempt is over, such as a target slot name.
  */
@@ -2496,7 +2496,7 @@ export type RunTaskArgumentMutationVariables = {
   argument: string;
 };
 
-/** Starts one attempt of a task over one argument, such as a single target slot. Otherwise identical to running it with none. The `404` is about the task name; an unconfigured argument is the task's own to interpret and is accepted. */
+/** Starts one attempt of a task over one argument, such as a single target slot. Otherwise identical to running it with none. The `404` is about the task name; an unconfigured argument is the task's own to interpret and is accepted. No API token may start `sync:clear`. */
 export const useRunTaskArgument = <
   TError = ErrorType<
     | UnauthorizedResponse

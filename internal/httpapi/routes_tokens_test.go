@@ -123,6 +123,43 @@ func errorCode(t *testing.T, response *httptest.ResponseRecorder) string {
 	return body.Error.Code
 }
 
+// Everything any token may read. An operation added to the contract with
+// apiToken belongs here only by decision.
+var tokenReads = []string{ //nolint:gochecknoglobals // A fixed expectation.
+	"GET /v1/activities",
+	"GET /v1/activities/fitness",
+	"GET /v1/activities/{activityId}/heartRateDistribution",
+	"GET /v1/activities/{activityId}/series/{series}",
+	"GET /v1/activities/{activityId}/splits",
+	"GET /v1/activities/{activityId}/track",
+	"GET /v1/places/reverse",
+	"GET /v1/places/search",
+	"GET /v1/places/snap",
+	"GET /v1/plans",
+	"GET /v1/plans/{planId}",
+	"GET /v1/plans/{planId}/delivery",
+	"GET /v1/providers/{provider}/routes/{routeId}/stages/{stage}",
+	"GET /v1/providers/{provider}/routes/{routeId}/stages/{stage}/geometry",
+	"GET /v1/providers/{provider}/sourceRoutes/{sourceRouteId}/routes/{stageOrder}",
+	"GET /v1/providers/{provider}/sourceRoutes/{sourceRouteId}/routes/{stageOrder}/activities",
+	"GET /v1/providers/{provider}/sourceRoutes/{sourceRouteId}/routes/{stageOrder}/climbs",
+	"GET /v1/providers/{provider}/sourceRoutes/{sourceRouteId}/routes/{stageOrder}/geometry",
+	"GET /v1/routes",
+	"GET /v1/routes/{routeId}/stages/{stage}",
+	"GET /v1/routes/{routeId}/stages/{stage}/geometry",
+	"GET /v1/settings",
+	"GET /v1/settings/rider",
+	"GET /v1/status",
+	"GET /v1/sync/runs",
+	"GET /v1/tasks",
+	"GET /v1/tasks/runs",
+	"GET /v1/weather",
+	"GET /v1/weather-grid/latest",
+	"GET /v1/weather-grid/object",
+	"GET /v1/webui/config",
+	"GET /v1/zwift/worlds/{worldId}/map",
+}
+
 // Everything a writable token may change. An operation added to the contract
 // is closed to tokens until it says otherwise, and has to be added here to be
 // opened: nothing that holds a credential, connects an account, or issues a
@@ -149,8 +186,8 @@ var tokenWrites = []string{ //nolint:gochecknoglobals // A fixed expectation.
 }
 
 // Every operation in the contract, asked with a read-only and with a writable
-// token and no Origin: reads are open to both, writes only to the second and
-// only where listed above, and the rest to neither.
+// token and no Origin: the reads listed above are open to both, the writes
+// listed above to the second, and everything else to neither.
 func TestWhatAnAPITokenMayReach(t *testing.T) {
 	t.Parallel()
 
@@ -167,8 +204,11 @@ func TestWhatAnAPITokenMayReach(t *testing.T) {
 		return response.Code, errorCode(t, response)
 	}
 
-	writes := []string{}
-	for path, operations := range loadOpenAPIContract(t).Paths {
+	document := loadOpenAPIContract(t)
+	assert.Equal(t, []map[string][]string{{sessionScheme: {}}}, document.Security,
+		"an operation that names no security of its own must be closed to tokens")
+	reads, writes := []string{}, []string{}
+	for path, operations := range document.Paths {
 		for name, operation := range operations {
 			method := strings.ToUpper(name)
 			if path == "/healthz" || slices.Contains(operation.Tags, readinessTag) {
@@ -182,13 +222,15 @@ func TestWhatAnAPITokenMayReach(t *testing.T) {
 			case strings.HasPrefix(path, "/oauth/"):
 				assert.Equal(t, http.StatusUnauthorized, readStatus, operationName)
 				assert.Equal(t, http.StatusUnauthorized, writeStatus, operationName)
-			case operationName == "GET /v1/tokens":
-				assert.Equal(t, "token_not_admitted", readCode, operationName)
-				assert.Equal(t, "token_not_admitted", writeCode, operationName)
 			case method == http.MethodGet || method == http.MethodHead:
-				for _, status := range []int{readStatus, writeStatus} {
-					assert.NotContains(t, []int{http.StatusUnauthorized, http.StatusForbidden}, status, operationName)
+				assert.Equal(t, readCode, writeCode, operationName)
+				if readStatus != http.StatusForbidden {
+					assert.NotEqual(t, http.StatusUnauthorized, readStatus, operationName)
+					reads = append(reads, operationName)
+
+					continue
 				}
+				assert.Equal(t, "token_not_admitted", readCode, operationName)
 			default:
 				assert.Equal(t, http.StatusForbidden, readStatus, operationName)
 				assert.Equal(t, "token_read_only", readCode, operationName)
@@ -202,6 +244,8 @@ func TestWhatAnAPITokenMayReach(t *testing.T) {
 			}
 		}
 	}
+	slices.Sort(reads)
+	assert.Equal(t, tokenReads, reads)
 	slices.Sort(writes)
 	assert.Equal(t, tokenWrites, writes)
 }
@@ -228,6 +272,25 @@ func TestTheTokenEndpointsRefuseATokenWithoutTheContract(t *testing.T) {
 	}
 	assert.Empty(t, tokens.created)
 	assert.Empty(t, tokens.revoked)
+}
+
+// Clearing a target is the one deletion no limit bounds, so it takes a person.
+func TestAnAPITokenCannotClearATarget(t *testing.T) {
+	t.Parallel()
+
+	tasks := &fakeTasks{registered: []RegisteredTask{{Name: TaskSyncClear}}}
+	handler := newTokenHandler(t, &fakeTokens{}, newFakeSessions())
+	handler.tasks = tasks
+	for _, target := range []string{
+		"/v1/tasks/sync:clear/run/rider-a", "/v1/tasks/sync:clear/run", "/v1/tasks/sync%3Aclear/run/rider-a",
+	} {
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, tokenRequest(t, http.MethodPost, target, testWriteToken))
+
+		assert.Equal(t, http.StatusForbidden, response.Code, target)
+		assert.Equal(t, "token_not_admitted", errorCode(t, response), target)
+	}
+	assert.Empty(t, tasks.started)
 }
 
 func TestAnAPITokenIsNoBrowserSession(t *testing.T) {

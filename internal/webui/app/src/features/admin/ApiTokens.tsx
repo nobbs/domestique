@@ -47,7 +47,7 @@ const LIFETIMES = [
 ] as const;
 
 const ABOUT =
-  "A token lets a program use this service as you, without signing in. It cannot create or revoke tokens, sign in, act as another rider, or change connected accounts and stored passwords.";
+  "A token lets a program use this service as you, without signing in. It cannot create or revoke tokens, sign in, act as another rider, delete all of a rider's routes from Wahoo at once, or change connected accounts and stored passwords.";
 
 function CreateForm({ onCreated }: { onCreated: (created: ApiTokenCreated) => void }) {
   const id = useId();

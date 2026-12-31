@@ -22,6 +22,7 @@ import (
 )
 
 type openAPIContract struct {
+	Security []map[string][]string                  `yaml:"security"`
 	Paths    map[string]map[string]openAPIOperation `yaml:"paths"`
 	Fallback struct {
 		Status int `yaml:"status"`

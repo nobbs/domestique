@@ -167,8 +167,9 @@ statements live in the linked specs.
   ([configuration.md](docs/specs/configuration.md)).
 - **An API token never reaches a credential**: no token may create or revoke
   tokens, sign in, impersonate, connect or disconnect an account, or write a
-  settings section holding a credential; a read-only one changes nothing. An
-  operation is closed to tokens until the contract lists `apiToken`
+  settings section holding a credential, or start `sync:clear`; a read-only one
+  changes nothing. An operation, reads included, is closed to tokens until the
+  contract lists `apiToken`
   ([service.md](docs/specs/service.md#api-tokens)).
 - **All non-OAuth HTTP is read-only and identity-gated** to a session issued
   for an allowed subject, or on `/v1/` an API token an admin created, apart

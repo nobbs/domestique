@@ -4,18 +4,17 @@ info:
   version: 2.0.0
   description: |
     The API contract served by Domestique. JSON property names are camelCase.
-    All routes except `GET /healthz` require the browser session cookie or an
-    API token; state-changing routes also require the same-origin `Origin`
-    header of a browser session. An operation that names its own security
-    without `apiToken` refuses every token, and one that changes state refuses
-    a token that was not created to make changes. The
+    All routes except `GET /healthz` require the browser session cookie or, on
+    `/v1/`, an API token; state-changing routes also require the same-origin
+    `Origin` header of a browser session. An operation admits an API token only
+    where its own security lists `apiToken`, reads included, and one that
+    changes state refuses a token that was not created to make changes. The
     sign-in routes under `/auth/` are browser navigation rather than API
     operations, and are not described here.
 servers:
   - url: /
 security:
   - session: []
-  - apiToken: []
 x-domestique-unmatched-path:
   status: 404
   content:
@@ -65,6 +64,9 @@ paths:
       tags:
         - browser-api
       operationId: getStatus
+      security:
+        - session: []
+        - apiToken: []
       responses:
         "200":
           description: Current local status.
@@ -179,7 +181,7 @@ paths:
         Starts one attempt of a task over one argument, such as a single target
         slot. Otherwise identical to running it with none. The `404` is about
         the task name; an unconfigured argument is the task's own to interpret
-        and is accepted.
+        and is accepted. No API token may start `sync:clear`.
       parameters:
         - $ref: '#/components/parameters/TaskName'
         - $ref: '#/components/parameters/TaskArgument'
@@ -201,6 +203,9 @@ paths:
       tags:
         - browser-api
       operationId: getTaskRuns
+      security:
+        - session: []
+        - apiToken: []
       description: >-
         What the background activities have been doing, newest first: one page
         of the recorded history, over every task or over one named task.
@@ -243,6 +248,9 @@ paths:
       tags:
         - browser-api
       operationId: getSyncRuns
+      security:
+        - session: []
+        - apiToken: []
       parameters:
         - name: after
           in: query
@@ -275,6 +283,9 @@ paths:
       tags:
         - browser-api
       operationId: getActivities
+      security:
+        - session: []
+        - apiToken: []
       description: >-
         The recorded activities of one target, newest first. A caller reads
         only the target they own; an admin may name any. The window is
@@ -325,6 +336,9 @@ paths:
       tags:
         - browser-api
       operationId: getFitness
+      security:
+        - session: []
+        - apiToken: []
       description: >-
         The rider's fitness, fatigue and form over time: one row per day, on
         both of the scales a ride's load is measured on. Scoped exactly as the
@@ -416,6 +430,9 @@ paths:
       tags:
         - browser-api
       operationId: getActivityTrack
+      security:
+        - session: []
+        - apiToken: []
       description: >-
         One activity's recorded track, as a GeoJSON Feature. A caller reads
         only an activity of the target they own; an admin may name any target.
@@ -458,6 +475,9 @@ paths:
       tags:
         - browser-api
       operationId: getActivitySeries
+      security:
+        - session: []
+        - apiToken: []
       description: >-
         One named series of an activity's recorded samples, indexed 1:1 with
         the coordinates that activity's track is served as. One request names
@@ -509,6 +529,9 @@ paths:
       tags:
         - browser-api
       operationId: getActivitySplits
+      security:
+        - session: []
+        - apiToken: []
       description: >-
         One activity cut into kilometres, in the order they were ridden. Cut by
         the bicycle's own odometer rather than by the distance between recorded
@@ -554,6 +577,9 @@ paths:
       tags:
         - browser-api
       operationId: getActivityHeartRateDistribution
+      security:
+        - session: []
+        - apiToken: []
       description: >-
         How long one activity held each whole heart rate, counted by the same
         rule its time in zones is: each sample stands until the next one, and one
@@ -600,6 +626,9 @@ paths:
       tags:
         - browser-api
       operationId: getRoutes
+      security:
+        - session: []
+        - apiToken: []
       responses:
         "200":
           description: Stored route inventory without geometry.
@@ -618,6 +647,9 @@ paths:
       tags:
         - browser-api
       operationId: getRoute
+      security:
+        - session: []
+        - apiToken: []
       parameters:
         - $ref: '#/components/parameters/Provider'
         - $ref: '#/components/parameters/SourceRouteId'
@@ -644,6 +676,9 @@ paths:
       tags:
         - browser-api
       operationId: getRouteGeometry
+      security:
+        - session: []
+        - apiToken: []
       parameters:
         - $ref: '#/components/parameters/Provider'
         - $ref: '#/components/parameters/SourceRouteId'
@@ -670,6 +705,9 @@ paths:
       tags:
         - browser-api
       operationId: getRouteClimbs
+      security:
+        - session: []
+        - apiToken: []
       description: >-
         The route's sustained climbs in the order they are ridden, each with the
         caller's own attempts at it, quickest first. Scoped exactly as the
@@ -712,6 +750,9 @@ paths:
       tags:
         - browser-api
       operationId: getRouteActivities
+      security:
+        - session: []
+        - apiToken: []
       description: >-
         The rides one target rode on this route, newest first. Scoped exactly
         as the activity list is: a caller reads only the target they own, and
@@ -776,6 +817,9 @@ paths:
   /v1/providers/{provider}/routes/{routeId}/stages/{stage}:
     get:
       operationId: redirectStageRoute
+      security:
+        - session: []
+        - apiToken: []
       parameters:
         - $ref: '#/components/parameters/Provider'
         - $ref: '#/components/parameters/LegacyRouteId'
@@ -796,6 +840,9 @@ paths:
   /v1/providers/{provider}/routes/{routeId}/stages/{stage}/geometry:
     get:
       operationId: redirectStageGeometry
+      security:
+        - session: []
+        - apiToken: []
       parameters:
         - $ref: '#/components/parameters/Provider'
         - $ref: '#/components/parameters/LegacyRouteId'
@@ -840,6 +887,9 @@ paths:
   /v1/routes/{routeId}/stages/{stage}:
     get:
       operationId: redirectLegacyRoute
+      security:
+        - session: []
+        - apiToken: []
       parameters:
         - $ref: '#/components/parameters/LegacyRouteId'
         - $ref: '#/components/parameters/LegacyStage'
@@ -859,6 +909,9 @@ paths:
   /v1/routes/{routeId}/stages/{stage}/geometry:
     get:
       operationId: redirectLegacyGeometry
+      security:
+        - session: []
+        - apiToken: []
       parameters:
         - $ref: '#/components/parameters/LegacyRouteId'
         - $ref: '#/components/parameters/LegacyStage'
@@ -942,6 +995,9 @@ paths:
       tags:
         - browser-api
       operationId: reversePlace
+      security:
+        - session: []
+        - apiToken: []
       description: >-
         What the place at a coordinate is called, for naming a plan's waypoints
         where a pair of coordinates says nothing. Answers an absent name where
@@ -989,6 +1045,9 @@ paths:
       tags:
         - browser-api
       operationId: searchPlaces
+      security:
+        - session: []
+        - apiToken: []
       description: >-
         The places whose name or address matches a query, for adding a plan's
         waypoints by name. Nearest to the given point first where one is
@@ -1045,6 +1104,9 @@ paths:
       tags:
         - browser-api
       operationId: snapPlace
+      security:
+        - session: []
+        - apiToken: []
       description: >-
         The point of the nearest way a planned waypoint lies beside, so a pin
         dropped a little off a road lands on it. Answers the coordinate it was
@@ -1089,6 +1151,9 @@ paths:
       tags:
         - browser-api
       operationId: listPlans
+      security:
+        - session: []
+        - apiToken: []
       description: >-
         Every plan, draft and published, with its summary. Carries no
         geometry: a plan's geometry is served only by its own address.
@@ -1148,6 +1213,9 @@ paths:
       tags:
         - browser-api
       operationId: getPlan
+      security:
+        - session: []
+        - apiToken: []
       parameters:
         - $ref: '#/components/parameters/PlanId'
       responses:
@@ -1246,6 +1314,9 @@ paths:
       tags:
         - browser-api
       operationId: getPlanDelivery
+      security:
+        - session: []
+        - apiToken: []
       description: >-
         Where each connected rider's Wahoo account stands with one plan: the
         current revision held, a write or removal owed, the last push failed,
@@ -1275,6 +1346,9 @@ paths:
       tags:
         - browser-api
       operationId: getSettings
+      security:
+        - session: []
+        - apiToken: []
       responses:
         "200":
           description: The settings in force right now.
@@ -1562,6 +1636,9 @@ paths:
       tags:
         - browser-api
       operationId: getRiderProfile
+      security:
+        - session: []
+        - apiToken: []
       description: >-
         The signed-in rider's own parameters, and what their recent rides
         suggest two of them could be. Answered for the caller's own subject
@@ -1830,6 +1907,9 @@ paths:
       tags:
         - browser-api
       operationId: getWebUIConfig
+      security:
+        - session: []
+        - apiToken: []
       responses:
         "200":
           description: Browser-only runtime configuration.
@@ -1848,6 +1928,9 @@ paths:
       tags:
         - browser-api
       operationId: getWeather
+      security:
+        - session: []
+        - apiToken: []
       parameters:
         - name: point
           in: query
@@ -1884,6 +1967,9 @@ paths:
       tags:
         - browser-api
       operationId: getWeatherGridLatest
+      security:
+        - session: []
+        - apiToken: []
       description: >-
         Relays the model's own capture manifest — its reference time and the
         valid times it currently publishes — from Open-Meteo's spatial data
@@ -1908,6 +1994,9 @@ paths:
       tags:
         - browser-api
       operationId: getWeatherGridObject
+      security:
+        - session: []
+        - apiToken: []
       description: >-
         Relays one .om file's bytes for the run named by referenceTime and
         the hour named by validTime. The browser's own reader decides which
@@ -1964,6 +2053,9 @@ paths:
       # No tag, so Orval never generates a client for it: the browser loads the
       # artwork with an <img>, never through a generated binding.
       operationId: getZwiftWorldMap
+      security:
+        - session: []
+        - apiToken: []
       description: >-
         One Zwift world's published map artwork, relayed from Zwift's CDN
         through this origin. The CDN answers no CORS header, so a browser

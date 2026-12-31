@@ -144,7 +144,7 @@ func (h *Handler) registers(name string) bool {
 // none, stays not found rather than forbidden, so the surface never confirms
 // which targets exist. An admin may name any target, and may leave the argument
 // of those three empty to mean every target; sync:clear has no such meaning and
-// is refused as invalid without one.
+// is refused as invalid without one. No API token may start sync:clear.
 func (h *Handler) RunTask(writer http.ResponseWriter, request *http.Request) {
 	name := request.PathValue("name")
 	if !h.registers(name) {
@@ -161,6 +161,11 @@ func (h *Handler) RunTask(writer http.ResponseWriter, request *http.Request) {
 	}
 	argument := request.PathValue("argument")
 	identity := identityOf(request.Context())
+	if name == TaskSyncClear && identity.Token != nil {
+		h.tokenNotAdmitted(writer)
+
+		return
+	}
 	if name == TaskSyncTarget || name == TaskSyncClear || name == TaskActivityPoll || name == TaskZwiftPoll {
 		if !identity.Admin && argument != identity.Subject {
 			h.notFound(writer)

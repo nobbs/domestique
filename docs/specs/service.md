@@ -275,21 +275,23 @@ created it and nowhere else. Its creator names it and chooses two things:
   method but `GET` and `HEAD`, before the contract is consulted.
 
 What a token may do beyond that is the contract's to say, per operation: one
-that does not list the `apiToken` scheme refuses every token with `403`, so a
-new state-changing operation is closed until it is opened deliberately. No
+that does not list the `apiToken` scheme refuses every token with `403`, reads
+included, so a new operation is closed until it is opened deliberately. No
 token of either kind may:
 
 - list, create or revoke tokens. The router refuses this itself as well, so
   that no contract edit alone lets a token replace itself;
 - sign in, impersonate a rider, or reach anything outside `/v1/`, the Wahoo
   authorisation flow and the browser documents included;
+- start `sync:clear`, the one deletion the per-target limit does not bound. The
+  contract cannot tell one task from another, so the task endpoint refuses it;
 - write a stored credential, disconnect a Wahoo account, or write a settings
   section that carries a credential: the Wahoo application, a source, and the
   notifications. Those sections also name the host their credential is sent
   to, so writing one could hand the credential to another host.
 
 A token that may change things can do the rest of what its admin can: start
-tasks and set their schedules, write plans, reprocess and re-analyse, and write
+every other task and set schedules, write plans, reprocess and re-analyse, and write
 the remaining settings, the empty-source acknowledgement among them. A
 read-only token still reads everything its admin can, geometry and recorded
 rides included.
@@ -1023,11 +1025,12 @@ browser origin described above, and answer 403 without it.
   back; an operator learns of a typo'd target only by the reconciliation it
   never produces.
 
-  `sync:clear` deletes every route this service owns from one target and
-  forgets that target's route mappings. It is the one deletion the per-target
-  deletion limit does not bound, and nothing schedules it. It still deletes only
-  routes carrying an external ID this service issued, and leaves the stored
-  library untouched, so the next reconciliation rebuilds the target.
+  `sync:clear`, which no API token may start, deletes every route this service
+  owns from one target and forgets that target's route mappings. It is the one
+  deletion the per-target deletion limit does not bound, and nothing schedules
+  it. It still deletes only routes carrying an external ID this service issued,
+  and leaves the stored library untouched, so the next reconciliation rebuilds
+  the target.
 - `GET /v1/tasks` (admin-only) lists what this build registers: whether each has a schedule,
   whether that schedule may start it, how many attempts are in flight, and when
   the first scheduled run is due. `GET /v1/tasks/runs` pages what those

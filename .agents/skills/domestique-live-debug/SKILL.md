@@ -139,7 +139,9 @@ api "$ORIGIN/v1/status" | jq .
 its reason in `error.code`: `token_read_only` for a token that may not make
 changes, `token_not_admitted` for an operation no token reaches. Every request
 is logged as `api token request` with the token's id. Never echo the token, and
-never create one yourself.
+never create one yourself. `sync:clear` is closed to tokens because it empties a
+rider's Wahoo account past the deletion limit: ask the user to run it in the app,
+and never start it with a minted session either.
 
 Without a token, or for an operation none reaches, mint an admin session into the
 live database (pre-approved), use it, and revoke it before finishing.
