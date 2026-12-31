@@ -2,6 +2,7 @@ package photon
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strconv"
 	"sync"
@@ -21,11 +22,18 @@ const (
 // has passed, one call goes through as a test while the others wait on it.
 type pause struct {
 	until time.Time
-	// test is open while the test call has no answer yet.
-	test chan struct{}
+	// test is the test call under way, if any.
+	test *testCall
 	// length is the last pause taken, zero once the geocoder answers again.
 	length time.Duration
 	mutex  sync.Mutex
+}
+
+// testCall is what the calls waiting on a test learn of it once done is closed:
+// failure is set where they fail with it.
+type testCall struct {
+	done    chan struct{}
+	failure error
 }
 
 // limited is a call refused for its rate; status is zero where the pause itself
@@ -41,7 +49,7 @@ func (p *pause) admit(ctx context.Context) (test bool, err error) {
 		p.mutex.Lock()
 		remaining, resumed, pending := time.Until(p.until), p.length == 0, p.test
 		if remaining <= 0 && !resumed && pending == nil {
-			p.test = make(chan struct{})
+			p.test = &testCall{done: make(chan struct{})}
 			p.mutex.Unlock()
 
 			return true, nil
@@ -57,7 +65,10 @@ func (p *pause) admit(ctx context.Context) (test bool, err error) {
 		select {
 		case <-ctx.Done():
 			return false, unreachable(ctx.Err(), 0)
-		case <-pending:
+		case <-pending.done:
+			if pending.failure != nil {
+				return false, pending.failure
+			}
 		}
 	}
 }
@@ -93,15 +104,19 @@ func (p *pause) refuse(test bool, asked time.Duration) time.Duration {
 	return time.Until(p.until)
 }
 
-// finish settles the test call. One that got no answer settles nothing, so the
-// next call is the test again.
-func (p *pause) finish(answered bool) {
+// finish settles the test call. One that got no answer leaves the next call to
+// be the test, and fails the calls waiting on it: each taking its turn at a
+// silent geocoder would add a whole timeout to the wait of the ones behind. A
+// test only its own caller abandoned says nothing, so a waiting call takes over.
+func (p *pause) finish(answered bool, err error) {
 	p.mutex.Lock()
 	defer p.mutex.Unlock()
 	if answered {
 		p.length = 0
+	} else if time.Until(p.until) <= 0 && !errors.Is(err, context.Canceled) {
+		p.test.failure = err
 	}
-	close(p.test)
+	close(p.test.done)
 	p.test = nil
 }
 

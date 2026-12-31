@@ -980,18 +980,20 @@ The read-only JSON surface is small:
   category alone. Neither the query nor the point is logged, and nothing
   about a search is cached by the service.
 
-  **Pausing the geocoder.** After Photon
-  answers `429`, neither endpoint asks it anything for as long as its
-  `Retry-After` says, up to a day, or for one minute where it gives no usable
-  time. The first call after that goes through as a test while any others wait
-  for its outcome. An answer returns everything to normal; another `429` pauses
-  for twice as long as before, up to 15 minutes, or for as long as Photon asks
-  where that is longer; no answer, or a `5xx`, leaves the next call to be the
-  test. Calls already sent when a `429` arrives cannot be taken back, but their
-  own refusals do not lengthen the pause as a refused test does. A call refused
-  by a pause is `503` with the code `geocoding_paused` and a `Retry-After` in
-  whole seconds, which the planner waits out before asking for a missing
-  waypoint name again. The pause is held in memory, so a restart ends it.
+  **Pausing the geocoder.** After Photon answers `429`, neither endpoint asks
+  it anything for as long as its `Retry-After` says, up to a day, or for one
+  minute where it gives no usable time. The first call after that goes through
+  as a test while any others wait for its outcome. An answer returns
+  everything to normal; another `429` pauses for twice as long as before, up
+  to 15 minutes, or for as long as Photon asks where that is longer; no
+  answer, or a `5xx`, fails the waiting calls with it and leaves the next new
+  call to be the test. A test only its own caller abandoned passes to a
+  waiting call. Calls already sent when a `429` arrives cannot be taken back,
+  but their own refusals do not lengthen the pause as a refused test does. A
+  call refused by a pause is `503` with the code `geocoding_paused` and a
+  `Retry-After` in whole seconds, which the planner waits out before asking
+  for a missing waypoint name again. The pause is held in memory, so a restart
+  ends it.
 - `GET /v1/weather` returns an hourly forecast for up to 48 repeated `point`
   values, so the page can show a ride's weather without reaching Open-Meteo
   itself. Each `point` is `latitude,longitude,time`: decimal-degree latitude

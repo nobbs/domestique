@@ -245,6 +245,63 @@ func TestATestWithoutAnAnswerLeavesTheNextCallToTest(t *testing.T) {
 	}
 }
 
+// Taking turns at a silent geocoder would hold the last caller for minutes.
+func TestCallsWaitingOnATestThatFailsFailWithIt(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct {
+		outcome reply
+		took    time.Duration
+	}{
+		"never answers":  {outcome: reply{status: http.StatusOK, takes: time.Hour}, took: 10 * time.Second},
+		"unreachable":    {outcome: reply{takes: time.Second}, took: time.Second},
+		"geocoder fault": {outcome: reply{status: http.StatusBadGateway, takes: time.Second}, took: time.Second},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				client, upstream := scripted(t, refused(), test.outcome, named())
+				_, err := client.Reverse(t.Context(), 49, 9)
+				refusedFor(t, err, time.Minute)
+				time.Sleep(time.Minute)
+
+				started := time.Now()
+				failures := reverseAll(t, client, 20)
+
+				assert.Equal(t, test.took, time.Since(started))
+				assert.Equal(t, int64(2), upstream.calls.Load(), "the refusal and one test")
+				for _, failure := range failures {
+					require.Error(t, failure)
+				}
+				_, err = client.Reverse(t.Context(), 49, 9)
+				require.NoError(t, err, "the next new call is the test")
+			})
+		})
+	}
+}
+
+func TestAWaitingCallTakesOverATestItsBrowserAbandoned(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		client, upstream := scripted(t, refused(), reply{status: http.StatusOK, takes: 5 * time.Second}, named())
+		_, err := client.Reverse(t.Context(), 49, 8)
+		refusedFor(t, err, time.Minute)
+		time.Sleep(time.Minute)
+		ctx, cancel := context.WithCancel(t.Context())
+		go func() {
+			_, testErr := client.Reverse(ctx, 49, 8)
+			assert.ErrorIs(t, testErr, context.Canceled)
+		}()
+		synctest.Wait()
+		time.AfterFunc(time.Second, cancel)
+
+		name, err := client.Reverse(t.Context(), 50, 8)
+
+		require.NoError(t, err)
+		assert.Equal(t, "Turmberg", name)
+		assert.Equal(t, int64(3), upstream.calls.Load())
+	})
+}
+
 func TestACallWaitingOnTheTestStopsWhenAbandoned(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

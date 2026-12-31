@@ -268,7 +268,7 @@ func (c *Client) get(ctx context.Context, path string, query url.Values) (body [
 	}
 	answered := false
 	if test {
-		defer func() { c.pause.finish(answered) }()
+		defer func() { c.pause.finish(answered, err) }()
 	}
 	if waitErr := c.pace(ctx); waitErr != nil {
 		return nil, 0, waitErr
