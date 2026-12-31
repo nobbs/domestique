@@ -11145,6 +11145,11 @@ export type getWeatherGridObjectResponse502 = {
   status: 502;
 };
 
+export type getWeatherGridObjectResponse503 = {
+  data: UnavailableResponse;
+  status: 503;
+};
+
 export type getWeatherGridObjectResponseSuccess = (
   | getWeatherGridObjectResponse200
   | getWeatherGridObjectResponse206
@@ -11156,6 +11161,7 @@ export type getWeatherGridObjectResponseError = (
   | getWeatherGridObjectResponse401
   | getWeatherGridObjectResponse403
   | getWeatherGridObjectResponse502
+  | getWeatherGridObjectResponse503
 ) & {
   headers: Headers;
 };
@@ -11202,6 +11208,7 @@ export const getGetWeatherGridObjectQueryKey = (params?: GetWeatherGridObjectPar
       | UnauthorizedResponse
       | ForbiddenResponse
       | ProviderUnavailableResponse
+      | UnavailableResponse
     >
   >;
 };
@@ -11209,7 +11216,11 @@ export const getGetWeatherGridObjectQueryKey = (params?: GetWeatherGridObjectPar
 export const getGetWeatherGridObjectQueryOptions = <
   TData = Awaited<ReturnType<typeof getWeatherGridObject>>,
   TError = ErrorType<
-    InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse
+    | InvalidRequestResponse
+    | UnauthorizedResponse
+    | ForbiddenResponse
+    | ProviderUnavailableResponse
+    | UnavailableResponse
   >,
 >(
   params: GetWeatherGridObjectParams,
@@ -11238,14 +11249,22 @@ export type GetWeatherGridObjectQueryResult = NonNullable<
   Awaited<ReturnType<typeof getWeatherGridObject>>
 >;
 export type GetWeatherGridObjectQueryError = ErrorType<
-  InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse
+  | InvalidRequestResponse
+  | UnauthorizedResponse
+  | ForbiddenResponse
+  | ProviderUnavailableResponse
+  | UnavailableResponse
 >;
 
 /** Relays one .om file's bytes for the run named by referenceTime and the hour named by validTime. The browser's own reader decides which byte ranges it needs and asks for them with its own Range header, which this operation forwards unchanged. */
 export function useGetWeatherGridObject<
   TData = Awaited<ReturnType<typeof getWeatherGridObject>>,
   TError = ErrorType<
-    InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse
+    | InvalidRequestResponse
+    | UnauthorizedResponse
+    | ForbiddenResponse
+    | ProviderUnavailableResponse
+    | UnavailableResponse
   >,
 >(
   params: GetWeatherGridObjectParams,
@@ -11271,7 +11290,11 @@ export function useGetWeatherGridObject<
 export function useGetWeatherGridObject<
   TData = Awaited<ReturnType<typeof getWeatherGridObject>>,
   TError = ErrorType<
-    InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse
+    | InvalidRequestResponse
+    | UnauthorizedResponse
+    | ForbiddenResponse
+    | ProviderUnavailableResponse
+    | UnavailableResponse
   >,
 >(
   params: GetWeatherGridObjectParams,
@@ -11297,7 +11320,11 @@ export function useGetWeatherGridObject<
 export function useGetWeatherGridObject<
   TData = Awaited<ReturnType<typeof getWeatherGridObject>>,
   TError = ErrorType<
-    InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse
+    | InvalidRequestResponse
+    | UnauthorizedResponse
+    | ForbiddenResponse
+    | ProviderUnavailableResponse
+    | UnavailableResponse
   >,
 >(
   params: GetWeatherGridObjectParams,
@@ -11315,7 +11342,11 @@ export function useGetWeatherGridObject<
 export function useGetWeatherGridObject<
   TData = Awaited<ReturnType<typeof getWeatherGridObject>>,
   TError = ErrorType<
-    InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse
+    | InvalidRequestResponse
+    | UnauthorizedResponse
+    | ForbiddenResponse
+    | ProviderUnavailableResponse
+    | UnavailableResponse
   >,
 >(
   params: GetWeatherGridObjectParams,

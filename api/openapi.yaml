@@ -1825,6 +1825,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         "502":
           $ref: '#/components/responses/ProviderUnavailable'
+        "503":
+          $ref: '#/components/responses/Unavailable'
     head:
       # No tag, so Orval never generates a client for it — the browser's own
       # reader (@openmeteo/file-reader) issues this directly, the same way it
