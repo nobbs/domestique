@@ -99,6 +99,17 @@ func TestRouteMapsFailureCategories(t *testing.T) {
 			category: FailureRefused,
 		},
 		{
+			name: "request killed under load answers 400 naming the watchdog",
+			handler: func(t *testing.T) http.HandlerFunc {
+				return func(w http.ResponseWriter, _ *http.Request) {
+					w.WriteHeader(http.StatusBadRequest)
+					_, writeErr := w.Write([]byte("operation killed by thread-priority-watchdog after 4 seconds\n"))
+					assert.NoError(t, writeErr)
+				}
+			},
+			category: FailureLimited,
+		},
+		{
 			name: "overloaded public instance answers 503 from its proxy",
 			handler: func(_ *testing.T) http.HandlerFunc {
 				return func(w http.ResponseWriter, _ *http.Request) {
@@ -182,13 +193,14 @@ func TestRouteMapsFailureCategories(t *testing.T) {
 			require.ErrorAs(t, routeErr, &brouterErr)
 			assert.Equal(t, tt.category, brouterErr.Category, "Category")
 			assert.NotContains(t, routeErr.Error(), "not found", "Error() leaked the response body")
+			assert.NotContains(t, routeErr.Error(), "watchdog", "Error() leaked the response body")
 		})
 	}
 }
 
-func TestRouteTimesOutAsUnreachable(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
-		time.Sleep(200 * time.Millisecond)
+func TestRouteTimesOutAsLimited(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done()
 	}))
 	defer server.Close()
 
@@ -196,7 +208,41 @@ func TestRouteTimesOutAsUnreachable(t *testing.T) {
 	require.NoError(t, err)
 
 	_, routeErr := client.Route(context.Background(), testWaypoints(), "trekking", nil)
-	require.Error(t, routeErr)
+	var brouterErr *Error
+	require.ErrorAs(t, routeErr, &brouterErr)
+	assert.Equal(t, FailureLimited, brouterErr.Category, "Category")
+}
+
+func TestRouteTimesOutMidAnswerAsLimited(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, writeErr := w.Write([]byte("{"))
+		assert.NoError(t, writeErr)
+		assert.NoError(t, http.NewResponseController(w).Flush())
+		<-r.Context().Done()
+	}))
+	defer server.Close()
+
+	client, err := New(&Options{BaseURL: server.URL, Timeout: 50 * time.Millisecond})
+	require.NoError(t, err)
+
+	_, routeErr := client.Route(context.Background(), testWaypoints(), "trekking", nil)
+	var brouterErr *Error
+	require.ErrorAs(t, routeErr, &brouterErr)
+	assert.Equal(t, FailureLimited, brouterErr.Category, "Category")
+}
+
+func TestRouteAbandonedByItsCallerIsUnreachable(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		cancel()
+		<-r.Context().Done()
+	}))
+	defer server.Close()
+
+	client, err := New(&Options{BaseURL: server.URL})
+	require.NoError(t, err)
+
+	_, routeErr := client.Route(ctx, testWaypoints(), "trekking", nil)
 	var brouterErr *Error
 	require.ErrorAs(t, routeErr, &brouterErr)
 	assert.Equal(t, FailureUnreachable, brouterErr.Category, "Category")

@@ -25,6 +25,11 @@ const (
 	// hundred KB of GeoJSON, so this leaves ample headroom without being
 	// unbounded.
 	maximumBodyBytes = 8 << 20
+	// maximumRefusalBytes bounds what is read of a 400: the engine's reason is one line.
+	maximumRefusalBytes = 512
+	// overloadMarker is in the engine's reason for a 400 when it killed the request
+	// to free a thread for a newer one, which says nothing about the waypoints.
+	overloadMarker = "thread-priority-watchdog"
 )
 
 // Failure categorises a routing failure without carrying anything of the
@@ -32,11 +37,11 @@ const (
 type Failure string
 
 const (
-	// FailureUnreachable is a transport error or a request that did not
-	// complete within the adapter's timeout.
+	// FailureUnreachable is a transport error, or a request its caller gave up on.
 	FailureUnreachable Failure = "unreachable"
-	// FailureLimited is a 403 or 429, or a 502, 503 or 504 from the proxy in front
-	// of an overloaded engine: worth asking again later, as the public instance is.
+	// FailureLimited is an engine too busy to answer, worth asking again later: a
+	// 403 or 429, a 502, 503 or 504 from the proxy in front of it, a request it
+	// killed under load, or one that outlasted the adapter's timeout.
 	FailureLimited Failure = "limited"
 	// FailureRefused is any other 4xx response: the request, or one of its points,
 	// cannot be routed.
@@ -176,6 +181,7 @@ func (c *Client) Route(
 		return Answer{}, &Error{Category: FailureRefused}
 	}
 
+	caller := ctx
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 
@@ -205,20 +211,23 @@ func (c *Client) Route(
 
 	response, err := c.client.Do(request)
 	if err != nil {
-		return Answer{}, &Error{Category: FailureUnreachable}
+		return Answer{}, &Error{Category: incomplete(caller, ctx)}
 	}
 	defer func() {
 		err = errors.Join(err, response.Body.Close())
 	}()
 
 	// Classified before the body is read: only a 200 is worth the cost and the
-	// exposure of parsing; every other status is closed unread.
+	// exposure of parsing. A 400 is read just far enough to tell its two meanings
+	// apart; every other status is closed unread.
 	switch response.StatusCode {
 	case http.StatusForbidden, http.StatusTooManyRequests,
 		http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
 		return Answer{}, &Error{Category: FailureLimited, Status: response.StatusCode}
 	}
 	switch {
+	case response.StatusCode == http.StatusBadRequest && killedUnderLoad(response.Body):
+		return Answer{}, &Error{Category: FailureLimited, Status: response.StatusCode}
 	case response.StatusCode >= http.StatusInternalServerError:
 		return Answer{}, &Error{Category: FailureEngine, Status: response.StatusCode}
 	case response.StatusCode >= http.StatusBadRequest:
@@ -229,7 +238,7 @@ func (c *Client) Route(
 
 	body, readErr := io.ReadAll(io.LimitReader(response.Body, maximumBodyBytes+1))
 	if readErr != nil {
-		return Answer{}, &Error{Category: FailureUnreachable, Status: response.StatusCode}
+		return Answer{}, &Error{Category: incomplete(caller, ctx), Status: response.StatusCode}
 	}
 	if len(body) > maximumBodyBytes {
 		return Answer{}, &Error{Category: FailureResponse, Status: response.StatusCode}
@@ -241,6 +250,24 @@ func (c *Client) Route(
 	}
 
 	return Answer{Points: points, Ways: parseWays(body), Turns: parseTurns(body, len(points))}, nil
+}
+
+// incomplete categorises a request that broke off: the adapter's own timeout is
+// an engine too busy to answer in time, anything else a transport failure.
+func incomplete(caller, bounded context.Context) Failure {
+	if caller.Err() == nil && errors.Is(bounded.Err(), context.DeadlineExceeded) {
+		return FailureLimited
+	}
+
+	return FailureUnreachable
+}
+
+// killedUnderLoad reports whether a 400's body names the engine's overload
+// watchdog. The body goes no further than this.
+func killedUnderLoad(body io.Reader) bool {
+	reason, err := io.ReadAll(io.LimitReader(body, maximumRefusalBytes))
+
+	return err == nil && strings.Contains(string(reason), overloadMarker)
 }
 
 // lonlats formats waypoints as BRouter's pipe-separated lon,lat list.
