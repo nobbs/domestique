@@ -25,6 +25,7 @@ import (
 	"github.com/nobbs/domestique/internal/session"
 	"github.com/nobbs/domestique/internal/sqlite"
 	syncservice "github.com/nobbs/domestique/internal/sync"
+	"github.com/nobbs/domestique/internal/task"
 	"github.com/nobbs/domestique/internal/veloplanner"
 	"github.com/nobbs/domestique/internal/wahoo"
 	"github.com/nobbs/domestique/internal/wahoodevice"
@@ -180,6 +181,7 @@ func (p *wahooProvider) current() (*wahoo.Client, error) {
 		RedirectURL:  p.redirectURL,
 		ClientSecret: secret.Bytes(),
 		QuotaStore:   wahooQuotaStore{store: p.store},
+		Spender:      task.Running,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("creating Wahoo client: %w", err)
