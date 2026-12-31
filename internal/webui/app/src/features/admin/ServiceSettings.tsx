@@ -21,9 +21,9 @@ import {
   IconClockHour4,
   IconDatabase,
   IconMap,
+  IconMap2,
   IconPlugConnected,
   IconRefresh,
-  IconRoad,
   IconSettings,
   IconToggleRight,
   IconWorld,
@@ -55,6 +55,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import {
+  getReversePlaceQueryKey,
+  getSearchPlacesQueryKey,
   useSetAlerts,
   useSetBasemaps,
   useSetFeatures,
@@ -343,7 +345,7 @@ export function ServiceSettings({ group }: { group?: SettingsGroup }) {
     map: (
       <>
         <Basemaps settings={data} />
-        <SurfaceClassification settings={data} />
+        <EnabledRegions settings={data} />
       </>
     ),
   };
@@ -999,39 +1001,42 @@ function Basemaps({ settings }: { settings: Settings }) {
   );
 }
 
-function SurfaceClassification({ settings }: { settings: Settings }) {
+function EnabledRegions({ settings }: { settings: Settings }) {
   const id = useId();
   const invalidate = useSettingsInvalidation();
+  const queryClient = useQueryClient();
   const [draft, setDraft] = useState<Settings["surface"] | null>(null);
-  const save = useSetSurface(saving(() => setDraft(null), invalidate));
+  const save = useSetSurface(
+    saving(() => {
+      setDraft(null);
+      // Which places are found and named depends on the regions, and the planner
+      // otherwise holds an answer for as long as the page is open.
+      queryClient.removeQueries({ queryKey: getSearchPlacesQueryKey() });
+      queryClient.removeQueries({ queryKey: getReversePlaceQueryKey() });
+    }, invalidate),
+  );
 
   const values = draft ?? settings.surface;
 
   return (
     <Section
-      title="Surface classification"
-      icon={<IconRoad size={18} stroke={1.8} />}
+      title="Enabled regions"
+      icon={<IconMap2 size={18} stroke={1.8} />}
       save={save}
       edited={draft !== null}
       onSave={() => save.mutate({ data: values })}
     >
       {/* RegionPicker owns its own label, chips and search field, not a single control a row can hold. */}
-      <div className="grid gap-2">
-        <RegionPicker
-          value={values.regions}
-          onChange={(regions) => setDraft({ ...values, regions })}
-        />
-        <FieldDescription>
-          Choosing no region switches classification off. Naming one does not build the index: the
-          next rebuild on the schedule below does, and routes are classified on the pass after that.
-        </FieldDescription>
-      </div>
+      <RegionPicker
+        value={values.regions}
+        onChange={(regions) => setDraft({ ...values, regions })}
+      />
       <FormGroup>
         <FormRow
-          label="Rebuild the index every"
+          label="Rebuild the surface index every"
           srLabel="(hours)"
           htmlFor={`${id}-rebuild`}
-          hint="Required whether or not a region is named: the schedule runs either way, and with no region it builds nothing."
+          hint="Saving starts a rebuild too, and routes get their surface once it is done. Required whether or not a region is chosen: with none, the schedule builds nothing."
         >
           <UnitInput
             id={`${id}-rebuild`}

@@ -584,11 +584,12 @@ nothing is downloaded, no index is built, and routes carry no surface. Each
 named region costs disk and build time.
 
 The regions are also the enabled area. The planner finds and names places inside
-it only, a source read adds no new route that leaves it, and a plan or a library
-route that does keeps what it has ([service.md](service.md),
-[sync-lifecycle.md](sync-lifecycle.md)). No regions enable everywhere. A region
-this build holds no border for adds nothing to the area, and is counted in the
-log; where that is true of every one named, nothing is inside.
+it only and saves no route that leaves it, a source read adds no new route that
+does, and a plan or a library route that already does keeps what it has
+([service.md](service.md), [sync-lifecycle.md](sync-lifecycle.md)). No regions
+enable everywhere. An edit naming a region this build holds no border for is
+refused. One stored before that rule adds nothing to the area, and is counted in
+the log; where that is true of every one named, nothing is inside.
 
 This is not a browser concern, and it sends no route data anywhere:
 classification reads a local file. The only outbound traffic is the scheduled

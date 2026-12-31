@@ -1564,7 +1564,9 @@ paths:
         - session: []
           browserOrigin: []
         - apiToken: []
-      description: Replaces the surface index's regions and rebuild cadence, and starts a rebuild.
+      description: >-
+        Replaces the enabled regions and the surface index's rebuild cadence,
+        and starts a rebuild. A region Geofabrik does not publish is refused.
       requestBody:
         required: true
         content:
@@ -5076,8 +5078,9 @@ components:
           items:
             type: string
           description: >-
-            The Geofabrik region paths the surface index is built from. An empty
-            list switches classification off.
+            The Geofabrik region paths the service is limited to and the surface
+            index is built from. An empty list limits nothing and switches
+            classification off.
         rebuildIntervalSeconds:
           type: integer
           minimum: 1

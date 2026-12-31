@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router";
 import {
   activitiesQuery,
   apiTokensQuery,
+  regionBordersQuery,
   riderProfileQuery,
   routeGeometryQuery,
   routesQuery,
@@ -30,6 +31,7 @@ import type {
   TaskRun,
   WebUIConfig,
 } from "../api/types";
+import { HOME_REGIONS } from "../features/settings/regions/RegionMap";
 import type { Climb } from "../lib/climbs";
 import type { ForecastSample } from "../lib/forecastSamples";
 import { buildProfile, gradientShares } from "../lib/profile";
@@ -395,6 +397,7 @@ export function StoryProviders({
     seedQuery(next, tasksQuery().queryKey, tasks);
     seedQuery(next, webUIConfigQuery().queryKey, config);
     seedQuery(next, settingsQuery().queryKey, settings);
+    seedQuery(next, regionBordersQuery(HOME_REGIONS).queryKey, { borders: [] });
     seedQuery(next, apiTokensQuery().queryKey, { tokens: apiTokens });
     seedQuery(next, riderProfileQuery().queryKey, riderProfile);
     seedQuery(next, routesQuery().queryKey, [route]);

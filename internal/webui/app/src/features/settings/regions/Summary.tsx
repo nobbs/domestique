@@ -18,7 +18,7 @@ export function Summary({ value }: { value: readonly string[] }) {
     <div className="grid gap-2 text-sm">
       <p className="text-[var(--ink-2)]">
         {value.length === 0 ? (
-          "No region selected — surface classification is off."
+          "No region selected: nothing is limited, and surface data is off."
         ) : (
           <>
             <span className="text-[var(--ink)]">
@@ -53,8 +53,8 @@ export function Summary({ value }: { value: readonly string[] }) {
       {unrecognised.length > 0 ? (
         <p className="text-[var(--alert)]">
           {unrecognised.join(", ")} {unrecognised.length === 1 ? "is" : "are"} not in the catalogue.
-          Kept as typed — a rebuild will fail on {unrecognised.length === 1 ? "it" : "them"} if the
-          name is wrong.
+          Remove {unrecognised.length === 1 ? "it" : "them"} to save: only published regions are
+          accepted.
         </p>
       ) : null}
     </div>

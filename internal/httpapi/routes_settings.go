@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"time"
@@ -149,6 +150,9 @@ func (h *Handler) SetSurface(writer http.ResponseWriter, request *http.Request) 
 	if !ok {
 		return
 	}
+	if !h.regionsPublished(writer, request, runtimeconfig.TrimmedRegions(body.Regions)) {
+		return
+	}
 	stored := h.storeSection(writer, request, func(values runtimeconfig.Values) runtimeconfig.Values {
 		values.Surface = runtimeconfig.Surface{
 			Regions:         slices.Clone(body.Regions),
@@ -162,6 +166,31 @@ func (h *Handler) SetSurface(writer http.ResponseWriter, request *http.Request) 
 		// already happening.
 		h.tasks.Run(TaskSurfaceIndex, "")
 	}
+}
+
+// regionsPublished refuses an edit naming a region no border is held for: it
+// would limit nothing, and the index rebuild would fail on it.
+func (h *Handler) regionsPublished(writer http.ResponseWriter, request *http.Request, regions []string) bool {
+	if h.regionBorders == nil || len(regions) == 0 {
+		return true
+	}
+	borders, err := h.regionBorders(regions)
+	if err != nil {
+		logFailure(request, "reading the region borders failed", err)
+		h.unavailable(writer)
+
+		return false
+	}
+	for _, name := range regions {
+		if !slices.ContainsFunc(borders, func(border RegionBorder) bool { return border.Region == name }) {
+			h.error(writer, http.StatusBadRequest, "invalid_request",
+				fmt.Sprintf("surface.regions entry %q is not a region Geofabrik publishes", name))
+
+			return false
+		}
+	}
+
+	return true
 }
 
 // SetSync replaces the settings a run reads when it starts.

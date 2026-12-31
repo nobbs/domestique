@@ -468,6 +468,46 @@ func TestARefusedSurfaceEditStartsNoRun(t *testing.T) {
 	assert.Empty(t, tasks.started, "a refused edit started a run")
 }
 
+// A region without a border would limit nothing and fail the index rebuild.
+func TestSetSurfaceRefusesARegionWithoutABorder(t *testing.T) {
+	t.Parallel()
+	held := func(regions []string) ([]RegionBorder, error) {
+		borders := make([]RegionBorder, 0, len(regions))
+		for _, name := range regions {
+			if strings.HasPrefix(name, "europe/germany/") {
+				borders = append(borders, RegionBorder{Region: name})
+			}
+		}
+
+		return borders, nil
+	}
+	for name, test := range map[string]struct {
+		borders RegionBorders
+		body    string
+		status  int
+	}{
+		"one unknown": {held, `["europe/germany/hessen", "europe/atlantis"]`, http.StatusBadRequest},
+		"all known":   {held, `["europe/germany/hessen", " ", "europe/germany/bayern"]`, http.StatusOK},
+		"none at all": {held, `[]`, http.StatusOK},
+		"unreadable": {
+			func([]string) ([]RegionBorder, error) { return nil, assert.AnError },
+			`["europe/germany/hessen"]`, http.StatusServiceUnavailable,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			response := httptest.NewRecorder()
+			regionsHandler(t, newFakeSessions(), test.borders).ServeHTTP(response, authenticatedRequestWithBody(
+				http.MethodPut, settingsSurfacePath, `{"regions": `+test.body+`, "rebuildIntervalSeconds": 604800}`))
+
+			assert.Equal(t, test.status, response.Code, response.Body.String())
+			if test.status == http.StatusBadRequest {
+				assert.Contains(t, response.Body.String(), "europe/atlantis")
+			}
+		})
+	}
+}
+
 // A credential belongs to the section that owns it, so one offered to a section
 // that does not read it is refused where it is entered rather than stored
 // somewhere nothing would look for it.

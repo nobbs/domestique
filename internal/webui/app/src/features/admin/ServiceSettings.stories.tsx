@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { StoryProviders, StubbedFetch, settings } from "../../storybook/fixtures";
+import { ChromeMap } from "../../storybook/mapMock";
 import { ServiceSettings } from "./ServiceSettings";
 
 const meta = {
@@ -10,9 +11,11 @@ const meta = {
   decorators: [
     (Story) => (
       <StoryProviders>
-        <div className="bg-[var(--base)] p-4">
-          <Story />
-        </div>
+        <ChromeMap layers={false}>
+          <div className="bg-[var(--base)] p-4">
+            <Story />
+          </div>
+        </ChromeMap>
       </StoryProviders>
     ),
   ],
@@ -28,7 +31,7 @@ export const WhatTheServiceIsSetTo: Story = {
     // The regions are chips now rather than typed lines, so what is asserted is
     // that the stored region is held, not that a box contains its text.
     await expect(canvas.getByRole("list", { name: "Selected regions" })).toHaveTextContent(
-      "europe/germany",
+      "Germany",
     );
   },
 };

@@ -61,7 +61,10 @@ describe("DataSources", () => {
     show([]);
 
     await waitFor(() => {
-      expect(screen.getByText("Classifies what each stretch is paved with")).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Geofabrik" })).toHaveAttribute(
+        "href",
+        "https://www.geofabrik.de/",
+      );
     });
     expect(screen.getByRole("link", { name: "Open-Meteo.com" })).toHaveAttribute(
       "href",

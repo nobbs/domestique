@@ -5,9 +5,9 @@
  * selected, what it costs, and what is wrong with it — so the variants differ
  * only in the interaction and can be compared on that.
  *
- * The service accepts any well-formed slug, catalogue or not
- * (`runtimeconfig.ValidateSurface`), so nothing here removes a value it does not
- * recognise. A hand-typed region survives being opened in a picker.
+ * A stored region the catalogue does not know is flagged and never dropped by
+ * itself: the service refuses to store one again, and what replaces it is for
+ * the reader to say.
  */
 
 import { CATALOGUE, type CatalogueRegion, GERMANY } from "./catalogue.generated";
@@ -121,14 +121,19 @@ export function deselect(slugs: readonly string[], slug: string): string[] {
   return slugs.filter((held) => held !== slug);
 }
 
-export function toggle(slugs: readonly string[], slug: string): string[] {
-  return slugs.includes(slug) ? deselect(slugs, slug) : select(slugs, slug);
+/**
+ * What a press on a region does: one that is on goes off, together with the
+ * larger region it was on through, and one that is off goes on.
+ */
+export function press(slugs: readonly string[], slug: string): string[] {
+  const on = slugs.filter((held) => held === slug || covers(held, slug));
+
+  return on.length > 0 ? slugs.filter((held) => !on.includes(held)) : select(slugs, slug);
 }
 
 /**
  * Catalogue entries matching what has been typed, by name or by slug, with
- * Germany first while nothing has been. The setting exists here to index
- * Germany; the rest of the world is a search away rather than in the way.
+ * Germany first while nothing has been.
  */
 export function search(query: string, limit = 40): CatalogueRegion[] {
   const wanted = query.trim().toLowerCase();

@@ -2918,13 +2918,6 @@ export const CATALOGUE: readonly CatalogueRegion[] = [
     bytes: 42991616,
   },
   {
-    slug: "europe/united-kingdom/england/london/enfield",
-    name: "Enfield",
-    parent: "greater-london",
-    depth: 5,
-    bytes: null,
-  },
-  {
     slug: "europe/united-kingdom/england/merseyside",
     name: "Merseyside",
     parent: "england",
