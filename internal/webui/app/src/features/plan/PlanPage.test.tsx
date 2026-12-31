@@ -21,6 +21,9 @@ const routeOverlay = vi.hoisted(() => vi.fn());
 const markerDragHandlers = vi.hoisted(
   () => new Map<string, (event: { lngLat: { lng: number; lat: number } }) => void>(),
 );
+const markerMoveHandlers = vi.hoisted(
+  () => new Map<string, (event: { lngLat: { lng: number; lat: number } }) => void>(),
+);
 // Answers every waypoint unmoved unless a test says otherwise.
 const searchPicks = vi.hoisted(() => ({
   value: [] as Array<{ name: string; longitude: number; latitude: number }>,
@@ -148,13 +151,18 @@ vi.mock("react-map-gl/maplibre", () => ({
     children,
     longitude,
     latitude,
+    onDrag,
     onDragEnd,
   }: {
     children: React.ReactNode;
     longitude: number;
     latitude: number;
+    onDrag?: (event: { lngLat: { lng: number; lat: number } }) => void;
     onDragEnd?: (event: { lngLat: { lng: number; lat: number } }) => void;
   }) => {
+    if (onDrag) {
+      markerMoveHandlers.set(`${longitude},${latitude}`, onDrag);
+    }
     if (onDragEnd) {
       markerDragHandlers.set(`${longitude},${latitude}`, onDragEnd);
     }
@@ -296,6 +304,7 @@ beforeEach(() => {
   openedPlan.value = {};
   mapPoint.value = { longitude: 8, latitude: 49 };
   markerDragHandlers.clear();
+  markerMoveHandlers.clear();
 });
 
 afterEach(() => vi.useRealTimers());
@@ -1627,6 +1636,32 @@ describe("PlanPage", () => {
       }),
       expect.anything(),
     );
+  });
+
+  it("moves an avoided area's circle and edge handle with its centre, as one step to undo", () => {
+    renderPage();
+    mapPoint.value = { longitude: 8.5, latitude: 0 };
+    fireEvent.click(screen.getByRole("button", { name: "Avoid an area" }));
+    fireEvent.click(screen.getByRole("button", { name: "Plan route map" }));
+    const circleCentre = () => {
+      const ring: number[][] = JSON.parse(screen.getByTestId("plan-avoid").dataset.geometry ?? "{}")
+        .geometry.coordinates[0][0];
+      const longitudes = ring.map(([longitude = 0]) => longitude);
+      return (Math.min(...longitudes) + Math.max(...longitudes)) / 2;
+    };
+    // On the equator the edge sits this far east of the centre.
+    const edgeOffset = 250 / 111_320;
+    const handleAt = (longitude: number) => markerMoveHandlers.has(`${longitude},0`);
+    expect(circleCentre()).toBeCloseTo(8.5);
+
+    act(() => markerMoveHandlers.get("8.5,0")?.({ lngLat: { lng: 9, lat: 0 } }));
+    expect(circleCentre()).toBeCloseTo(9);
+    expect(handleAt(9 + edgeOffset)).toBe(true);
+
+    act(() => markerDragHandlers.get("9,0")?.({ lngLat: { lng: 9.1, lat: 0 } }));
+    expect(circleCentre()).toBeCloseTo(9.1);
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(circleCentre()).toBeCloseTo(8.5);
   });
 
   it("disarms avoid mode on Escape without adding an area", () => {

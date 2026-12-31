@@ -711,7 +711,6 @@ export function PlanPage() {
   const [avoidArmed, setAvoidArmed] = useState(false);
   const [focusId, setFocusId] = useState<number | null>(null);
   const [hiddenRun, setHiddenRun] = useState<HiddenRun | null>(null);
-  // A resize handle mid-drag: where it is, so the marker and the circle follow it.
   // The waypoints the preview was routed for, so a leg they no longer match is drawn straight.
   const [routedFor, setRoutedFor] = useState<PlannerWaypoint[] | null>(null);
   const [morphing, setMorphing] = useState(false);
@@ -727,7 +726,14 @@ export function PlanPage() {
     longitude: number;
     latitude: number;
   } | null>(null);
+  // A resize handle mid-drag: where it is, so the marker and the circle follow it.
   const [resizing, setResizing] = useState<{
+    id: number;
+    longitude: number;
+    latitude: number;
+  } | null>(null);
+  // An avoided area's centre mid-drag, so its circle and resize handle move along.
+  const [draggedAvoid, setDraggedAvoid] = useState<{
     id: number;
     longitude: number;
     latitude: number;
@@ -994,6 +1000,9 @@ export function PlanPage() {
           )
         : state.waypoints,
     [state.waypoints, dragged],
+  );
+  const shownAvoid = state.avoid.map((area) =>
+    area.id === draggedAvoid?.id ? { ...area, ...draggedAvoid } : area,
   );
   const legWaypoints = useMemo(
     () =>
@@ -1298,7 +1307,7 @@ export function PlanPage() {
                   <HiddenRunLayer line={line} preview={preview} run={hiddenRun} />
                 ) : null}
                 <AvoidAreasLayer
-                  areas={state.avoid.map((area) =>
+                  areas={shownAvoid.map((area) =>
                     area.id === resizing?.id
                       ? { ...area, radiusMetres: avoidRadiusTo(area, resizing) }
                       : area,
@@ -1347,17 +1356,24 @@ export function PlanPage() {
                     />
                   </Marker>
                 ) : null}
-                {state.avoid.map((area) => (
+                {shownAvoid.map((area) => (
                   <Marker
                     key={area.id}
                     longitude={area.longitude}
                     latitude={area.latitude}
                     draggable={!locked}
+                    onDrag={(event) =>
+                      setDraggedAvoid({
+                        id: area.id,
+                        ...unwrapped({ longitude: event.lngLat.lng, latitude: event.lngLat.lat }),
+                      })
+                    }
                     onDragEnd={(event) => {
                       const moved = unwrapped({
                         longitude: event.lngLat.lng,
                         latitude: event.lngLat.lat,
                       });
+                      setDraggedAvoid(null);
                       edit({
                         type: "moveAvoid",
                         id: area.id,
@@ -1373,7 +1389,7 @@ export function PlanPage() {
                     />
                   </Marker>
                 ))}
-                {state.avoid.map((area) => {
+                {shownAvoid.map((area) => {
                   const edge = resizing?.id === area.id ? resizing : avoidEdge(area);
                   return (
                     <Marker
