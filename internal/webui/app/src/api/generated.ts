@@ -3,8 +3,11 @@
  * Do not edit manually.
  * Domestique API
  * The API contract served by Domestique. JSON property names are camelCase.
- * All routes except `GET /healthz` require the browser session cookie;
- * state-changing routes also require the same-origin `Origin` header. The
+ * All routes except `GET /healthz` require the browser session cookie or, on
+ * `/v1/`, an API token; state-changing routes also require the same-origin
+ * `Origin` header of a browser session. An operation admits an API token only
+ * where its own security lists `apiToken`, reads included, and one that
+ * changes state refuses a token that was not created to make changes. The
  * sign-in routes under `/auth/` are browser navigation rather than API
  * operations, and are not described here.
  *
@@ -1383,6 +1386,47 @@ export interface RiderWahooCredentialsUpdate {
   password?: string;
 }
 
+export interface ApiToken {
+  /** What the service's log names this token by. */
+  id: number;
+  name: string;
+  /** The administrator the token acts as, as they were named when they created it. */
+  owner: string;
+  /** Whether the token may change anything, rather than only read. */
+  writable: boolean;
+  createdAt: string;
+  /** Absent for a token that never expires. */
+  expiresAt?: string;
+  /** When the token was last presented, to within a minute. Absent until it has been. */
+  lastUsedAt?: string;
+}
+
+export interface ApiTokenList {
+  tokens: ApiToken[];
+}
+
+export interface ApiTokenCreate {
+  /**
+   * @minLength 1
+   * @maxLength 60
+   */
+  name: string;
+  writable: boolean;
+  /**
+   * How long the token lasts; null for one that never expires. Required, so that leaving it out never makes an unending token.
+   * @minimum 1
+   * @maximum 90
+   * @nullable
+   */
+  expiresInDays: number | null;
+}
+
+export interface ApiTokenCreated {
+  /** The bearer value. Only its digest is stored, so it cannot be shown again. */
+  value: string;
+  token: ApiToken;
+}
+
 export interface SourceBaseUrls {
   veloplanner?: string;
   komoot?: string;
@@ -1454,12 +1498,12 @@ export const AcceptedValue = {
 export type Accepted = typeof AcceptedValue;
 
 /**
- * Missing or invalid browser session.
+ * Missing or invalid browser session or API token.
  */
 export type UnauthorizedResponse = Error;
 
 /**
- * Session identity or origin is not permitted.
+ * The identity, its API token, or the origin is not permitted.
  */
 export type ForbiddenResponse = Error;
 
@@ -2375,7 +2419,7 @@ export const getRunTaskArgumentUrl = (name: string, argument: string) => {
 };
 
 /**
- * Starts one attempt of a task over one argument, such as a single target slot. Otherwise identical to running it with none. The `404` is about the task name; an unconfigured argument is the task's own to interpret and is accepted.
+ * Starts one attempt of a task over one argument, such as a single target slot. Otherwise identical to running it with none. The `404` is about the task name; an unconfigured argument is the task's own to interpret and is accepted. No API token may start `sync:clear`.
  * @param name The task's registered name, such as sync or surface:index.
  * @param argument What the attempt is over, such as a target slot name.
  */
@@ -2452,7 +2496,7 @@ export type RunTaskArgumentMutationVariables = {
   argument: string;
 };
 
-/** Starts one attempt of a task over one argument, such as a single target slot. Otherwise identical to running it with none. The `404` is about the task name; an unconfigured argument is the task's own to interpret and is accepted. */
+/** Starts one attempt of a task over one argument, such as a single target slot. Otherwise identical to running it with none. The `404` is about the task name; an unconfigured argument is the task's own to interpret and is accepted. No API token may start `sync:clear`. */
 export const useRunTaskArgument = <
   TError = ErrorType<
     | UnauthorizedResponse
@@ -10547,6 +10591,439 @@ export const useDisconnectWahoo = <
   queryClient?: QueryClient,
 ): UseMutationResult<Awaited<ReturnType<typeof disconnectWahoo>>, TError, void, TContext> => {
   return useMutation(getDisconnectWahooMutationOptions(options), queryClient);
+};
+
+export type listApiTokensResponse200 = {
+  data: ApiTokenList;
+  status: 200;
+};
+
+export type listApiTokensResponse401 = {
+  data: UnauthorizedResponse;
+  status: 401;
+};
+
+export type listApiTokensResponse403 = {
+  data: ForbiddenResponse;
+  status: 403;
+};
+
+export type listApiTokensResponse503 = {
+  data: UnavailableResponse;
+  status: 503;
+};
+
+export type listApiTokensResponseSuccess = listApiTokensResponse200 & {
+  headers: Headers;
+};
+export type listApiTokensResponseError = (
+  | listApiTokensResponse401
+  | listApiTokensResponse403
+  | listApiTokensResponse503
+) & {
+  headers: Headers;
+};
+
+export const getListApiTokensUrl = () => {
+  return `/v1/tokens`;
+};
+
+/**
+ * Every live API token, newest first, whichever administrator created it. Admin-only. A token's own value is in no answer but the one that created it.
+ */
+export const listApiTokens = async (
+  options?: Parameters<typeof domestiqueRequest>[1],
+): Promise<listApiTokensResponseSuccess> => {
+  return domestiqueRequest<listApiTokensResponseSuccess>(getListApiTokensUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListApiTokensQueryKey = () => {
+  const queryKey = [`/v1/tokens`] as const;
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof listApiTokens>>,
+    ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>
+  >;
+};
+
+export const getListApiTokensQueryOptions = <
+  TData = Awaited<ReturnType<typeof listApiTokens>>,
+  TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listApiTokens>>, TError, TData>>;
+  request?: SecondParameter<typeof domestiqueRequest>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListApiTokensQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listApiTokens>>> = ({ signal }) =>
+    listApiTokens({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listApiTokens>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listApiTokens>>, TError> };
+};
+
+export type ListApiTokensQueryResult = NonNullable<Awaited<ReturnType<typeof listApiTokens>>>;
+export type ListApiTokensQueryError = ErrorType<
+  UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
+>;
+
+/** Every live API token, newest first, whichever administrator created it. Admin-only. A token's own value is in no answer but the one that created it. */
+export function useListApiTokens<
+  TData = Awaited<ReturnType<typeof listApiTokens>>,
+  TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>,
+>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listApiTokens>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listApiTokens>>,
+          TError,
+          Awaited<ReturnType<typeof listApiTokens>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof domestiqueRequest>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listApiTokens>>, TError>;
+};
+/** Every live API token, newest first, whichever administrator created it. Admin-only. A token's own value is in no answer but the one that created it. */
+export function useListApiTokens<
+  TData = Awaited<ReturnType<typeof listApiTokens>>,
+  TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listApiTokens>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listApiTokens>>,
+          TError,
+          Awaited<ReturnType<typeof listApiTokens>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof domestiqueRequest>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listApiTokens>>, TError>;
+};
+/** Every live API token, newest first, whichever administrator created it. Admin-only. A token's own value is in no answer but the one that created it. */
+export function useListApiTokens<
+  TData = Awaited<ReturnType<typeof listApiTokens>>,
+  TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listApiTokens>>, TError, TData>>;
+    request?: SecondParameter<typeof domestiqueRequest>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listApiTokens>>, TError>;
+};
+/** Every live API token, newest first, whichever administrator created it. Admin-only. A token's own value is in no answer but the one that created it. */
+export function useListApiTokens<
+  TData = Awaited<ReturnType<typeof listApiTokens>>,
+  TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listApiTokens>>, TError, TData>>;
+    request?: SecondParameter<typeof domestiqueRequest>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listApiTokens>>, TError>;
+} {
+  const queryOptions = getListApiTokensQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listApiTokens>>, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export type createApiTokenResponse201 = {
+  data: ApiTokenCreated;
+  status: 201;
+};
+
+export type createApiTokenResponse400 = {
+  data: InvalidRequestResponse;
+  status: 400;
+};
+
+export type createApiTokenResponse401 = {
+  data: UnauthorizedResponse;
+  status: 401;
+};
+
+export type createApiTokenResponse403 = {
+  data: ForbiddenResponse;
+  status: 403;
+};
+
+export type createApiTokenResponse503 = {
+  data: UnavailableResponse;
+  status: 503;
+};
+
+export type createApiTokenResponseSuccess = createApiTokenResponse201 & {
+  headers: Headers;
+};
+export type createApiTokenResponseError = (
+  | createApiTokenResponse400
+  | createApiTokenResponse401
+  | createApiTokenResponse403
+  | createApiTokenResponse503
+) & {
+  headers: Headers;
+};
+
+export const getCreateApiTokenUrl = () => {
+  return `/v1/tokens`;
+};
+
+/**
+ * Creates an API token acting as the calling administrator. This answer is the only one that ever carries its value.
+ */
+export const createApiToken = async (
+  apiTokenCreate: ApiTokenCreate,
+  options?: Parameters<typeof domestiqueRequest>[1],
+): Promise<createApiTokenResponseSuccess> => {
+  return domestiqueRequest<createApiTokenResponseSuccess>(getCreateApiTokenUrl(), {
+    ...options,
+    method: "POST",
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
+    body: JSON.stringify(apiTokenCreate),
+  });
+};
+
+export const getCreateApiTokenMutationKey = () => ["createApiToken"] as const;
+
+export const getCreateApiTokenMutationOptions = <
+  TError = ErrorType<
+    InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
+  >,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createApiToken>>,
+    TError,
+    CreateApiTokenMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof domestiqueRequest>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createApiToken>>,
+  TError,
+  CreateApiTokenMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCreateApiTokenMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createApiToken>>,
+    CreateApiTokenMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createApiToken(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateApiTokenMutationResult = NonNullable<Awaited<ReturnType<typeof createApiToken>>>;
+export type CreateApiTokenMutationBody = ApiTokenCreate;
+export type CreateApiTokenMutationError = ErrorType<
+  InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
+>;
+export type CreateApiTokenMutationVariables = { data: ApiTokenCreate };
+
+/** Creates an API token acting as the calling administrator. This answer is the only one that ever carries its value. */
+export const useCreateApiToken = <
+  TError = ErrorType<
+    InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
+  >,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createApiToken>>,
+      TError,
+      CreateApiTokenMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof domestiqueRequest>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createApiToken>>,
+  TError,
+  CreateApiTokenMutationVariables,
+  TContext
+> => {
+  return useMutation(getCreateApiTokenMutationOptions(options), queryClient);
+};
+
+export type revokeApiTokenResponse204 = {
+  data: NoContentResponse;
+  status: 204;
+};
+
+export type revokeApiTokenResponse400 = {
+  data: InvalidRequestResponse;
+  status: 400;
+};
+
+export type revokeApiTokenResponse401 = {
+  data: UnauthorizedResponse;
+  status: 401;
+};
+
+export type revokeApiTokenResponse403 = {
+  data: ForbiddenResponse;
+  status: 403;
+};
+
+export type revokeApiTokenResponse404 = {
+  data: NotFoundResponse;
+  status: 404;
+};
+
+export type revokeApiTokenResponse503 = {
+  data: UnavailableResponse;
+  status: 503;
+};
+
+export type revokeApiTokenResponseSuccess = revokeApiTokenResponse204 & {
+  headers: Headers;
+};
+export type revokeApiTokenResponseError = (
+  | revokeApiTokenResponse400
+  | revokeApiTokenResponse401
+  | revokeApiTokenResponse403
+  | revokeApiTokenResponse404
+  | revokeApiTokenResponse503
+) & {
+  headers: Headers;
+};
+
+export const getRevokeApiTokenUrl = (tokenId: number) => {
+  return `/v1/tokens/${encodeURIComponent(String(tokenId))}`;
+};
+
+/**
+ * Revokes an API token. The next request presenting it is refused.
+ */
+export const revokeApiToken = async (
+  tokenId: number,
+  options?: Parameters<typeof domestiqueRequest>[1],
+): Promise<revokeApiTokenResponseSuccess> => {
+  return domestiqueRequest<revokeApiTokenResponseSuccess>(getRevokeApiTokenUrl(tokenId), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getRevokeApiTokenMutationKey = () => ["revokeApiToken"] as const;
+
+export const getRevokeApiTokenMutationOptions = <
+  TError = ErrorType<
+    | InvalidRequestResponse
+    | UnauthorizedResponse
+    | ForbiddenResponse
+    | NotFoundResponse
+    | UnavailableResponse
+  >,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof revokeApiToken>>,
+    TError,
+    RevokeApiTokenMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof domestiqueRequest>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof revokeApiToken>>,
+  TError,
+  RevokeApiTokenMutationVariables,
+  TContext
+> => {
+  const mutationKey = getRevokeApiTokenMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof revokeApiToken>>,
+    RevokeApiTokenMutationVariables
+  > = (props) => {
+    const { tokenId } = props ?? {};
+
+    return revokeApiToken(tokenId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RevokeApiTokenMutationResult = NonNullable<Awaited<ReturnType<typeof revokeApiToken>>>;
+
+export type RevokeApiTokenMutationError = ErrorType<
+  | InvalidRequestResponse
+  | UnauthorizedResponse
+  | ForbiddenResponse
+  | NotFoundResponse
+  | UnavailableResponse
+>;
+export type RevokeApiTokenMutationVariables = { tokenId: number };
+
+/** Revokes an API token. The next request presenting it is refused. */
+export const useRevokeApiToken = <
+  TError = ErrorType<
+    | InvalidRequestResponse
+    | UnauthorizedResponse
+    | ForbiddenResponse
+    | NotFoundResponse
+    | UnavailableResponse
+  >,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof revokeApiToken>>,
+      TError,
+      RevokeApiTokenMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof domestiqueRequest>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof revokeApiToken>>,
+  TError,
+  RevokeApiTokenMutationVariables,
+  TContext
+> => {
+  return useMutation(getRevokeApiTokenMutationOptions(options), queryClient);
 };
 
 export type getWebUIConfigResponse200 = {

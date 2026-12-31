@@ -23,6 +23,7 @@ import (
 
 type openAPIContract struct {
 	Paths    map[string]map[string]openAPIOperation `yaml:"paths"`
+	Security []map[string][]string                  `yaml:"security"`
 	Fallback struct {
 		Status int `yaml:"status"`
 	} `yaml:"x-domestique-unmatched-path"` //nolint:tagliatelle // OpenAPI extension names are fixed.

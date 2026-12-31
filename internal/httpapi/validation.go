@@ -22,6 +22,13 @@ import (
 // declaration is now the only place the list of such operations exists.
 const browserOriginScheme = "browserOrigin"
 
+// The contract's names for the two ways a caller proves who it is. An operation
+// that does not list apiTokenScheme is closed to every API token.
+const (
+	sessionScheme  = "session"
+	apiTokenScheme = "apiToken"
+)
+
 // readinessTag marks the operations the loopback probe listener owns.
 const readinessTag = "readiness"
 
@@ -29,6 +36,13 @@ const readinessTag = "readiness"
 // The reason travels no further than the status: telling a caller which check
 // refused it describes the check it has to defeat.
 var errForeignOrigin = errors.New("request origin is not permitted")
+
+// errTokenNotAdmitted is what an operation closed to API tokens fails with.
+var errTokenNotAdmitted = errors.New("api tokens are not admitted here")
+
+// errNotAnAPIToken fails the token alternative of an operation for a browser
+// session, which has to satisfy the session alternative instead.
+var errNotAnAPIToken = errors.New("the caller is not an api token")
 
 // servedContract is the parsed document and its compiled schemas. Neither
 // depends on a handler, so any number of handlers may share one.
@@ -114,12 +128,27 @@ func (h *Handler) useContractValidation(contract *servedContract) error {
 }
 
 // authenticateScheme answers the security requirements the document declares.
-// Only the provenance scheme is answered here: the Access assertion is proven by
-// gated() before this middleware runs, and must stay there, because this
-// validator resolves the route before it validates security.
+// The credential itself is proven by the gate before this middleware runs, and
+// must stay there, because this validator resolves the route before it validates
+// security. Answered here is whether the operation admits that kind of credential.
 func (h *Handler) authenticateScheme(_ context.Context, input *config.AuthenticationInput) error {
-	if input.SecuritySchemeName != browserOriginScheme {
+	byToken := identityOf(input.Request.Context()).Token != nil
+	switch input.SecuritySchemeName {
+	case sessionScheme:
+		if byToken {
+			return errTokenNotAdmitted
+		}
+
 		return nil
+	case apiTokenScheme:
+		if !byToken {
+			return errNotAnAPIToken
+		}
+
+		return nil
+	case browserOriginScheme:
+	default:
+		return fmt.Errorf("unknown security scheme %q", input.SecuritySchemeName)
 	}
 	// A browser attaches Origin to every request whose method is not GET or HEAD,
 	// including a same-origin one. A missing header is a caller that is not this
@@ -137,9 +166,19 @@ func (h *Handler) authenticateScheme(_ context.Context, input *config.Authentica
 func (h *Handler) contractValidationError(
 	writer http.ResponseWriter, validationErrors []*validationerrors.ValidationError,
 ) {
-	if slices.ContainsFunc(validationErrors, func(validationErr *validationerrors.ValidationError) bool {
-		return validationErr.Reason == errForeignOrigin.Error()
-	}) {
+	failedWith := func(reason error) bool {
+		return slices.ContainsFunc(validationErrors, func(validationErr *validationerrors.ValidationError) bool {
+			return validationErr.Reason == reason.Error()
+		})
+	}
+	// Asked first: a token fails the session alternative's origin as well, and
+	// sending one would not help it.
+	if failedWith(errTokenNotAdmitted) {
+		h.tokenNotAdmitted(writer)
+
+		return
+	}
+	if failedWith(errForeignOrigin) {
 		h.error(writer, http.StatusForbidden, "forbidden", "request origin is not permitted")
 
 		return

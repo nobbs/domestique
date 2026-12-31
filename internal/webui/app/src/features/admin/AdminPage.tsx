@@ -1,12 +1,13 @@
 /**
- * Admin: the service's shared settings, grouped by area, and its background
- * tasks. Each is a tab at `/admin/{section}`; what setup still lacks stays above
- * them, whichever tab is open.
+ * Admin: the service's shared settings, grouped by area, its background tasks
+ * and its API tokens. Each is a tab at `/admin/{section}`; what setup still
+ * lacks stays above them, whichever tab is open.
  */
 
 import {
   IconBell,
   IconHistory,
+  IconKey,
   IconListCheck,
   IconMap,
   IconPlugConnected,
@@ -17,6 +18,7 @@ import { settingsQuery } from "../../api/queries";
 import { PageShell } from "../../components/Layout";
 import { type PageTab, PageTabs } from "../../components/PageTabs";
 import { Panel } from "../../components/PanelHeading";
+import { ApiTokens } from "./ApiTokens";
 import { Missing, ServiceSettings } from "./ServiceSettings";
 import { TaskRunFeed } from "./tasks/TaskRunFeed";
 import { TaskTable } from "./tasks/TaskTable";
@@ -59,6 +61,7 @@ const TABS: readonly PageTab[] = [
   },
   { key: "map", label: "Map", icon: icon(IconMap), content: <ServiceSettings group="map" /> },
   { key: "tasks", label: "Tasks", icon: icon(IconListCheck), content: <TasksTab /> },
+  { key: "tokens", label: "API tokens", icon: icon(IconKey), content: <ApiTokens /> },
 ];
 
 export function AdminPage() {

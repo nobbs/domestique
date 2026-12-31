@@ -111,8 +111,40 @@ then gather evidence with the commands here. Frequent ones:
 
 ## Authenticated API
 
-The gate admits only a browser session. Mint an admin session into the live
-database (pre-approved), use it, and revoke it before finishing.
+Use an API token when there is one. The user creates it at `/admin/tokens` in the
+app and saves it on the machine the session runs on, as
+`~/.config/domestique/api-token` with mode 600, outside any repository. It needs
+no SSH, no `Origin` and no cleanup.
+
+To save it without the value reaching a chat or the shell history, the user
+presses Copy in the app and, on their Mac, pipes the clipboard to the machine
+(`oracle` here), then empties the clipboard:
+
+```sh
+pbpaste | ssh oracle 'mkdir -p ~/.config/domestique && umask 077 && rm -f ~/.config/domestique/api-token && cat > ~/.config/domestique/api-token'
+pbcopy < /dev/null
+```
+
+`ORIGIN` is the public origin, named under step 3 below:
+
+```sh
+api() {  # the token travels on stdin, so it is in no process list
+  printf 'header = "Authorization: Bearer %s"\n' "$(cat ~/.config/domestique/api-token)" |
+    curl -s -K - "$@"
+}
+api "$ORIGIN/v1/status" | jq .
+```
+
+`401` means it expired or was revoked: ask the user for a new one. `403` names
+its reason in `error.code`: `token_read_only` for a token that may not make
+changes, `token_not_admitted` for an operation no token reaches. Every request
+is logged as `api token request` with the token's id. Never echo the token, and
+never create one yourself. `sync:clear` is closed to tokens because it empties a
+rider's Wahoo account past the deletion limit: ask the user to run it in the app,
+and never start it with a minted session either.
+
+Without a token, or for an operation none reaches, mint an admin session into the
+live database (pre-approved), use it, and revoke it before finishing.
 
 1. The deployed revision is the running image's
    `org.opencontainers.image.revision` label. Build `dev/session` **at exactly

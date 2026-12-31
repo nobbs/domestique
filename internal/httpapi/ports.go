@@ -493,6 +493,18 @@ type Sessions interface {
 	Impersonate(ctx context.Context, subject, display, nickname string) (session.Completion, error)
 }
 
+// Tokens is the API token half of who may call, as the gate and the token
+// endpoints need it.
+type Tokens interface {
+	// Verify admits a caller, answering an identity whose Token is set.
+	Verify(ctx context.Context, wire string) (session.Identity, error)
+	Create(
+		ctx context.Context, owner session.Identity, name string, writable bool, lifetime time.Duration,
+	) (wire string, token session.Token, err error)
+	List(ctx context.Context) ([]session.Token, error)
+	Revoke(ctx context.Context, id int64) (bool, error)
+}
+
 // WeatherSeries is one coordinate's hourly forecast, column-oriented: index i
 // across every slice describes the same hour.
 type WeatherSeries struct {

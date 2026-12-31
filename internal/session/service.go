@@ -39,8 +39,10 @@ func (e *NotAllowedError) Error() string { return "subject is not allowed to sig
 
 // Identity is the signed-in caller as later requests see it. Nickname is a
 // display label only, empty when the sign-in's ID token carried none; never a
-// key for ownership or admin comparisons.
+// key for ownership or admin comparisons. Token is the API token the caller
+// presented, nil for a browser session.
 type Identity struct {
+	Token                      *Token
 	Subject, Display, Nickname string
 	Admin                      bool
 }

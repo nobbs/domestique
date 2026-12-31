@@ -280,7 +280,7 @@ func TestEveryResponseVariesOnTheCookie(t *testing.T) {
 	for _, target := range []string{"/healthz", "/auth/login", "/v1/status"} {
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, signedInRequest(http.MethodGet, target))
-		assert.Equalf(t, "Cookie", response.Header().Get("Vary"), "%s", target)
+		assert.Equalf(t, "Cookie, Authorization", response.Header().Get("Vary"), "%s", target)
 	}
 }
 

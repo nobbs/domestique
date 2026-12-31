@@ -4,8 +4,11 @@ info:
   version: 2.0.0
   description: |
     The API contract served by Domestique. JSON property names are camelCase.
-    All routes except `GET /healthz` require the browser session cookie;
-    state-changing routes also require the same-origin `Origin` header. The
+    All routes except `GET /healthz` require the browser session cookie or, on
+    `/v1/`, an API token; state-changing routes also require the same-origin
+    `Origin` header of a browser session. An operation admits an API token only
+    where its own security lists `apiToken`, reads included, and one that
+    changes state refuses a token that was not created to make changes. The
     sign-in routes under `/auth/` are browser navigation rather than API
     operations, and are not described here.
 servers:
@@ -61,6 +64,9 @@ paths:
       tags:
         - browser-api
       operationId: getStatus
+      security:
+        - session: []
+        - apiToken: []
       responses:
         "200":
           description: Current local status.
@@ -81,6 +87,7 @@ paths:
       operationId: listTasks
       security:
         - session: []
+        - apiToken: []
       description: >-
         Every background activity this build registers, in the order a status
         page reads best.
@@ -105,6 +112,7 @@ paths:
       security:
         - session: []
           browserOrigin: []
+        - apiToken: []
       description: >-
         Sets whether the schedule may start this task. It governs unattended
         runs only: a task switched off still runs when an operator asks for it.
@@ -141,6 +149,7 @@ paths:
       security:
         - session: []
           browserOrigin: []
+        - apiToken: []
       description: >-
         Starts one attempt of a task and reports whether it was accepted. An
         accepted attempt continues independently of this request.
@@ -167,11 +176,12 @@ paths:
       security:
         - session: []
           browserOrigin: []
+        - apiToken: []
       description: >-
         Starts one attempt of a task over one argument, such as a single target
         slot. Otherwise identical to running it with none. The `404` is about
         the task name; an unconfigured argument is the task's own to interpret
-        and is accepted.
+        and is accepted. No API token may start `sync:clear`.
       parameters:
         - $ref: '#/components/parameters/TaskName'
         - $ref: '#/components/parameters/TaskArgument'
@@ -193,6 +203,9 @@ paths:
       tags:
         - browser-api
       operationId: getTaskRuns
+      security:
+        - session: []
+        - apiToken: []
       description: >-
         What the background activities have been doing, newest first: one page
         of the recorded history, over every task or over one named task.
@@ -235,6 +248,9 @@ paths:
       tags:
         - browser-api
       operationId: getSyncRuns
+      security:
+        - session: []
+        - apiToken: []
       parameters:
         - name: after
           in: query
@@ -267,6 +283,9 @@ paths:
       tags:
         - browser-api
       operationId: getActivities
+      security:
+        - session: []
+        - apiToken: []
       description: >-
         The recorded activities of one target, newest first. A caller reads
         only the target they own; an admin may name any. The window is
@@ -317,6 +336,9 @@ paths:
       tags:
         - browser-api
       operationId: getFitness
+      security:
+        - session: []
+        - apiToken: []
       description: >-
         The rider's fitness, fatigue and form over time: one row per day, on
         both of the scales a ride's load is measured on. Scoped exactly as the
@@ -387,6 +409,7 @@ paths:
       security:
         - session: []
           browserOrigin: []
+        - apiToken: []
       responses:
         "202":
           $ref: '#/components/responses/Accepted'
@@ -407,6 +430,9 @@ paths:
       tags:
         - browser-api
       operationId: getActivityTrack
+      security:
+        - session: []
+        - apiToken: []
       description: >-
         One activity's recorded track, as a GeoJSON Feature. A caller reads
         only an activity of the target they own; an admin may name any target.
@@ -449,6 +475,9 @@ paths:
       tags:
         - browser-api
       operationId: getActivitySeries
+      security:
+        - session: []
+        - apiToken: []
       description: >-
         One named series of an activity's recorded samples, indexed 1:1 with
         the coordinates that activity's track is served as. One request names
@@ -500,6 +529,9 @@ paths:
       tags:
         - browser-api
       operationId: getActivitySplits
+      security:
+        - session: []
+        - apiToken: []
       description: >-
         One activity cut into kilometres, in the order they were ridden. Cut by
         the bicycle's own odometer rather than by the distance between recorded
@@ -545,6 +577,9 @@ paths:
       tags:
         - browser-api
       operationId: getActivityHeartRateDistribution
+      security:
+        - session: []
+        - apiToken: []
       description: >-
         How long one activity held each whole heart rate, counted by the same
         rule its time in zones is: each sample stands until the next one, and one
@@ -591,6 +626,9 @@ paths:
       tags:
         - browser-api
       operationId: getRoutes
+      security:
+        - session: []
+        - apiToken: []
       responses:
         "200":
           description: Stored route inventory without geometry.
@@ -609,6 +647,9 @@ paths:
       tags:
         - browser-api
       operationId: getRoute
+      security:
+        - session: []
+        - apiToken: []
       parameters:
         - $ref: '#/components/parameters/Provider'
         - $ref: '#/components/parameters/SourceRouteId'
@@ -635,6 +676,9 @@ paths:
       tags:
         - browser-api
       operationId: getRouteGeometry
+      security:
+        - session: []
+        - apiToken: []
       parameters:
         - $ref: '#/components/parameters/Provider'
         - $ref: '#/components/parameters/SourceRouteId'
@@ -661,6 +705,9 @@ paths:
       tags:
         - browser-api
       operationId: getRouteClimbs
+      security:
+        - session: []
+        - apiToken: []
       description: >-
         The route's sustained climbs in the order they are ridden, each with the
         caller's own attempts at it, quickest first. Scoped exactly as the
@@ -703,6 +750,9 @@ paths:
       tags:
         - browser-api
       operationId: getRouteActivities
+      security:
+        - session: []
+        - apiToken: []
       description: >-
         The rides one target rode on this route, newest first. Scoped exactly
         as the activity list is: a caller reads only the target they own, and
@@ -750,6 +800,7 @@ paths:
       security:
         - session: []
           browserOrigin: []
+        - apiToken: []
       responses:
         "202":
           $ref: '#/components/responses/Accepted'
@@ -766,6 +817,9 @@ paths:
   /v1/providers/{provider}/routes/{routeId}/stages/{stage}:
     get:
       operationId: redirectStageRoute
+      security:
+        - session: []
+        - apiToken: []
       parameters:
         - $ref: '#/components/parameters/Provider'
         - $ref: '#/components/parameters/LegacyRouteId'
@@ -786,6 +840,9 @@ paths:
   /v1/providers/{provider}/routes/{routeId}/stages/{stage}/geometry:
     get:
       operationId: redirectStageGeometry
+      security:
+        - session: []
+        - apiToken: []
       parameters:
         - $ref: '#/components/parameters/Provider'
         - $ref: '#/components/parameters/LegacyRouteId'
@@ -813,6 +870,7 @@ paths:
       security:
         - session: []
           browserOrigin: []
+        - apiToken: []
       responses:
         "308":
           $ref: '#/components/responses/LegacyRedirect'
@@ -829,6 +887,9 @@ paths:
   /v1/routes/{routeId}/stages/{stage}:
     get:
       operationId: redirectLegacyRoute
+      security:
+        - session: []
+        - apiToken: []
       parameters:
         - $ref: '#/components/parameters/LegacyRouteId'
         - $ref: '#/components/parameters/LegacyStage'
@@ -848,6 +909,9 @@ paths:
   /v1/routes/{routeId}/stages/{stage}/geometry:
     get:
       operationId: redirectLegacyGeometry
+      security:
+        - session: []
+        - apiToken: []
       parameters:
         - $ref: '#/components/parameters/LegacyRouteId'
         - $ref: '#/components/parameters/LegacyStage'
@@ -873,6 +937,7 @@ paths:
       security:
         - session: []
           browserOrigin: []
+        - apiToken: []
       responses:
         "308":
           $ref: '#/components/responses/LegacyRedirect'
@@ -894,6 +959,7 @@ paths:
       security:
         - session: []
           browserOrigin: []
+        - apiToken: []
       description: >-
         Routes a set of waypoints over the configured engine and returns the
         normalised geometry with its distance and ascent, storing nothing.
@@ -929,6 +995,9 @@ paths:
       tags:
         - browser-api
       operationId: reversePlace
+      security:
+        - session: []
+        - apiToken: []
       description: >-
         What the place at a coordinate is called, for naming a plan's waypoints
         where a pair of coordinates says nothing. Answers an absent name where
@@ -976,6 +1045,9 @@ paths:
       tags:
         - browser-api
       operationId: searchPlaces
+      security:
+        - session: []
+        - apiToken: []
       description: >-
         The places whose name or address matches a query, for adding a plan's
         waypoints by name. Nearest to the given point first where one is
@@ -1032,6 +1104,9 @@ paths:
       tags:
         - browser-api
       operationId: snapPlace
+      security:
+        - session: []
+        - apiToken: []
       description: >-
         The point of the nearest way a planned waypoint lies beside, so a pin
         dropped a little off a road lands on it. Answers the coordinate it was
@@ -1076,6 +1151,9 @@ paths:
       tags:
         - browser-api
       operationId: listPlans
+      security:
+        - session: []
+        - apiToken: []
       description: >-
         Every plan, draft and published, with its summary. Carries no
         geometry: a plan's geometry is served only by its own address.
@@ -1101,6 +1179,7 @@ paths:
       security:
         - session: []
           browserOrigin: []
+        - apiToken: []
       description: >-
         Routes the waypoints server-side and stores a new plan as a draft,
         regardless of the published field this request carries.
@@ -1134,6 +1213,9 @@ paths:
       tags:
         - browser-api
       operationId: getPlan
+      security:
+        - session: []
+        - apiToken: []
       parameters:
         - $ref: '#/components/parameters/PlanId'
       responses:
@@ -1162,6 +1244,7 @@ paths:
       security:
         - session: []
           browserOrigin: []
+        - apiToken: []
       description: >-
         Replaces one plan whole, published state included, routing the
         waypoints server-side again. The version last read travels as
@@ -1204,6 +1287,7 @@ paths:
       security:
         - session: []
           browserOrigin: []
+        - apiToken: []
       description: >-
         Removes one plan. The version last read travels as If-Match; a stale
         version is refused with 412.
@@ -1230,6 +1314,9 @@ paths:
       tags:
         - browser-api
       operationId: getPlanDelivery
+      security:
+        - session: []
+        - apiToken: []
       description: >-
         Where each connected rider's Wahoo account stands with one plan: the
         current revision held, a write or removal owed, the last push failed,
@@ -1259,6 +1346,9 @@ paths:
       tags:
         - browser-api
       operationId: getSettings
+      security:
+        - session: []
+        - apiToken: []
       responses:
         "200":
           description: The settings in force right now.
@@ -1375,6 +1465,7 @@ paths:
       security:
         - session: []
           browserOrigin: []
+        - apiToken: []
       description: >-
         Records which alerts are delivered. Deciding is what creates a record,
         so an alert left out keeps whatever it had.
@@ -1403,6 +1494,7 @@ paths:
       security:
         - session: []
           browserOrigin: []
+        - apiToken: []
       description: >-
         Replaces the basemap list whole, in the order it is offered. The first
         is what a browser that has never chosen one loads.
@@ -1431,6 +1523,7 @@ paths:
       security:
         - session: []
           browserOrigin: []
+        - apiToken: []
       description: Replaces the surface index's regions and rebuild cadence, and starts a rebuild.
       requestBody:
         required: true
@@ -1457,6 +1550,7 @@ paths:
       security:
         - session: []
           browserOrigin: []
+        - apiToken: []
       description: >-
         Replaces which areas of the service are in use. An area switched off
         answers not found and its background tasks do not run; everything it
@@ -1486,6 +1580,7 @@ paths:
       security:
         - session: []
           browserOrigin: []
+        - apiToken: []
       description: >-
         Replaces the zone this service reads local time in. A zone it cannot
         load is refused, because a schedule with no local time has no time to
@@ -1515,6 +1610,7 @@ paths:
       security:
         - session: []
           browserOrigin: []
+        - apiToken: []
       description: >-
         Replaces the settings a run reads when it starts, including the gate
         that lets an empty library delete a target's routes.
@@ -1540,6 +1636,9 @@ paths:
       tags:
         - browser-api
       operationId: getRiderProfile
+      security:
+        - session: []
+        - apiToken: []
       description: >-
         The signed-in rider's own parameters, and what their recent rides
         suggest two of them could be. Answered for the caller's own subject
@@ -1565,6 +1664,7 @@ paths:
       security:
         - session: []
           browserOrigin: []
+        - apiToken: []
       description: >-
         Replaces the caller's own parameters whole. A parameter left out is
         cleared rather than kept: this is the rider's whole profile, not a patch
@@ -1717,11 +1817,99 @@ paths:
           $ref: '#/components/responses/ProviderUnavailable'
         "503":
           $ref: '#/components/responses/Unavailable'
+  /v1/tokens:
+    get:
+      tags:
+        - browser-api
+      operationId: listApiTokens
+      security:
+        - session: []
+      description: >-
+        Every live API token, newest first, whichever administrator created it.
+        Admin-only. A token's own value is in no answer but the one that created
+        it.
+      responses:
+        "200":
+          description: The live tokens.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiTokenList'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "503":
+          $ref: '#/components/responses/Unavailable'
+    post:
+      tags:
+        - browser-api
+      operationId: createApiToken
+      security:
+        - session: []
+          browserOrigin: []
+      description: >-
+        Creates an API token acting as the calling administrator. This answer is
+        the only one that ever carries its value.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApiTokenCreate'
+      responses:
+        "201":
+          description: The new token, with its value.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiTokenCreated'
+        "400":
+          $ref: '#/components/responses/InvalidRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "503":
+          $ref: '#/components/responses/Unavailable'
+  /v1/tokens/{tokenId}:
+    delete:
+      tags:
+        - browser-api
+      operationId: revokeApiToken
+      security:
+        - session: []
+          browserOrigin: []
+      description: Revokes an API token. The next request presenting it is refused.
+      parameters:
+        - name: tokenId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      responses:
+        "204":
+          $ref: '#/components/responses/NoContent'
+        "400":
+          $ref: '#/components/responses/InvalidRequest'
+        "401":
+          $ref: '#/components/responses/Unauthorized'
+        "403":
+          $ref: '#/components/responses/Forbidden'
+        "404":
+          $ref: '#/components/responses/NotFound'
+        "503":
+          $ref: '#/components/responses/Unavailable'
   /v1/webui/config:
     get:
       tags:
         - browser-api
       operationId: getWebUIConfig
+      security:
+        - session: []
+        - apiToken: []
       responses:
         "200":
           description: Browser-only runtime configuration.
@@ -1740,6 +1928,9 @@ paths:
       tags:
         - browser-api
       operationId: getWeather
+      security:
+        - session: []
+        - apiToken: []
       parameters:
         - name: point
           in: query
@@ -1776,6 +1967,9 @@ paths:
       tags:
         - browser-api
       operationId: getWeatherGridLatest
+      security:
+        - session: []
+        - apiToken: []
       description: >-
         Relays the model's own capture manifest — its reference time and the
         valid times it currently publishes — from Open-Meteo's spatial data
@@ -1800,6 +1994,9 @@ paths:
       tags:
         - browser-api
       operationId: getWeatherGridObject
+      security:
+        - session: []
+        - apiToken: []
       description: >-
         Relays one .om file's bytes for the run named by referenceTime and
         the hour named by validTime. The browser's own reader decides which
@@ -1856,6 +2053,9 @@ paths:
       # No tag, so Orval never generates a client for it: the browser loads the
       # artwork with an <img>, never through a generated binding.
       operationId: getZwiftWorldMap
+      security:
+        - session: []
+        - apiToken: []
       description: >-
         One Zwift world's published map artwork, relayed from Zwift's CDN
         through this origin. The CDN answers no CORS header, so a browser
@@ -1892,6 +2092,8 @@ paths:
       tags:
         - oauth
       operationId: startOwnOAuth
+      security:
+        - session: []
       description: >-
         Starts the flow for the caller's own target, creating it on first use.
         The bare path exists because the browser is never told its own
@@ -1913,6 +2115,8 @@ paths:
       tags:
         - oauth
       operationId: startOAuth
+      security:
+        - session: []
       parameters:
         - $ref: '#/components/parameters/Target'
       responses:
@@ -1931,6 +2135,8 @@ paths:
       tags:
         - oauth
       operationId: completeOAuth
+      security:
+        - session: []
       parameters:
         - name: state
           in: query
@@ -1958,6 +2164,12 @@ components:
       in: cookie
       name: __Host-domestique_session
       description: Browser session cookie issued by the sign-in flow.
+    apiToken:
+      type: http
+      scheme: bearer
+      description: >-
+        An API token an administrator created, sent as `Authorization: Bearer`.
+        It is not ambient, so a request carrying one needs no `Origin`.
     browserOrigin:
       type: apiKey
       in: header
@@ -2079,13 +2291,13 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
     Unauthorized:
-      description: Missing or invalid browser session.
+      description: Missing or invalid browser session or API token.
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
     Forbidden:
-      description: Session identity or origin is not permitted.
+      description: The identity, its API token, or the origin is not permitted.
       content:
         application/json:
           schema:
@@ -2212,6 +2424,90 @@ components:
         status:
           type: string
           const: accepted
+    ApiToken:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - owner
+        - writable
+        - createdAt
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: What the service's log names this token by.
+        name:
+          type: string
+        owner:
+          type: string
+          description: >-
+            The administrator the token acts as, as they were named when they
+            created it.
+        writable:
+          type: boolean
+          description: Whether the token may change anything, rather than only read.
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          description: Absent for a token that never expires.
+        lastUsedAt:
+          type: string
+          format: date-time
+          description: >-
+            When the token was last presented, to within a minute. Absent until
+            it has been.
+    ApiTokenList:
+      type: object
+      additionalProperties: false
+      required:
+        - tokens
+      properties:
+        tokens:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApiToken'
+    ApiTokenCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - writable
+        - expiresInDays
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        writable:
+          type: boolean
+        expiresInDays:
+          description: >-
+            How long the token lasts; null for one that never expires. Required,
+            so that leaving it out never makes an unending token.
+          type:
+            - integer
+            - "null"
+          minimum: 1
+          maximum: 90
+    ApiTokenCreated:
+      type: object
+      additionalProperties: false
+      required:
+        - value
+        - token
+      properties:
+        value:
+          type: string
+          description: >-
+            The bearer value. Only its digest is stored, so it cannot be shown
+            again.
+        token:
+          $ref: '#/components/schemas/ApiToken'
     TargetRoutes:
       type: object
       additionalProperties: false

@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { MemoryRouter } from "react-router";
 import {
   activitiesQuery,
+  apiTokensQuery,
   riderProfileQuery,
   routeGeometryQuery,
   routesQuery,
@@ -17,6 +18,7 @@ import {
 import type {
   Activity,
   ActivityRouteMatch,
+  ApiToken,
   BoundingBox,
   RiderProfile,
   Route,
@@ -358,6 +360,25 @@ export const riderProfile: RiderProfile = {
   wahoo: { emailSet: false, passwordSet: false, signInRefused: false },
 };
 
+export const apiTokens: ApiToken[] = [
+  {
+    id: 2,
+    name: "Route planning",
+    owner: "admin@example.test",
+    writable: true,
+    createdAt: "2026-07-20T08:00:00Z",
+    expiresAt: "2026-08-19T08:00:00Z",
+    lastUsedAt: "2026-07-24T06:12:00Z",
+  },
+  {
+    id: 1,
+    name: "Debugging",
+    owner: "admin@example.test",
+    writable: false,
+    createdAt: "2026-07-18T08:00:00Z",
+  },
+];
+
 export function StoryProviders({
   children,
   path,
@@ -374,6 +395,7 @@ export function StoryProviders({
     seedQuery(next, tasksQuery().queryKey, tasks);
     seedQuery(next, webUIConfigQuery().queryKey, config);
     seedQuery(next, settingsQuery().queryKey, settings);
+    seedQuery(next, apiTokensQuery().queryKey, { tokens: apiTokens });
     seedQuery(next, riderProfileQuery().queryKey, riderProfile);
     seedQuery(next, routesQuery().queryKey, [route]);
     seedQuery(next, activitiesQuery().queryKey, activities);

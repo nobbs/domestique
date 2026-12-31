@@ -254,7 +254,7 @@ func TestTheMapWorkerIsServedOnlyToAnIdentityAndNamesTheTileOrigins(t *testing.T
 	// the cookie: the same path answers 401 to a caller without an identity, and
 	// a shared cache holding one answer would serve it to the other.
 	assert.Equal(t, cacheImmutableGated, response.Header().Get("Cache-Control"), "worker Cache-Control")
-	assert.Equal(t, "Cookie", response.Header().Get("Vary"), "worker Vary")
+	assert.Equal(t, "Cookie, Authorization", response.Header().Get("Vary"), "worker Vary")
 }
 
 // A refusal is served before an identity exists, so it is held to the same rule
@@ -2426,6 +2426,7 @@ func newHandlerWithSync(t *testing.T, oauthService OAuth, state State, syncRuns 
 			BrowserOriginURL: testBrowserOriginURL,
 			// So every contract operation, plan ones included, is registered for
 			// the suite's own document/route coverage tests.
+			Tokens:         &fakeTokens{},
 			Plans:          &fakePlans{},
 			Places:         &fakePlaces{name: "Kaiserstraße 12, Karlsruhe"},
 			Snapper:        &fakeSnapper{},

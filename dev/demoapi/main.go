@@ -35,6 +35,7 @@ import (
 	"github.com/nobbs/domestique/internal/plan"
 	"github.com/nobbs/domestique/internal/route"
 	"github.com/nobbs/domestique/internal/runtimeconfig"
+	"github.com/nobbs/domestique/internal/session"
 	"github.com/nobbs/domestique/internal/sqlite"
 	"github.com/nobbs/domestique/internal/wahoo"
 	"github.com/nobbs/domestique/internal/webui"
@@ -233,6 +234,10 @@ func newHandler(
 		run:     func() error { return seed(context.Background(), store, slots, plans) },
 		running: &atomic.Bool{},
 	}
+	apiTokens, err := session.NewTokens(store, nil)
+	if err != nil {
+		return nil, fmt.Errorf("creating the api token service: %w", err)
+	}
 	handler, err := httpapi.New(
 		&httpapi.Options{
 			Settings:          runtimeSettings,
@@ -242,6 +247,7 @@ func newHandler(
 			Plans:             plans,
 			SurfaceClassifier: demoSurfaceClassifier{},
 			Sessions:          sessions,
+			Tokens:            apiTokens,
 			BrowserOriginURL:  settings.HTTP.BrowserOriginURL,
 		},
 		oauthService,

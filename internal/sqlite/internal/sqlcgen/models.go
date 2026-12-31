@@ -219,6 +219,18 @@ type AnalysisState struct {
 	EnabledSinceUnix int64
 }
 
+type ApiToken struct {
+	ID             int64
+	TokenDigest    []byte
+	Subject        string
+	Display        string
+	Name           string
+	Writable       int64
+	CreatedAtUnix  int64
+	ExpiresAtUnix  sql.NullInt64
+	LastUsedAtUnix sql.NullInt64
+}
+
 type LoginTransaction struct {
 	StateDigest   []byte
 	Nonce         string

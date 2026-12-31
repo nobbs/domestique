@@ -37,6 +37,41 @@ type Accepted struct {
 	Status string `json:"status"`
 }
 
+type APIToken struct {
+	// What the service's log names this token by.
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+	// The administrator the token acts as, as they were named when they created
+	// it.
+	Owner string `json:"owner"`
+	// Whether the token may change anything, rather than only read.
+	Writable  bool      `json:"writable"`
+	CreatedAt time.Time `json:"createdAt"`
+	// Absent for a token that never expires.
+	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
+	// When the token was last presented, to within a minute. Absent until it has
+	// been.
+	LastUsedAt *time.Time `json:"lastUsedAt,omitempty"`
+}
+
+type APITokenList struct {
+	Tokens []APIToken `json:"tokens"`
+}
+
+type APITokenCreate struct {
+	Name     string `json:"name"`
+	Writable bool   `json:"writable"`
+	// How long the token lasts; null for one that never expires. Required, so that
+	// leaving it out never makes an unending token.
+	ExpiresInDays *int `json:"expiresInDays"`
+}
+
+type APITokenCreated struct {
+	// The bearer value. Only its digest is stored, so it cannot be shown again.
+	Value string   `json:"value"`
+	Token APIToken `json:"token"`
+}
+
 type TargetRoutes struct {
 	Current int `json:"current"`
 	Pending int `json:"pending"`

@@ -22,6 +22,7 @@ import {
   getGetTaskRunsInfiniteQueryKey,
   getGetWeatherQueryOptions,
   getGetWebUIConfigQueryOptions,
+  getListApiTokensQueryOptions,
   getListTasksQueryOptions,
   useGetSyncRunsInfinite,
   useGetTaskRunsInfinite,
@@ -34,6 +35,7 @@ import {
   type ActivitySeriesName,
   type ActivitySplits,
   type ActivityTrack,
+  type ApiTokenList,
   activityTrack,
   type Fitness,
   type GeoJSONFeature,
@@ -238,6 +240,14 @@ export const riderProfileQuery = () =>
   getGetRiderProfileQueryOptions({
     query: {
       select: (response) => payload<RiderProfile>(response),
+    },
+  });
+
+/** The live API tokens, never their values. */
+export const apiTokensQuery = () =>
+  getListApiTokensQueryOptions({
+    query: {
+      select: (response) => payload<ApiTokenList>(response),
     },
   });
 
