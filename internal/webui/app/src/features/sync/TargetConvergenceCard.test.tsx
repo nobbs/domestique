@@ -514,7 +514,7 @@ describe("TargetConvergenceCard", () => {
     expect(screen.queryByText("No target has connected yet.")).not.toBeInTheDocument();
   });
 
-  it("calls the caller's own target theirs and another rider's by nickname", () => {
+  it("names each target's rider, tags the caller's own and keeps the ids", () => {
     renderConvergence(
       status(true, [
         target({ owner: "rider-a", own: true, ownerNickname: "Ry" }),
@@ -522,9 +522,9 @@ describe("TargetConvergenceCard", () => {
       ]),
     );
 
-    expect(screen.getByText("You")).toBeInTheDocument();
-    expect(screen.getByText("Bee")).toBeInTheDocument();
-    expect(screen.queryByText(/rider-[ab]/)).not.toBeInTheDocument();
+    const [own, other] = screen.getAllByRole("listitem");
+    expect(own).toHaveTextContent(/^RyYourider-a · /);
+    expect(other).toHaveTextContent(/^Beerider-b · /);
     expect(
       screen.getByRole("button", { name: "Reconcile now: your Wahoo account" }),
     ).toBeInTheDocument();
@@ -551,8 +551,7 @@ describe("TargetConvergenceCard", () => {
   it("calls the only target a non-admin is sent theirs", () => {
     renderConvergence(status(true, [target()]), config(false));
 
-    expect(screen.getByText("You")).toBeInTheDocument();
-    expect(screen.queryByText("rider-a")).not.toBeInTheDocument();
+    expect(screen.getAllByText("You")).toHaveLength(1);
   });
 
   it("names the rider whose routes a deletion would take, and still asks for the id", async () => {

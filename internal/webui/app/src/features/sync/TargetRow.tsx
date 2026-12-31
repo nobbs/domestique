@@ -13,6 +13,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "../../components/ui/alert-dialog";
+import { Badge } from "../../components/ui/badge";
 import { Input } from "../../components/ui/input";
 import { Spinner } from "../../components/ui/spinner";
 import { formatTimestamp } from "../../lib/format";
@@ -72,20 +73,24 @@ function targetGuidance(target: TargetStatus) {
 interface TargetName {
   title: string;
   account: string;
-  /** Neither the caller's own nor named, so only the id tells it from another. */
-  unnamed?: boolean;
+  /** Tag the title as the caller's own; a title that already says "You" needs no tag. */
+  tagOwn?: boolean;
 }
 
 function targetName(target: TargetStatus, admin: boolean): TargetName {
   // The service names an owner only to an admin; anyone else is sent just their own target.
   if (target.own || (!target.owner && !admin)) {
-    return { title: "You", account: "your Wahoo account" };
+    return {
+      title: target.ownerNickname ?? "You",
+      account: "your Wahoo account",
+      tagOwn: Boolean(target.ownerNickname),
+    };
   }
   if (target.ownerNickname) {
     return { title: target.ownerNickname, account: `${target.ownerNickname}'s Wahoo account` };
   }
 
-  return { title: "Unnamed", account: target.id, unnamed: true };
+  return { title: "Unnamed", account: target.id };
 }
 
 export interface TargetRowProps {
@@ -148,8 +153,13 @@ export function TargetRow({ target, actions, reconciling, onReconcile, clear }: 
         authorisation?.label ??
         (guidance ? GUIDANCE_LABELS[guidance.kind] : tone === "good" ? "In sync" : "Behind")
       }
-      title={name.title}
-      detail={[name.unnamed ? target.id : null, stagesSummary(target), failure]}
+      title={
+        <span className="flex items-center gap-2">
+          <span className="truncate">{name.title}</span>
+          {name.tagOwn ? <Badge variant="secondary">You</Badge> : null}
+        </span>
+      }
+      detail={[target.id, stagesSummary(target), failure]}
       actions={
         authorisation?.action ? (
           <div className="flex shrink-0 items-center gap-2">
