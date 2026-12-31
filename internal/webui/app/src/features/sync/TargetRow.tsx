@@ -68,6 +68,26 @@ function targetGuidance(target: TargetStatus) {
     : undefined;
 }
 
+/** How a row names whose Wahoo account it is: its title, and the account inside a sentence. */
+interface TargetName {
+  title: string;
+  account: string;
+  /** Neither the caller's own nor named, so only the id tells it from another. */
+  unnamed?: boolean;
+}
+
+function targetName(target: TargetStatus, admin: boolean): TargetName {
+  // The service names an owner only to an admin; anyone else is sent just their own target.
+  if (target.own || (!target.owner && !admin)) {
+    return { title: "You", account: "your Wahoo account" };
+  }
+  if (target.ownerNickname) {
+    return { title: target.ownerNickname, account: `${target.ownerNickname}'s Wahoo account` };
+  }
+
+  return { title: "Unnamed", account: target.id, unnamed: true };
+}
+
 export interface TargetRowProps {
   target: TargetStatus;
   /** Replaces reconcile and clear, for a page that offers something else. */
@@ -98,6 +118,7 @@ export function TargetRow({ target, actions, reconciling, onReconcile, clear }: 
   // caller's own in the admin fleet view, so it stays admin-only regardless
   // of which page renders this row.
   const admin = useAdmin();
+  const name = targetName(target, admin);
 
   const tone: RowTone = authorisation
     ? "hold"
@@ -127,15 +148,8 @@ export function TargetRow({ target, actions, reconciling, onReconcile, clear }: 
         authorisation?.label ??
         (guidance ? GUIDANCE_LABELS[guidance.kind] : tone === "good" ? "In sync" : "Behind")
       }
-      title={target.id}
-      detail={[
-        // Present only for an admin: a non-admin's own target is already known to be theirs.
-        target.owner
-          ? `Owned by ${target.owner}${target.ownerNickname ? ` (${target.ownerNickname})` : ""}`
-          : null,
-        stagesSummary(target),
-        failure,
-      ]}
+      title={name.title}
+      detail={[name.unnamed ? target.id : null, stagesSummary(target), failure]}
       actions={
         authorisation?.action ? (
           <div className="flex shrink-0 items-center gap-2">
@@ -149,7 +163,7 @@ export function TargetRow({ target, actions, reconciling, onReconcile, clear }: 
               className="inline-flex h-8 items-center rounded-[9px] bg-[var(--primary)] px-3 text-sm font-semibold text-[var(--primary-foreground)] hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
               href={authorisationStartHref(target.id)}
             >
-              {authorisation.action} {target.id}
+              {authorisation.action} {name.account}
             </a>
           </div>
         ) : authorisation ? null : actions !== undefined ? (
@@ -166,7 +180,7 @@ export function TargetRow({ target, actions, reconciling, onReconcile, clear }: 
               variant="outline"
               disabled={reconciling}
               onClick={onReconcile}
-              aria-label={`Reconcile now: ${target.id}`}
+              aria-label={`Reconcile now: ${name.account}`}
               icon={reconciling ? null : <IconRefresh />}
             >
               {reconciling ? <Spinner aria-label="Reconciling" /> : null}
@@ -174,7 +188,7 @@ export function TargetRow({ target, actions, reconciling, onReconcile, clear }: 
             {/*
              * Deleting everything is not a variant of reconciling, so it does
              * not sit beside it as an equal. It asks first, and what it asks
-             * for is the target's own name — the one confirmation a stray
+             * for is the target's own id — the one confirmation a stray
              * click cannot supply.
              */}
             {admin && clear ? (
@@ -187,7 +201,9 @@ export function TargetRow({ target, actions, reconciling, onReconcile, clear }: 
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>
-                    <AlertDialogTitle>Delete Domestique routes from {target.id}?</AlertDialogTitle>
+                    <AlertDialogTitle>
+                      Delete Domestique routes from {name.account}?
+                    </AlertDialogTitle>
                     <AlertDialogDescription>
                       Routes you made yourself are left alone. The next sync puts these back, and no
                       other sync starts until this clear finishes.
@@ -216,7 +232,7 @@ export function TargetRow({ target, actions, reconciling, onReconcile, clear }: 
                       variant="destructive"
                       disabled={clear.confirmation !== target.id || clear.pending}
                       onClick={clear.onConfirm}
-                      aria-label={`Delete every Domestique route from ${target.id}`}
+                      aria-label={`Delete every Domestique route from ${name.account}`}
                     >
                       {clear.pending ? <Spinner aria-label="Deleting" /> : null}
                       Delete them

@@ -147,7 +147,7 @@ describe("AccountPage", () => {
   it("shows the caller's own connected target on the accounts tab", () => {
     renderPage("/account/accounts");
 
-    expect(screen.getByText("rider-a")).toBeInTheDocument();
+    expect(screen.getByText("You")).toBeInTheDocument();
   });
 
   it("offers the connect flow when the caller has no target yet", () => {
@@ -167,7 +167,7 @@ describe("AccountPage", () => {
       true,
     );
 
-    expect(screen.getByText("rider-a")).toBeInTheDocument();
+    expect(screen.getByText("You")).toBeInTheDocument();
     expect(screen.queryByText("rider-b")).not.toBeInTheDocument();
   });
 

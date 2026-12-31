@@ -514,30 +514,62 @@ describe("TargetConvergenceCard", () => {
     expect(screen.queryByText("No target has connected yet.")).not.toBeInTheDocument();
   });
 
-  it("shows who owns a target when the service names an owner", () => {
-    renderConvergence(status(true, [target({ owner: "rider-a" })]), config(true));
-
-    expect(screen.getByText("Owned by rider-a")).toBeInTheDocument();
-  });
-
-  it("says nothing about ownership when the service names no owner", () => {
-    renderConvergence(status(true, [target()]));
-
-    expect(screen.queryByText(/^Owned by/)).not.toBeInTheDocument();
-  });
-
-  it("shows the owner's nickname beside their subject when the service names one", () => {
+  it("calls the caller's own target theirs and another rider's by nickname", () => {
     renderConvergence(
-      status(true, [target({ owner: "rider-a", ownerNickname: "Rider" })]),
-      config(true),
+      status(true, [
+        target({ owner: "rider-a", own: true, ownerNickname: "Ry" }),
+        target({ id: "rider-b", owner: "rider-b", ownerNickname: "Bee" }),
+      ]),
     );
 
-    expect(screen.getByText("Owned by rider-a (Rider)")).toBeInTheDocument();
+    expect(screen.getByText("You")).toBeInTheDocument();
+    expect(screen.getByText("Bee")).toBeInTheDocument();
+    expect(screen.queryByText(/rider-[ab]/)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Reconcile now: your Wahoo account" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Reconcile now: Bee's Wahoo account" }),
+    ).toBeInTheDocument();
   });
 
-  it("falls back to the subject alone when the service names no nickname", () => {
-    renderConvergence(status(true, [target({ owner: "rider-a" })]), config(true));
+  it("tells an unnamed rider's target apart by its id", () => {
+    renderConvergence(status(true, [target({ owner: "rider-a" })]));
 
-    expect(screen.getByText("Owned by rider-a")).toBeInTheDocument();
+    expect(screen.getByText("Unnamed")).toBeInTheDocument();
+    expect(screen.getByText("rider-a")).toBeInTheDocument();
+  });
+
+  // A target without an owner is nobody's, so an admin must not read it as theirs.
+  it("does not call an ownerless target the admin's own", () => {
+    renderConvergence(status(true, [target()]));
+
+    expect(screen.queryByText("You")).not.toBeInTheDocument();
+    expect(screen.getByText("rider-a")).toBeInTheDocument();
+  });
+
+  it("calls the only target a non-admin is sent theirs", () => {
+    renderConvergence(status(true, [target()]), config(false));
+
+    expect(screen.getByText("You")).toBeInTheDocument();
+    expect(screen.queryByText("rider-a")).not.toBeInTheDocument();
+  });
+
+  it("names the rider whose routes a deletion would take, and still asks for the id", async () => {
+    renderConvergence(status(true, [target({ owner: "rider-a", ownerNickname: "Bee" })]));
+
+    await userEvent.click(screen.getByRole("button", { name: "Delete all routes…" }));
+
+    expect(
+      screen.getByText("Delete Domestique routes from Bee's Wahoo account?"),
+    ).toBeInTheDocument();
+    const confirm = screen.getByRole("button", {
+      name: "Delete every Domestique route from Bee's Wahoo account",
+    });
+    await userEvent.type(screen.getByLabelText(/Type/), "Bee");
+    expect(confirm).toBeDisabled();
+    await userEvent.clear(screen.getByLabelText(/Type/));
+    await userEvent.type(screen.getByLabelText(/Type/), "rider-a");
+    expect(confirm).toBeEnabled();
   });
 });

@@ -106,8 +106,19 @@ type Story = StoryObj<typeof meta>;
 
 export const Connected: Story = { render: () => <Held /> };
 
+export const Own: Story = {
+  render: () => (
+    <Held target={{ ...connected, owner: "rider-a", own: true, ownerNickname: "Ry" }} />
+  ),
+};
+
 /** Owner is admin-only on the wire: only an admin's view names whose target this is. */
-export const OwnedByAnotherSubject: Story = {
+export const OwnedByAnotherRider: Story = {
+  render: () => <Held target={{ ...connected, owner: "rider-a", ownerNickname: "Bee" }} />,
+};
+
+/** A rider whose sign-ins never carried a nickname is told apart by id. */
+export const OwnedByAnUnnamedRider: Story = {
   render: () => <Held target={{ ...connected, owner: "rider-a" }} />,
 };
 
@@ -161,8 +172,8 @@ export const ReconcileReportsItself: Story = {
   },
 };
 
-/** The confirmation asks for the target's own name, and disables until it matches. */
-export const DeletionNeedsTheTargetName: Story = {
+/** The confirmation asks for the target's own id, and disables until it matches. */
+export const DeletionNeedsTheTargetId: Story = {
   render: () => <Held />,
   play: async ({ canvas }) => {
     await userEvent.click(canvas.getByRole("button", { name: "Delete all routes…" }));
