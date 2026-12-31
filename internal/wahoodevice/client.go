@@ -217,7 +217,7 @@ func (c *Client) do(request *http.Request, output any) (err error) {
 			err = urlErr.Err
 		}
 
-		return fmt.Errorf("wahoodevice: request failed: %w", err)
+		return unreachable(fmt.Errorf("wahoodevice: request failed: %w", err))
 	}
 	defer func() {
 		err = errors.Join(err, response.Body.Close())
@@ -230,7 +230,7 @@ func (c *Client) do(request *http.Request, output any) (err error) {
 	case status == http.StatusUnauthorized:
 		return fmt.Errorf("%w: HTTP %d", ErrUnauthorized, status)
 	default:
-		return fmt.Errorf("wahoodevice: request returned HTTP %d", status)
+		return refusedStatus(status, fmt.Errorf("wahoodevice: request returned HTTP %d", status))
 	}
 	if output == nil {
 		return nil
@@ -238,7 +238,7 @@ func (c *Client) do(request *http.Request, output any) (err error) {
 
 	body, readErr := io.ReadAll(io.LimitReader(response.Body, maximumBodyBytes+1))
 	if readErr != nil {
-		return errors.New("wahoodevice: response could not be read")
+		return unreachable(fmt.Errorf("wahoodevice: response could not be read: %w", readErr))
 	}
 	if len(body) > maximumBodyBytes {
 		return errors.New("wahoodevice: response exceeded size limit")
