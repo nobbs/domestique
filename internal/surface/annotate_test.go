@@ -20,7 +20,7 @@ import (
 func TestAnnotateClassifiesTheStagesAfterOneThatFailed(t *testing.T) {
 	source := &fakeSource{generation: "abc123", failFor: map[int64]error{2: errors.New("cell unreadable")}}
 	cache := newFakeCache()
-	annotator := NewAnnotator(source, cache)
+	annotator := NewAnnotator(source, cache, everywhere)
 
 	classified, failed, err := annotator.Annotate(t.Context(), testStages(t, 1, 2, 3))
 	require.NoError(t, err)
@@ -36,7 +36,7 @@ func TestAnnotateNamesWhatStoppedEachStage(t *testing.T) {
 	cache := newFakeCache()
 	cache.storeErr = map[route.Key]error{testKey(2): errors.New("state unavailable")}
 
-	_, failed, err := NewAnnotator(source, cache).Annotate(t.Context(), testStages(t, 1, 2))
+	_, failed, err := NewAnnotator(source, cache, everywhere).Annotate(t.Context(), testStages(t, 1, 2))
 	require.NoError(t, err)
 	assert.Equal(t, 2, failed, "failed stages")
 	assert.Equal(t, map[route.Key]string{
@@ -50,7 +50,7 @@ func TestAnnotateCarriesOnWhenAFailureCannotBeRecorded(t *testing.T) {
 	cache := newFakeCache()
 	cache.failureErr = errors.New("state unavailable")
 
-	classified, failed, err := NewAnnotator(source, cache).Annotate(t.Context(), testStages(t, 1, 2))
+	classified, failed, err := NewAnnotator(source, cache, everywhere).Annotate(t.Context(), testStages(t, 1, 2))
 	require.NoError(t, err, "Annotate()")
 	assert.Equal(t, 1, classified, "classified stages")
 	assert.Equal(t, 1, failed, "failed stages")
@@ -62,7 +62,7 @@ func TestAnnotateCarriesOnWhenAFailureCannotBeRecorded(t *testing.T) {
 func TestAnnotateDoesNothingWithoutAnIndex(t *testing.T) {
 	source := &fakeSource{}
 	cache := newFakeCache()
-	annotator := NewAnnotator(source, cache)
+	annotator := NewAnnotator(source, cache, everywhere)
 
 	classified, failed, err := annotator.Annotate(t.Context(), testStages(t, 1, 2))
 	require.NoError(t, err)
@@ -76,7 +76,7 @@ func TestAnnotateSkipsAStageAlreadyClassifiedAgainstItsGeometry(t *testing.T) {
 	cache := newFakeCache()
 	cache.hashes[testKey(1)] = "hash-1"
 	cache.generations[testKey(1)] = "abc123"
-	annotator := NewAnnotator(source, cache)
+	annotator := NewAnnotator(source, cache, everywhere)
 
 	classified, failed, err := annotator.Annotate(t.Context(), testStages(t, 1, 2))
 	require.NoError(t, err)
@@ -93,7 +93,7 @@ func TestAnnotateReclassifiesAStageMeasuredAgainstAnOlderIndex(t *testing.T) {
 	cache := newFakeCache()
 	cache.hashes[testKey(1)] = "hash-1"
 	cache.generations[testKey(1)] = "abc123"
-	annotator := NewAnnotator(source, cache)
+	annotator := NewAnnotator(source, cache, everywhere)
 
 	classified, failed, err := annotator.Annotate(t.Context(), testStages(t, 1))
 	require.NoError(t, err)
@@ -221,7 +221,7 @@ func TestAnnotateRecordsNothingForAStageAShutdownInterrupted(t *testing.T) {
 	}
 	cache := newFakeCache()
 
-	classified, failed, err := NewAnnotator(source, cache).Annotate(ctx, testStages(t, 1, 2))
+	classified, failed, err := NewAnnotator(source, cache, everywhere).Annotate(ctx, testStages(t, 1, 2))
 
 	require.ErrorIs(t, err, context.Canceled, "Annotate()")
 	assert.Zero(t, classified, "classified stages")

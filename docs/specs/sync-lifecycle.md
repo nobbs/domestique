@@ -93,6 +93,12 @@ both its current content hash and the generation of the live index is skipped
 without being read. A rebuilt index reclassifies the library over the run or
 two following the build.
 
+A route any part of which leaves the enabled regions keeps the classification
+its current geometry already has, whatever index it was read from. Removing a
+region therefore costs no route the surface already measured there. Such a
+route without one is classified from what the index holds, and it is measured
+again once the regions cover it whole.
+
 A pass with no index behind it does nothing. No route is recorded as unsurveyed
 while no index has been built. That is the state of a deployment with no
 regions configured, and of one whose first build has not landed.

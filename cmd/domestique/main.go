@@ -28,6 +28,7 @@ import (
 	"github.com/nobbs/domestique/internal/osmindex"
 	"github.com/nobbs/domestique/internal/pushover"
 	"github.com/nobbs/domestique/internal/readiness"
+	"github.com/nobbs/domestique/internal/region"
 	"github.com/nobbs/domestique/internal/route"
 	"github.com/nobbs/domestique/internal/runtimeconfig"
 	"github.com/nobbs/domestique/internal/session"
@@ -154,7 +155,8 @@ func run(ctx context.Context) error {
 			slog.Error("closing the surface index", "error", closeErr)
 		}
 	}()
-	annotator := surface.NewAnnotator(surfaceIndex, store)
+	regions := newEnabledRegions(region.Load, runtimeSettings.Values)
+	annotator := surface.NewAnnotator(surfaceIndex, store, regions.current)
 
 	// A pair that cannot be read leaves prediction off rather than keeping the
 	// service from starting; every other page is still worth serving.
@@ -166,7 +168,7 @@ func run(ctx context.Context) error {
 	// [planning] absent switches the planner off: no local source, and the
 	// plan endpoints stay unregistered.
 	planService, _, wireErr := wireLocalSource(settings, store, sourceClients, modelPace{model: rideModel},
-		surfaceNamer{source: surfaceIndex})
+		surfaceNamer{source: surfaceIndex}, regions.current)
 	if wireErr != nil {
 		return wireErr
 	}

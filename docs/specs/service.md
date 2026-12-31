@@ -1107,6 +1107,9 @@ browser origin described above, and answer 403 without it.
   switch included, and `DELETE /v1/plans/{plan-id}` removes one; both carry the
   version last read as `If-Match`, and a stale version is refused with `412`,
   so one admin can neither overwrite nor delete what another has just changed.
+  A replace routes the waypoints again, unless the stored line leaves the
+  enabled regions and neither waypoints, avoided circles nor profile changed:
+  that plan keeps its line, turns included, and the engine is not asked.
   A stored replace or delete starts `sync:plan` over that plan's id; a start
   refused because other work holds the inventory is left to that task's own
   schedule. `GET /v1/plans/{plan-id}/delivery` reports, per connected target,

@@ -35,8 +35,8 @@ func areaOf(t *testing.T, slugs ...string) *Area {
 	t.Helper()
 	borders, err := decode(compressed(t, synthetic))
 	require.NoError(t, err)
-	area, err := borders.Area(slugs)
-	require.NoError(t, err)
+	area, unknown := borders.Area(slugs)
+	require.Empty(t, unknown)
 
 	return area
 }
@@ -62,13 +62,15 @@ func TestNoRegionsIsUnlimited(t *testing.T) {
 	assert.Empty(t, area.Outside(line([2]float64{100, 50}, [2]float64{-100, -50})))
 }
 
-func TestAnUnknownRegionIsRefused(t *testing.T) {
+func TestAnUnknownRegionIsLeftOutAndNamed(t *testing.T) {
 	t.Parallel()
 	borders, err := decode(compressed(t, synthetic))
 	require.NoError(t, err)
-	_, err = borders.Area([]string{"west", "atlantis"})
+	area, unknown := borders.Area([]string{"west", "atlantis"})
 
-	require.ErrorIs(t, err, ErrUnknown)
+	assert.Equal(t, []string{"atlantis"}, unknown)
+	assert.True(t, area.Contains(measure.Coordinate{Longitude: 5, Latitude: 5}))
+	assert.False(t, area.Contains(measure.Coordinate{Longitude: 15, Latitude: 5}))
 	assert.False(t, borders.Known("atlantis"))
 	assert.True(t, borders.Known("west"))
 }
@@ -139,8 +141,8 @@ func TestThePublishedBordersKnowTheirPlaces(t *testing.T) {
 	t.Parallel()
 	borders, err := Load()
 	require.NoError(t, err)
-	hesse, err := borders.Area([]string{"europe/germany/hessen"})
-	require.NoError(t, err)
+	hesse, unknown := borders.Area([]string{"europe/germany/hessen"})
+	require.Empty(t, unknown)
 	mainz := measure.Coordinate{Longitude: 8.2711, Latitude: 49.9999}
 	frankfurt := measure.Coordinate{Longitude: 8.6821, Latitude: 50.1109}
 
@@ -148,7 +150,21 @@ func TestThePublishedBordersKnowTheirPlaces(t *testing.T) {
 	assert.False(t, hesse.Contains(mainz))
 	assert.Equal(t, []Stretch{{StartIndex: 0, EndIndex: 1}}, hesse.Outside([]measure.Coordinate{frankfurt, mainz}))
 
-	both, err := borders.Area([]string{"europe/germany/hessen", "europe/germany/rheinland-pfalz"})
-	require.NoError(t, err)
+	both, unknown := borders.Area([]string{"europe/germany/hessen", "europe/germany/rheinland-pfalz"})
+	require.Empty(t, unknown)
 	assert.Empty(t, both.Outside([]measure.Coordinate{frankfurt, mainz}), "neighbours leave no gap at their border")
+}
+
+func TestAreaOfOnlyUnknownRegionsHoldsNothing(t *testing.T) {
+	t.Parallel()
+	borders, err := Load()
+	require.NoError(t, err)
+
+	area, unknown := borders.Area([]string{"europe/atlantis"})
+	assert.Equal(t, []string{"europe/atlantis"}, unknown)
+	assert.False(t, area.Unlimited())
+	assert.False(t, area.Contains(measure.Coordinate{Longitude: 8.6821, Latitude: 50.1109}))
+	assert.Len(t, area.Outside([]measure.Coordinate{{Longitude: 8, Latitude: 50}, {Longitude: 9, Latitude: 50}}), 1)
+	_, bounded := area.Bounds()
+	assert.False(t, bounded)
 }

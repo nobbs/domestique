@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/nobbs/domestique/internal/region"
 	"github.com/nobbs/domestique/internal/route"
 )
 
@@ -47,13 +48,15 @@ type Cache interface {
 // Annotator classifies the ground under an inventory of stages and caches what
 // it finds.
 type Annotator struct {
-	source Source
-	cache  Cache
+	source  Source
+	cache   Cache
+	enabled func() *region.Area
 }
 
-// NewAnnotator creates an annotator over a way source and a cache.
-func NewAnnotator(source Source, cache Cache) *Annotator {
-	return &Annotator{source: source, cache: cache}
+// NewAnnotator creates an annotator over a way source, a cache and the area the
+// map is built for, read once per pass.
+func NewAnnotator(source Source, cache Cache, enabled func() *region.Area) *Annotator {
+	return &Annotator{source: source, cache: cache, enabled: enabled}
 }
 
 // Annotate classifies every stage whose surface is not known against both its
@@ -61,7 +64,8 @@ func NewAnnotator(source Source, cache Cache) *Annotator {
 // many it could not. The whole inventory is walked in one pass. A stage already
 // classified against its current hash and generation is skipped; one that
 // produced nothing is still recorded, so it is not asked again every run; one
-// that fails does not end the pass, which always walks in the same order.
+// that fails does not end the pass, which always walks in the same order. One
+// that leaves the enabled area keeps what an earlier map said of its geometry.
 func (a *Annotator) Annotate(ctx context.Context, stages []route.Route) (classified, failed int, err error) {
 	// A source with no map behind it has nothing to say. Running anyway would
 	// record every stage as unsurveyed and then reclassify the lot as soon as
@@ -71,6 +75,7 @@ func (a *Annotator) Annotate(ctx context.Context, stages []route.Route) (classif
 		return 0, 0, nil
 	}
 
+	enabled := a.enabled()
 	for index := range stages {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return classified, failed, fmt.Errorf("surface: annotating stages: %w", ctxErr)
@@ -83,6 +88,9 @@ func (a *Annotator) Annotate(ctx context.Context, stages []route.Route) (classif
 			return classified, failed, fmt.Errorf("surface: reading cached classification: %w", hashErr)
 		}
 		if found && cachedHash == stage.ContentHash() && cachedGeneration == generation {
+			continue
+		}
+		if found && cachedHash == stage.ContentHash() && len(enabled.Outside(route.Line(stage.Geometry()))) > 0 {
 			continue
 		}
 

@@ -583,6 +583,12 @@ The default is **no regions**, which switches surface classification off:
 nothing is downloaded, no index is built, and routes carry no surface. Each
 named region costs disk and build time.
 
+The regions are also the enabled area: a plan or a library route that leaves it
+keeps what it has ([service.md](service.md),
+[sync-lifecycle.md](sync-lifecycle.md)). No regions enable everywhere. A region
+this build holds no border for adds nothing to the area, and is counted in the
+log; where that is true of every one named, nothing is inside.
+
 This is not a browser concern, and it sends no route data anywhere:
 classification reads a local file. The only outbound traffic is the scheduled
 download of each region's published extract, which tells the extract host which

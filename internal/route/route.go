@@ -79,6 +79,16 @@ func OwnsExternalID(externalID string) bool {
 	return strings.HasPrefix(externalID, externalIDPrefix)
 }
 
+// Line is a geometry's positions without their elevations.
+func Line(points []Point) []measure.Coordinate {
+	line := make([]measure.Coordinate, len(points))
+	for index := range points {
+		line[index] = points[index].Coordinate()
+	}
+
+	return line
+}
+
 // Point is one geographic point in a route geometry.
 type Point struct {
 	Elevation *float64
