@@ -255,8 +255,15 @@ func TestClientAbortsOnCancelledContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	from := time.Date(2026, 8, 24, 6, 0, 0, 0, time.UTC)
-	_, err := newTestClient(t, server).Forecast(ctx, []Coordinate{{Latitude: 50.11, Longitude: 8.68}}, from, from)
-	require.Error(t, err)
+	at := []Coordinate{{Latitude: 50.11, Longitude: 8.68}}
+	client := newTestClient(t, server)
+	_, err := client.Forecast(ctx, at, from, from)
+	require.ErrorIs(t, err, context.Canceled)
+
+	// The abandoned fetch runs on: closing the server under it would log a
+	// failure into whichever test runs next.
+	_, err = client.Forecast(t.Context(), at, from, from)
+	require.NoError(t, err)
 }
 
 func TestForecastOutlivesALeaderThatGivesUp(t *testing.T) {
@@ -310,7 +317,16 @@ func TestForecastLogsAFailureItsCallerDidNotWaitFor(t *testing.T) {
 	t.Setenv("DOMESTIQUE_TEST_CAPTURES_LOG", "1")
 	lines := make(logLines, 1)
 	previous := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(lines, nil)))
+	slog.SetDefault(slog.New(slog.NewTextHandler(lines, &slog.HandlerOptions{
+		// A timestamp at 50.11 seconds would read as the latitude below.
+		ReplaceAttr: func(_ []string, attr slog.Attr) slog.Attr {
+			if attr.Key == slog.TimeKey {
+				return slog.Attr{}
+			}
+
+			return attr
+		},
+	})))
 	t.Cleanup(func() { slog.SetDefault(previous) })
 	arrived := make(chan struct{}, 1)
 	release := make(chan struct{})
