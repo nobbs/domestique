@@ -87,6 +87,14 @@ DELETE FROM stage_duration WHERE provider = ? AND route_id = ? AND stage_order =
 -- name: GetStageGeometryHash :one
 SELECT content_hash FROM stage_geometry WHERE provider = ? AND route_id = ? AND stage_order = ?;
 
+-- name: GetStageGeometryCoordinates :one
+SELECT coordinates FROM stage_geometry WHERE provider = ? AND route_id = ? AND stage_order = ?;
+
+-- name: RekeyStageSurface :exec
+UPDATE stage_surface SET content_hash = sqlc.arg(content_hash)
+WHERE provider = sqlc.arg(provider) AND route_id = sqlc.arg(route_id) AND stage_order = sqlc.arg(stage_order)
+  AND content_hash = sqlc.arg(previous_hash);
+
 -- name: UpsertStageGeometry :exec
 INSERT INTO stage_geometry (
   provider, route_id, stage_order, content_hash, route_name, stage_name,

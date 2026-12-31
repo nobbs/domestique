@@ -10,6 +10,7 @@ import (
 	"github.com/nobbs/domestique/internal/brouter"
 	"github.com/nobbs/domestique/internal/httpapi"
 	"github.com/nobbs/domestique/internal/plan"
+	"github.com/nobbs/domestique/internal/region"
 	"github.com/nobbs/domestique/internal/ridemodel"
 	"github.com/nobbs/domestique/internal/route"
 	"github.com/nobbs/domestique/internal/sqlite"
@@ -64,7 +65,7 @@ func (demoSurfaceClassifier) Classify(
 func newDemoPlanService(store *sqlite.Store, straightRoutes bool) (*plan.Service, error) {
 	if straightRoutes {
 		return plan.NewService(
-			planStore{store: store}, straightRouter{}, demoPace{}, nil, time.Now, plan.RandomID,
+			planStore{store: store}, straightRouter{}, demoPace{}, nil, demoArea, time.Now, plan.RandomID,
 		), nil
 	}
 	client, err := brouter.New(&brouter.Options{BaseURL: demoBRouterURL})
@@ -73,9 +74,12 @@ func newDemoPlanService(store *sqlite.Store, straightRoutes bool) (*plan.Service
 	}
 
 	return plan.NewService(
-		planStore{store: store}, brouterRouter{client: client}, demoPace{}, nil, time.Now, plan.RandomID,
+		planStore{store: store}, brouterRouter{client: client}, demoPace{}, nil, demoArea, time.Now, plan.RandomID,
 	), nil
 }
+
+// demoArea limits nothing: the demo has no regions to choose.
+func demoArea() *region.Area { return nil }
 
 // straightLegSteps is how many segments straightRouter cuts a leg into: enough
 // for an elevation profile, and for a line to be cut at a waypoint.

@@ -20,6 +20,7 @@ import (
 
 	"github.com/nobbs/domestique/internal/elevation"
 	"github.com/nobbs/domestique/internal/measure"
+	"github.com/nobbs/domestique/internal/region"
 	"github.com/nobbs/domestique/internal/route"
 )
 
@@ -187,21 +188,24 @@ type Measured struct {
 // Service composes a Router and a Store into plan validation, routing,
 // measurement, and persistence.
 type Service struct {
-	store  Store
-	router Router
-	pace   Pace
-	namer  WayNamer
-	now    func() time.Time
-	newID  func() (int64, error)
+	store   Store
+	router  Router
+	pace    Pace
+	namer   WayNamer
+	enabled func() *region.Area
+	now     func() time.Time
+	newID   func() (int64, error)
 }
 
 // NewService builds a Service. now and newID are clock and ID seams: a
 // caller running the service for real passes time.Now and RandomID. A nil
-// pace leaves every plan unpredicted, and a nil namer every turn unnamed.
+// pace leaves every plan unpredicted, and a nil namer every turn unnamed. enabled
+// answers the area plans are routed in.
 func NewService(
-	store Store, router Router, pace Pace, namer WayNamer, now func() time.Time, newID func() (int64, error),
+	store Store, router Router, pace Pace, namer WayNamer, enabled func() *region.Area, now func() time.Time,
+	newID func() (int64, error),
 ) *Service {
-	return &Service{store: store, router: router, pace: pace, namer: namer, now: now, newID: newID}
+	return &Service{store: store, router: router, pace: pace, namer: namer, enabled: enabled, now: now, newID: newID}
 }
 
 // maxID bounds a plan identifier below 2^53, the largest integer a browser's
@@ -361,7 +365,8 @@ func (s *Service) Create(
 // Replace validates, routes, and overwrites an existing plan's waypoints,
 // profile, name, and published state. expectedVersion must match the
 // currently stored version, or nothing is stored and ErrVersionMismatch is
-// returned; a missing plan returns ErrNotFound.
+// returned; a missing plan returns ErrNotFound. A plan outside the enabled area
+// keeps its line, and asks the router nothing, while its routing is unchanged.
 func (s *Service) Replace(
 	ctx context.Context, id, expectedVersion int64, name string, profile Profile, waypoints []Waypoint,
 	avoid []Avoid, published, cues bool,
@@ -380,6 +385,9 @@ func (s *Service) Replace(
 	if existing.Version != expectedVersion {
 		return Plan{}, ErrVersionMismatch
 	}
+	if s.keepsLine(&existing, waypoints, profile, avoid) {
+		return s.relabel(ctx, &existing, trimmedName, published, cues)
+	}
 	measured, err := s.Route(ctx, waypoints, profile, avoid)
 	if err != nil {
 		return Plan{}, err
@@ -391,7 +399,13 @@ func (s *Service) Replace(
 		Progress: measured.Progress, MovingSeconds: measured.MovingSeconds,
 		Published: published, Version: expectedVersion + 1, CreatedAt: existing.CreatedAt, UpdatedAt: s.now().UTC(),
 	}
-	ok, err := s.store.ReplacePlan(ctx, &replaced, expectedVersion)
+
+	return s.put(ctx, &replaced, expectedVersion)
+}
+
+// put overwrites the plan expectedVersion still names.
+func (s *Service) put(ctx context.Context, replaced *Plan, expectedVersion int64) (Plan, error) {
+	ok, err := s.store.ReplacePlan(ctx, replaced, expectedVersion)
 	if err != nil {
 		return Plan{}, fmt.Errorf("plan: replacing plan: %w", err)
 	}
@@ -399,7 +413,26 @@ func (s *Service) Replace(
 		return Plan{}, ErrVersionMismatch
 	}
 
-	return replaced, nil
+	return *replaced, nil
+}
+
+// keepsLine reports whether a replace leaves the stored line as it is: the plan
+// lies outside the enabled area, so it is never routed again, and what it is
+// routed from has not changed.
+func (s *Service) keepsLine(existing *Plan, waypoints []Waypoint, profile Profile, avoid []Avoid) bool {
+	return existing.Profile == profile && slices.Equal(existing.Waypoints, waypoints) &&
+		slices.Equal(existing.Avoid, avoid) && len(s.enabled().Outside(route.Line(existing.Geometry))) > 0
+}
+
+// relabel stores a plan's name and switches over the line it already has.
+func (s *Service) relabel(ctx context.Context, existing *Plan, name string, published, cues bool) (Plan, error) {
+	relabelled := *existing
+	relabelled.Name, relabelled.Published, relabelled.Cues = name, published, cues
+	relabelled.Version, relabelled.UpdatedAt = existing.Version+1, s.now().UTC()
+	relabelled.MovingSeconds, relabelled.Progress = s.progressOf(existing.Waypoints, existing.Geometry)
+	relabelled.DescentMetres = descentOf(existing.Geometry)
+
+	return s.put(ctx, &relabelled, existing.Version)
 }
 
 // Delete removes a plan whose expectedVersion still matches what is stored;

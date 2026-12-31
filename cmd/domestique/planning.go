@@ -16,6 +16,7 @@ import (
 	"github.com/nobbs/domestique/internal/route"
 
 	"github.com/nobbs/domestique/internal/plan"
+	"github.com/nobbs/domestique/internal/region"
 	"github.com/nobbs/domestique/internal/ridemodel"
 	"github.com/nobbs/domestique/internal/sqlite"
 	"github.com/nobbs/domestique/internal/surface"
@@ -27,6 +28,7 @@ import (
 // nil service and error, when it is absent.
 func newLocalSource(
 	settings *config.Settings, store *sqlite.Store, pace plan.Pace, namer plan.WayNamer,
+	enabled func() *region.Area,
 ) (service *plan.Service, configured bool, err error) {
 	if !settings.Planning.Enabled() {
 		return nil, false, nil
@@ -37,7 +39,7 @@ func newLocalSource(
 	}
 
 	return plan.NewService(
-		planStore{store: store}, brouterRouter{client: client}, pace, namer, time.Now, plan.RandomID,
+		planStore{store: store}, brouterRouter{client: client}, pace, namer, enabled, time.Now, plan.RandomID,
 	), true, nil
 }
 
@@ -232,8 +234,9 @@ func (r brouterRouter) Route(
 // a nil service, when the section is absent.
 func wireLocalSource(
 	settings *config.Settings, store *sqlite.Store, cache *sourceCache, pace plan.Pace, namer plan.WayNamer,
+	enabled func() *region.Area,
 ) (service *plan.Service, configured bool, err error) {
-	service, configured, err = newLocalSource(settings, store, pace, namer)
+	service, configured, err = newLocalSource(settings, store, pace, namer, enabled)
 	if err != nil {
 		return nil, false, err
 	}

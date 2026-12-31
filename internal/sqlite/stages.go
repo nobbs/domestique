@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/nobbs/domestique/internal/route"
@@ -203,6 +204,10 @@ func storeStageGeometry(ctx context.Context, queries *sqlcgen.Queries, provider 
 			return fmt.Errorf("reading cached stage geometry: %w", err)
 		case storedHash == stage.ContentHash() && !reprocess:
 			continue
+		default:
+			if carryErr := carryStageSurface(ctx, queries, stage, storedHash); carryErr != nil {
+				return carryErr
+			}
 		}
 
 		geometry := stage.Geometry()
@@ -234,6 +239,35 @@ func storeStageGeometry(ctx context.Context, queries *sqlcgen.Queries, provider 
 	// pass that has not stored anything for it yet, and must still be waiting.
 	if err := queries.DeleteStageReprocessByProvider(ctx, string(provider)); err != nil {
 		return fmt.Errorf("clearing reprocess requests: %w", err)
+	}
+
+	return nil
+}
+
+// carryStageSurface keeps a stage's classification across a change its line did
+// not take part in, such as a new name: the ranges index positions, so they
+// still hold. Called before the stored geometry is replaced.
+func carryStageSurface(ctx context.Context, queries *sqlcgen.Queries, stage *route.Route, storedHash string) error {
+	key := stage.Key()
+	encoded, err := queries.GetStageGeometryCoordinates(ctx, sqlcgen.GetStageGeometryCoordinatesParams{
+		Provider: string(key.Provider()), RouteID: key.SourceRouteID(), StageOrder: int64(key.StageOrder()),
+	})
+	if err != nil {
+		return fmt.Errorf("reading the replaced stage geometry: %w", err)
+	}
+	stored, err := decodeCoordinates(encoded)
+	if err != nil {
+		// Unreadable coordinates are about to be replaced; nothing carries over.
+		return nil //nolint:nilerr // see above
+	}
+	if !slices.Equal(route.Line(stored), route.Line(stage.Geometry())) {
+		return nil
+	}
+	if err := queries.RekeyStageSurface(ctx, sqlcgen.RekeyStageSurfaceParams{
+		Provider: string(key.Provider()), RouteID: key.SourceRouteID(), StageOrder: int64(key.StageOrder()),
+		PreviousHash: storedHash, ContentHash: stage.ContentHash(),
+	}); err != nil {
+		return fmt.Errorf("keeping the stage surface: %w", err)
 	}
 
 	return nil

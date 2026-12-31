@@ -155,6 +155,23 @@ func (q *Queries) GetStageGeometry(ctx context.Context, arg GetStageGeometryPara
 	return i, err
 }
 
+const getStageGeometryCoordinates = `-- name: GetStageGeometryCoordinates :one
+SELECT coordinates FROM stage_geometry WHERE provider = ? AND route_id = ? AND stage_order = ?
+`
+
+type GetStageGeometryCoordinatesParams struct {
+	Provider   string
+	RouteID    int64
+	StageOrder int64
+}
+
+func (q *Queries) GetStageGeometryCoordinates(ctx context.Context, arg GetStageGeometryCoordinatesParams) ([]byte, error) {
+	row := q.db.QueryRowContext(ctx, getStageGeometryCoordinates, arg.Provider, arg.RouteID, arg.StageOrder)
+	var coordinates []byte
+	err := row.Scan(&coordinates)
+	return coordinates, err
+}
+
 const getStageGeometryHash = `-- name: GetStageGeometryHash :one
 SELECT content_hash FROM stage_geometry WHERE provider = ? AND route_id = ? AND stage_order = ?
 `
@@ -368,6 +385,31 @@ WHERE NOT EXISTS (
 
 func (q *Queries) PruneStageGeometry(ctx context.Context) error {
 	_, err := q.db.ExecContext(ctx, pruneStageGeometry)
+	return err
+}
+
+const rekeyStageSurface = `-- name: RekeyStageSurface :exec
+UPDATE stage_surface SET content_hash = ?1
+WHERE provider = ?2 AND route_id = ?3 AND stage_order = ?4
+  AND content_hash = ?5
+`
+
+type RekeyStageSurfaceParams struct {
+	ContentHash  string
+	Provider     string
+	RouteID      int64
+	StageOrder   int64
+	PreviousHash string
+}
+
+func (q *Queries) RekeyStageSurface(ctx context.Context, arg RekeyStageSurfaceParams) error {
+	_, err := q.db.ExecContext(ctx, rekeyStageSurface,
+		arg.ContentHash,
+		arg.Provider,
+		arg.RouteID,
+		arg.StageOrder,
+		arg.PreviousHash,
+	)
 	return err
 }
 
