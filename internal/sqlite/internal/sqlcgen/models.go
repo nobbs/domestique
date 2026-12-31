@@ -304,6 +304,11 @@ type RiderCredential struct {
 	UpdatedAtUnix int64
 }
 
+type RiderNickname struct {
+	Subject  string
+	Nickname string
+}
+
 type RiderProfile struct {
 	Subject                       string
 	MaxHeartRateBpm               sql.NullFloat64

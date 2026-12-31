@@ -3235,9 +3235,9 @@ func (s *fakeState) ForEachTarget(_ context.Context, visit func(string, string, 
 	return nil
 }
 
-// LatestSessionNicknames reports the test's configured subject-to-nickname
+// RiderNicknames reports the test's configured subject-to-nickname
 // map, empty when none was given.
-func (s *fakeState) LatestSessionNicknames(_ context.Context) (map[string]string, error) {
+func (s *fakeState) RiderNicknames(_ context.Context) (map[string]string, error) {
 	if s.nicknamesErr != nil {
 		return nil, s.nicknamesErr
 	}

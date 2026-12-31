@@ -232,7 +232,7 @@ func (h *Handler) targetOwners(ctx context.Context) (owners, nicknames map[strin
 	if err != nil {
 		return nil, nil, fmt.Errorf("listing targets: %w", err)
 	}
-	nicknames, err = h.state.LatestSessionNicknames(ctx)
+	nicknames, err = h.state.RiderNicknames(ctx)
 	if err != nil {
 		return nil, nil, fmt.Errorf("reading nicknames: %w", err)
 	}
