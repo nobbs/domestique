@@ -183,6 +183,10 @@ run = "go run ./dev/npstudy"
 description = "Measure what the route matcher's acceptance band leaves unmatched"
 run = "go run ./dev/matchstudy"
 
+[region-borders]
+description = "Rewrite the embedded region borders from Geofabrik's index"
+run = "go run ./dev/regionborders"
+
 # `touch` marks the output current even when the install itself changed nothing.
 [ui-install]
 description = "Install the UI dependency tree from the lockfile"

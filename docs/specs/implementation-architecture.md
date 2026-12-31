@@ -47,6 +47,7 @@ private to this service.
 │   ├── readiness/                  loopback readiness probe, local state only
 │   ├── elevation/                  device-export elevation normalization
 │   ├── surface/                    OSM surface classification and snapping
+│   ├── region/                     the regions' borders, and what lies inside them
 │   ├── osmindex/                   OSM extract download, index build, schedule
 │   ├── ridemodel/                  predicted moving time from geometry
 │   ├── activity/                   recorded-activity polling, FIT decoding, the analysis prompt
@@ -75,6 +76,7 @@ private to this service.
 │   ├── demoapi/                    the demo service, over internal/demo
 │   ├── session/                    mints a session row for a dev-setup snapshot
 │   ├── patchcoverage/              grades a patch the way Codecov will
+│   ├── regionborders/              rewrites the borders internal/region embeds
 │   ├── coveragesummary/            prints a profile's summary
 │   ├── levelstudy/                 the offline bicycle-coefficient study over recorded rides
 │   ├── npstudy/                    the offline study of a normalized power of the estimate
@@ -111,6 +113,7 @@ owns a distinct responsibility in this tree.
 | elevation | the device-export elevation policy: which sample interval and which median window, applied through `measure` | source fetching, storage, FIT bytes |
 | surface | OSM surface and tracktype classification, snapping a route to the ways under it, naming the way under a point of a route, caching policy | SQL, HTTP routing, what the UI draws, where the ways come from |
 | osmindex | downloading regional OSM extracts, packing them into a cell-partitioned surface index, the rebuild schedule, serving the ways near a route and their names | classification rules, SQL of the state store, what a route is |
+| region | the published regions' borders, embedded in the binary; whether a point, and every piece of a line, lies inside a chosen set of them | which regions are chosen, what is refused outside them, HTTP, SQL |
 | ridemodel | the calibrated coefficient pair and its built-in default, fitting the pair from recorded rides, the forward model — distance and ascent priced by those two terms — that turns a route's geometry into a predicted moving time, caching that prediction against geometry and coefficient fingerprints | reading the rides to fit (SQL), HTTP routing, how a route's surface is classified |
 | activity | decoded activity FIT values and their validation, polling a target's activity summaries into the store, and composing the prompt one ride's analysis is asked with and the schema its answer is held to | SQL, Wahoo URLs, OAuth, scheduling, HTTP routing, how the `claude` executable is run |
 | veloplanner | login, listing, detail decoding, route conversion | SQLite and Wahoo concerns |
