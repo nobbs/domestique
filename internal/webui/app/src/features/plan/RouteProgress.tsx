@@ -120,7 +120,12 @@ export function RouteProgressBar({
             ? `${PROFILE_NAMES[profile]} route updated`
             : `Calculating ${PROFILE_NAMES[profile].toLowerCase()} route…`}
         </span>
-        {detail ? <span className="text-[var(--ink-2)]"> · {detail}</span> : null}
+        {detail ? (
+          <span className="text-[var(--ink-2)] max-md:block">
+            <span className="max-md:hidden"> · </span>
+            {detail}
+          </span>
+        ) : null}
       </p>
     </div>
   );
