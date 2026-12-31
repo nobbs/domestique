@@ -15,7 +15,11 @@ import {
   useContext,
   useState,
 } from "react";
-import type { MapLayerMouseEvent, StyleSpecification } from "react-map-gl/maplibre";
+import type {
+  MapLayerMouseEvent,
+  StyleSpecification,
+  ViewStateChangeEvent,
+} from "react-map-gl/maplibre";
 import { Map as MapLibre } from "react-map-gl/maplibre";
 import "maplibre-gl/dist/maplibre-gl.css";
 // Configures the shared worker pool; without it this map renders no tiles.
@@ -100,8 +104,8 @@ export interface MapWidgetProps {
   onMouseMove?: (event: MapLayerMouseEvent) => void;
   onMouseOut?: () => void;
   onMouseDown?: (event: MapLayerMouseEvent) => void;
-  /** The camera starting to move, whether panned, zoomed or flown. */
-  onMoveStart?: () => void;
+  /** The camera starting to move; only a reader's own gesture carries an `originalEvent`. */
+  onMoveStart?: (event: ViewStateChangeEvent) => void;
 }
 
 export function MapWidget({

@@ -44,7 +44,7 @@ func TestWahooSandboxAcceptance(t *testing.T) {
 	// Course points ride along, so the check covers a plan's cues as well.
 	encoded, err := fitadapter.New().EncodeWithCues(t.Context(), stage, []route.Cue{
 		{Turn: route.TurnLeft, Metres: 0},
-		{Turn: route.TurnRoundabout, Metres: 130, Exit: 2},
+		{Turn: route.TurnRoundabout, Metres: 130, Exit: 2, Name: "Straße der Deutsch-Französischen Freundschaft"},
 	})
 	require.NoError(t, err)
 	externalID, err := sandboxExternalID()

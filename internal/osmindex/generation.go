@@ -13,7 +13,7 @@ import (
 // builderVersion changes whenever this package would pack the same input
 // differently. It is part of the generation, so a release that reads the map
 // differently invalidates the indexes and caches built by the one before it.
-const builderVersion = "1"
+const builderVersion = "2"
 
 // regionSegment is one path element of a Geofabrik slug. Slugs are operator
 // configuration that becomes a URL, so the shape is checked rather than trusted:

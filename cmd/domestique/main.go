@@ -165,7 +165,8 @@ func run(ctx context.Context) error {
 	sourceClients := newSourceCache()
 	// [planning] absent switches the planner off: no local source, and the
 	// plan endpoints stay unregistered.
-	planService, _, wireErr := wireLocalSource(settings, store, sourceClients, modelPace{model: rideModel})
+	planService, _, wireErr := wireLocalSource(settings, store, sourceClients, modelPace{model: rideModel},
+		surfaceNamer{source: surfaceIndex})
 	if wireErr != nil {
 		return wireErr
 	}
@@ -428,6 +429,10 @@ func startSurfaceIndex(
 		slog.Warn("the last surface index could not be reopened", "error", loadErr)
 	case found:
 		current.Swap(index)
+		// Another builder version's index is served, but its replacement is due now.
+		if index.Outdated() {
+			lastBuiltAt = time.Time{}
+		}
 		slog.Info("surface index loaded",
 			"generation", index.Metadata().Generation,
 			"built_at", index.Metadata().BuiltAt.Format(time.RFC3339),

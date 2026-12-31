@@ -22,6 +22,9 @@ const (
 // Cue is one turn instruction along a route.
 type Cue struct {
 	Turn Turn
+	// Name is the street the turn leads onto, as the map spells it; empty where
+	// the way has none.
+	Name string
 	// Metres is how far along the route the turn is.
 	Metres float64
 	// Exit is the roundabout exit to take, counted from the entry; zero for

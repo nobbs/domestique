@@ -26,7 +26,7 @@ import (
 // [planning], when that section is configured. configured is false, with a
 // nil service and error, when it is absent.
 func newLocalSource(
-	settings *config.Settings, store *sqlite.Store, pace plan.Pace,
+	settings *config.Settings, store *sqlite.Store, pace plan.Pace, namer plan.WayNamer,
 ) (service *plan.Service, configured bool, err error) {
 	if !settings.Planning.Enabled() {
 		return nil, false, nil
@@ -37,7 +37,7 @@ func newLocalSource(
 	}
 
 	return plan.NewService(
-		planStore{store: store}, brouterRouter{client: client}, pace, time.Now, plan.RandomID,
+		planStore{store: store}, brouterRouter{client: client}, pace, namer, time.Now, plan.RandomID,
 	), true, nil
 }
 
@@ -112,6 +112,27 @@ func (s surfaceSnapper) Snap(
 	}
 
 	return snapped.Latitude, snapped.Longitude, moved, nil
+}
+
+// surfaceNamer names the ways a plan's turns lead onto from the same index. A
+// map that cannot be read costs the turns their names, not the plan its save.
+type surfaceNamer struct{ source surface.NamedSource }
+
+var _ plan.WayNamer = surfaceNamer{}
+
+func (n surfaceNamer) WayNames(ctx context.Context, spots []plan.Spot) []string {
+	converted := make([]surface.Spot, len(spots))
+	for index, spot := range spots {
+		converted[index] = surface.Spot{At: spot.At, Towards: spot.Towards}
+	}
+	names, err := surface.WayNames(ctx, n.source, converted)
+	if err != nil {
+		slog.Warn("naming a plan's turns", "error", err)
+
+		return nil
+	}
+
+	return names
 }
 
 type surfaceClassifier struct{ source surface.Source }
@@ -191,9 +212,9 @@ func (r brouterRouter) Route(
 // wire it into the HTTP surface's plan endpoints. configured is false, with
 // a nil service, when the section is absent.
 func wireLocalSource(
-	settings *config.Settings, store *sqlite.Store, cache *sourceCache, pace plan.Pace,
+	settings *config.Settings, store *sqlite.Store, cache *sourceCache, pace plan.Pace, namer plan.WayNamer,
 ) (service *plan.Service, configured bool, err error) {
-	service, configured, err = newLocalSource(settings, store, pace)
+	service, configured, err = newLocalSource(settings, store, pace, namer)
 	if err != nil {
 		return nil, false, err
 	}
