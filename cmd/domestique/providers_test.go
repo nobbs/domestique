@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -18,11 +19,41 @@ import (
 	"github.com/nobbs/domestique/internal/claude"
 	"github.com/nobbs/domestique/internal/runtimeconfig"
 	"github.com/nobbs/domestique/internal/session"
+	"github.com/nobbs/domestique/internal/sqlite"
 	syncservice "github.com/nobbs/domestique/internal/sync"
 	"github.com/nobbs/domestique/internal/wahoo"
 	"github.com/nobbs/domestique/internal/wahoodevice"
 	"github.com/nobbs/domestique/internal/zwift"
 )
+
+// The gate signs a rider out on session.ErrInvalid alone, so a failed read must
+// not carry it.
+func TestSessionStoreTellsAnInvalidSessionFromAFailedRead(t *testing.T) {
+	t.Parallel()
+
+	store, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "state.db"), [32]byte{})
+	require.NoError(t, err, "Open()")
+	sessions := sessionStore{Store: store}
+	now := time.Unix(1_800_000_000, 0)
+	digest := bytes.Repeat([]byte{1}, 32)
+	require.NoError(t, sessions.CreateSession(
+		t.Context(), digest, "rider", "Rider", "", true, now, now.Add(time.Hour)), "CreateSession()")
+
+	subject, _, _, admin, err := sessions.Session(t.Context(), digest, now)
+	require.NoError(t, err, "Session()")
+	assert.Equal(t, "rider", subject)
+	assert.True(t, admin)
+
+	_, _, _, _, err = sessions.Session(t.Context(), digest, now.Add(time.Hour))
+	require.ErrorIs(t, err, session.ErrInvalid, "Session() at expiry")
+	_, _, _, _, err = sessions.Session(t.Context(), bytes.Repeat([]byte{2}, 32), now)
+	require.ErrorIs(t, err, session.ErrInvalid, "Session() unknown digest")
+
+	require.NoError(t, store.Close(), "Close()")
+	_, _, _, _, err = sessions.Session(t.Context(), digest, now)
+	require.Error(t, err, "Session() on a closed store")
+	assert.NotErrorIs(t, err, session.ErrInvalid)
+}
 
 // signInProvider is a thin forwarding adapter to *auth0.Client; these exercise
 // that both methods forward rather than reimplement, against a client an

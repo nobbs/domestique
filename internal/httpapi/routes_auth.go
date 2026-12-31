@@ -186,6 +186,11 @@ func (h *Handler) StartImpersonation(writer http.ResponseWriter, request *http.R
 		return
 	}
 	admin, err := h.sessions.Verify(request.Context(), cookie.Value)
+	if err != nil && !errors.Is(err, session.ErrInvalid) {
+		h.unavailable(writer)
+
+		return
+	}
 	if err != nil {
 		h.unauthenticated(writer, request)
 
@@ -234,13 +239,20 @@ func (h *Handler) StopImpersonation(writer http.ResponseWriter, request *http.Re
 
 		return
 	}
+	// Checked before anything is ended, so a store that cannot answer leaves the
+	// impersonation as it was and the caller can try again.
+	admin, err := h.sessions.Verify(request.Context(), original.Value)
+	if err != nil && !errors.Is(err, session.ErrInvalid) {
+		h.unavailable(writer)
+
+		return
+	}
 	h.clearCookie(writer, impersonatorCookie)
 	if current, currentErr := request.Cookie(sessionCookie); currentErr == nil {
 		if revokeErr := h.sessions.Revoke(request.Context(), current.Value); revokeErr != nil {
 			slog.Warn("impersonation stop incomplete", "reason", "revoke_failed")
 		}
 	}
-	admin, err := h.sessions.Verify(request.Context(), original.Value)
 	if err != nil || !admin.Admin {
 		h.clearCookie(writer, sessionCookie)
 		h.unauthenticated(writer, request)

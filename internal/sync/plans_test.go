@@ -124,6 +124,7 @@ func TestRunPlansAdoptsAnOwnedCopy(t *testing.T) {
 
 	assert.Equal(t, 1, result.Created, "created only where no copy existed")
 	assert.Equal(t, int64(55), state.mappings["a"][pushed.Key()].wahooRouteID, "adopted mapping")
+	assert.Equal(t, []int64{55}, target.updatedRouteIDs, "the adopted copy was not rewritten in place")
 }
 
 // Unpublishing removes that plan's owned copy and leaves every other route,

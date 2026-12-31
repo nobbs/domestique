@@ -26,6 +26,10 @@ const (
 	impersonationLifetime = time.Hour
 )
 
+// ErrInvalid reports a token that names no live session: malformed, unknown or
+// expired. Any other error from Verify means the check itself could not be made.
+var ErrInvalid = errors.New("session is invalid")
+
 // NotAllowedError reports a subject Auth0 authenticated but did not assert
 // the sign-in claim for. Error() deliberately omits the subject, so a logged
 // error never carries it; callers that need it for display read the field.
@@ -60,8 +64,8 @@ type Store interface {
 	BeginLogin(ctx context.Context, stateDigest []byte, nonce, codeVerifier string, now, expiresAt time.Time) error
 	ConsumeLogin(ctx context.Context, stateDigest []byte, now time.Time) (nonce, codeVerifier string, err error)
 	CreateSession(ctx context.Context, tokenDigest []byte, subject, display, nickname string, admin bool, now, expiresAt time.Time) error
-	// Session's own expiry is checked internally, reported only as
-	// ErrSessionExpired; no caller has ever needed the value back out.
+	// Session reports an unknown or expired token as ErrInvalid, and a failed
+	// read as anything else.
 	Session(ctx context.Context, tokenDigest []byte, now time.Time) (subject, display, nickname string, admin bool, err error)
 	DeleteSession(ctx context.Context, tokenDigest []byte) error
 }
@@ -186,7 +190,7 @@ func (s *Service) Complete(ctx context.Context, state, cookieState, code string)
 func (s *Service) Verify(ctx context.Context, token string) (Identity, error) {
 	digest, err := tokenDigest(token)
 	if err != nil {
-		return Identity{}, errors.New("session token is invalid")
+		return Identity{}, ErrInvalid
 	}
 
 	subject, display, nickname, admin, err := s.store.Session(ctx, digest, s.now())

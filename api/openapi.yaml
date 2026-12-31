@@ -100,6 +100,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         "403":
           $ref: '#/components/responses/Forbidden'
+        "503":
+          $ref: '#/components/responses/Unavailable'
   /v1/tasks/{name}/schedule:
     put:
       tags:
@@ -162,6 +164,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         "409":
           $ref: '#/components/responses/TaskInProgress'
+        "503":
+          $ref: '#/components/responses/Unavailable'
   /v1/tasks/{name}/run/{argument}:
     post:
       tags:
@@ -190,6 +194,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         "409":
           $ref: '#/components/responses/TaskInProgress'
+        "503":
+          $ref: '#/components/responses/Unavailable'
   /v1/tasks/runs:
     get:
       tags:
@@ -785,6 +791,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         "404":
           $ref: '#/components/responses/NotFound'
+        "503":
+          $ref: '#/components/responses/Unavailable'
   /v1/providers/{provider}/routes/{routeId}/stages/{stage}/geometry:
     get:
       operationId: redirectStageGeometry
@@ -803,6 +811,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         "404":
           $ref: '#/components/responses/NotFound'
+        "503":
+          $ref: '#/components/responses/Unavailable'
   /v1/providers/{provider}/routes/{routeId}/stages/{stage}/reprocess:
     post:
       operationId: redirectStageReprocess
@@ -825,6 +835,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         "404":
           $ref: '#/components/responses/NotFound'
+        "503":
+          $ref: '#/components/responses/Unavailable'
   /v1/routes/{routeId}/stages/{stage}:
     get:
       operationId: redirectLegacyRoute
@@ -842,6 +854,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         "404":
           $ref: '#/components/responses/NotFound'
+        "503":
+          $ref: '#/components/responses/Unavailable'
   /v1/routes/{routeId}/stages/{stage}/geometry:
     get:
       operationId: redirectLegacyGeometry
@@ -859,6 +873,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         "404":
           $ref: '#/components/responses/NotFound'
+        "503":
+          $ref: '#/components/responses/Unavailable'
   /v1/routes/{routeId}/stages/{stage}/reprocess:
     post:
       operationId: redirectLegacyReprocess
@@ -880,6 +896,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         "404":
           $ref: '#/components/responses/NotFound'
+        "503":
+          $ref: '#/components/responses/Unavailable'
   /v1/plans/route:
     post:
       tags:
@@ -1720,6 +1738,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         "502":
           $ref: '#/components/responses/ProviderUnavailable'
+        "503":
+          $ref: '#/components/responses/Unavailable'
   /v1/tokens:
     get:
       tags:
@@ -1821,6 +1841,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         "403":
           $ref: '#/components/responses/Forbidden'
+        "503":
+          $ref: '#/components/responses/Unavailable'
   /v1/weather:
     get:
       tags:
@@ -1855,6 +1877,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         "502":
           $ref: '#/components/responses/ProviderUnavailable'
+        "503":
+          $ref: '#/components/responses/Unavailable'
   /v1/weather-grid/latest:
     get:
       tags:
@@ -1877,6 +1901,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         "502":
           $ref: '#/components/responses/ProviderUnavailable'
+        "503":
+          $ref: '#/components/responses/Unavailable'
   /v1/weather-grid/object:
     get:
       tags:
@@ -1907,6 +1933,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         "502":
           $ref: '#/components/responses/ProviderUnavailable'
+        "503":
+          $ref: '#/components/responses/Unavailable'
     head:
       # No tag, so Orval never generates a client for it — the browser's own
       # reader (@openmeteo/file-reader) issues this directly, the same way it
@@ -1929,6 +1957,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         "502":
           $ref: '#/components/responses/ProviderUnavailable'
+        "503":
+          $ref: '#/components/responses/Unavailable'
   /v1/zwift/worlds/{worldId}/map:
     get:
       # No tag, so Orval never generates a client for it: the browser loads the
@@ -1963,6 +1993,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         "502":
           $ref: '#/components/responses/ProviderUnavailable'
+        "503":
+          $ref: '#/components/responses/Unavailable'
   /oauth/wahoo/start:
     get:
       tags:
@@ -2031,6 +2063,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         "403":
           $ref: '#/components/responses/Forbidden'
+        "503":
+          $ref: '#/components/responses/Unavailable'
 components:
   securitySchemes:
     session:

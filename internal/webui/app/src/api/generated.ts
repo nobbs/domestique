@@ -1923,10 +1923,19 @@ export type listTasksResponse403 = {
   status: 403;
 };
 
+export type listTasksResponse503 = {
+  data: UnavailableResponse;
+  status: 503;
+};
+
 export type listTasksResponseSuccess = listTasksResponse200 & {
   headers: Headers;
 };
-export type listTasksResponseError = (listTasksResponse401 | listTasksResponse403) & {
+export type listTasksResponseError = (
+  | listTasksResponse401
+  | listTasksResponse403
+  | listTasksResponse503
+) & {
   headers: Headers;
 };
 
@@ -1951,13 +1960,13 @@ export const getListTasksQueryKey = () => {
   return queryKey as DataTag<
     typeof queryKey,
     Awaited<ReturnType<typeof listTasks>>,
-    ErrorType<UnauthorizedResponse | ForbiddenResponse>
+    ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>
   >;
 };
 
 export const getListTasksQueryOptions = <
   TData = Awaited<ReturnType<typeof listTasks>>,
-  TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>,
+  TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>,
 >(options?: {
   query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listTasks>>, TError, TData>>;
   request?: SecondParameter<typeof domestiqueRequest>;
@@ -1977,12 +1986,14 @@ export const getListTasksQueryOptions = <
 };
 
 export type ListTasksQueryResult = NonNullable<Awaited<ReturnType<typeof listTasks>>>;
-export type ListTasksQueryError = ErrorType<UnauthorizedResponse | ForbiddenResponse>;
+export type ListTasksQueryError = ErrorType<
+  UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
+>;
 
 /** Every background activity this build registers, in the order a status page reads best. */
 export function useListTasks<
   TData = Awaited<ReturnType<typeof listTasks>>,
-  TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>,
+  TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>,
 >(
   options: {
     query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listTasks>>, TError, TData>> &
@@ -2003,7 +2014,7 @@ export function useListTasks<
 /** Every background activity this build registers, in the order a status page reads best. */
 export function useListTasks<
   TData = Awaited<ReturnType<typeof listTasks>>,
-  TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>,
+  TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>,
 >(
   options?: {
     query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listTasks>>, TError, TData>> &
@@ -2024,7 +2035,7 @@ export function useListTasks<
 /** Every background activity this build registers, in the order a status page reads best. */
 export function useListTasks<
   TData = Awaited<ReturnType<typeof listTasks>>,
-  TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>,
+  TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>,
 >(
   options?: {
     query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listTasks>>, TError, TData>>;
@@ -2037,7 +2048,7 @@ export function useListTasks<
 /** Every background activity this build registers, in the order a status page reads best. */
 export function useListTasks<
   TData = Awaited<ReturnType<typeof listTasks>>,
-  TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>,
+  TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>,
 >(
   options?: {
     query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listTasks>>, TError, TData>>;
@@ -2236,6 +2247,11 @@ export type runTaskResponse409 = {
   status: 409;
 };
 
+export type runTaskResponse503 = {
+  data: UnavailableResponse;
+  status: 503;
+};
+
 export type runTaskResponseSuccess = runTaskResponse202 & {
   headers: Headers;
 };
@@ -2244,6 +2260,7 @@ export type runTaskResponseError = (
   | runTaskResponse403
   | runTaskResponse404
   | runTaskResponse409
+  | runTaskResponse503
 ) & {
   headers: Headers;
 };
@@ -2270,7 +2287,11 @@ export const getRunTaskMutationKey = () => ["runTask"] as const;
 
 export const getRunTaskMutationOptions = <
   TError = ErrorType<
-    UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | TaskInProgressResponse
+    | UnauthorizedResponse
+    | ForbiddenResponse
+    | NotFoundResponse
+    | TaskInProgressResponse
+    | UnavailableResponse
   >,
   TContext = unknown,
 >(options?: {
@@ -2309,7 +2330,11 @@ export const getRunTaskMutationOptions = <
 export type RunTaskMutationResult = NonNullable<Awaited<ReturnType<typeof runTask>>>;
 
 export type RunTaskMutationError = ErrorType<
-  UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | TaskInProgressResponse
+  | UnauthorizedResponse
+  | ForbiddenResponse
+  | NotFoundResponse
+  | TaskInProgressResponse
+  | UnavailableResponse
 >;
 export type RunTaskMutationVariables = {
   /** The task's registered name, such as sync or surface:index. */
@@ -2319,7 +2344,11 @@ export type RunTaskMutationVariables = {
 /** Starts one attempt of a task and reports whether it was accepted. An accepted attempt continues independently of this request. */
 export const useRunTask = <
   TError = ErrorType<
-    UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | TaskInProgressResponse
+    | UnauthorizedResponse
+    | ForbiddenResponse
+    | NotFoundResponse
+    | TaskInProgressResponse
+    | UnavailableResponse
   >,
   TContext = unknown,
 >(
@@ -2367,6 +2396,11 @@ export type runTaskArgumentResponse409 = {
   status: 409;
 };
 
+export type runTaskArgumentResponse503 = {
+  data: UnavailableResponse;
+  status: 503;
+};
+
 export type runTaskArgumentResponseSuccess = runTaskArgumentResponse202 & {
   headers: Headers;
 };
@@ -2375,6 +2409,7 @@ export type runTaskArgumentResponseError = (
   | runTaskArgumentResponse403
   | runTaskArgumentResponse404
   | runTaskArgumentResponse409
+  | runTaskArgumentResponse503
 ) & {
   headers: Headers;
 };
@@ -2403,7 +2438,11 @@ export const getRunTaskArgumentMutationKey = () => ["runTaskArgument"] as const;
 
 export const getRunTaskArgumentMutationOptions = <
   TError = ErrorType<
-    UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | TaskInProgressResponse
+    | UnauthorizedResponse
+    | ForbiddenResponse
+    | NotFoundResponse
+    | TaskInProgressResponse
+    | UnavailableResponse
   >,
   TContext = unknown,
 >(options?: {
@@ -2444,7 +2483,11 @@ export type RunTaskArgumentMutationResult = NonNullable<
 >;
 
 export type RunTaskArgumentMutationError = ErrorType<
-  UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | TaskInProgressResponse
+  | UnauthorizedResponse
+  | ForbiddenResponse
+  | NotFoundResponse
+  | TaskInProgressResponse
+  | UnavailableResponse
 >;
 export type RunTaskArgumentMutationVariables = {
   /** The task's registered name, such as sync or surface:index. */
@@ -2456,7 +2499,11 @@ export type RunTaskArgumentMutationVariables = {
 /** Starts one attempt of a task over one argument, such as a single target slot. Otherwise identical to running it with none. The `404` is about the task name; an unconfigured argument is the task's own to interpret and is accepted. */
 export const useRunTaskArgument = <
   TError = ErrorType<
-    UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | TaskInProgressResponse
+    | UnauthorizedResponse
+    | ForbiddenResponse
+    | NotFoundResponse
+    | TaskInProgressResponse
+    | UnavailableResponse
   >,
   TContext = unknown,
 >(
@@ -10441,6 +10488,11 @@ export type disconnectWahooResponse502 = {
   status: 502;
 };
 
+export type disconnectWahooResponse503 = {
+  data: UnavailableResponse;
+  status: 503;
+};
+
 export type disconnectWahooResponseSuccess = disconnectWahooResponse204 & {
   headers: Headers;
 };
@@ -10449,6 +10501,7 @@ export type disconnectWahooResponseError = (
   | disconnectWahooResponse403
   | disconnectWahooResponse404
   | disconnectWahooResponse502
+  | disconnectWahooResponse503
 ) & {
   headers: Headers;
 };
@@ -10473,7 +10526,11 @@ export const getDisconnectWahooMutationKey = () => ["disconnectWahoo"] as const;
 
 export const getDisconnectWahooMutationOptions = <
   TError = ErrorType<
-    UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ProviderUnavailableResponse
+    | UnauthorizedResponse
+    | ForbiddenResponse
+    | NotFoundResponse
+    | ProviderUnavailableResponse
+    | UnavailableResponse
   >,
   TContext = unknown,
 >(options?: {
@@ -10504,13 +10561,21 @@ export type DisconnectWahooMutationResult = NonNullable<
 >;
 
 export type DisconnectWahooMutationError = ErrorType<
-  UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ProviderUnavailableResponse
+  | UnauthorizedResponse
+  | ForbiddenResponse
+  | NotFoundResponse
+  | ProviderUnavailableResponse
+  | UnavailableResponse
 >;
 
 /** Withdraws this application's authorization on the caller's own Wahoo account, then forgets the account and its refresh token, over their own target alone. A grant Wahoo already refuses is only forgotten; one Wahoo cannot be asked to withdraw stays connected. Routes already written to the account are left there. */
 export const useDisconnectWahoo = <
   TError = ErrorType<
-    UnauthorizedResponse | ForbiddenResponse | NotFoundResponse | ProviderUnavailableResponse
+    | UnauthorizedResponse
+    | ForbiddenResponse
+    | NotFoundResponse
+    | ProviderUnavailableResponse
+    | UnavailableResponse
   >,
   TContext = unknown,
 >(
@@ -10976,12 +11041,18 @@ export type getWebUIConfigResponse403 = {
   status: 403;
 };
 
+export type getWebUIConfigResponse503 = {
+  data: UnavailableResponse;
+  status: 503;
+};
+
 export type getWebUIConfigResponseSuccess = getWebUIConfigResponse200 & {
   headers: Headers;
 };
 export type getWebUIConfigResponseError = (
   | getWebUIConfigResponse401
   | getWebUIConfigResponse403
+  | getWebUIConfigResponse503
 ) & {
   headers: Headers;
 };
@@ -11004,13 +11075,13 @@ export const getGetWebUIConfigQueryKey = () => {
   return queryKey as DataTag<
     typeof queryKey,
     Awaited<ReturnType<typeof getWebUIConfig>>,
-    ErrorType<UnauthorizedResponse | ForbiddenResponse>
+    ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>
   >;
 };
 
 export const getGetWebUIConfigQueryOptions = <
   TData = Awaited<ReturnType<typeof getWebUIConfig>>,
-  TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>,
+  TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>,
 >(options?: {
   query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getWebUIConfig>>, TError, TData>>;
   request?: SecondParameter<typeof domestiqueRequest>;
@@ -11030,11 +11101,13 @@ export const getGetWebUIConfigQueryOptions = <
 };
 
 export type GetWebUIConfigQueryResult = NonNullable<Awaited<ReturnType<typeof getWebUIConfig>>>;
-export type GetWebUIConfigQueryError = ErrorType<UnauthorizedResponse | ForbiddenResponse>;
+export type GetWebUIConfigQueryError = ErrorType<
+  UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
+>;
 
 export function useGetWebUIConfig<
   TData = Awaited<ReturnType<typeof getWebUIConfig>>,
-  TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>,
+  TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>,
 >(
   options: {
     query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getWebUIConfig>>, TError, TData>> &
@@ -11054,7 +11127,7 @@ export function useGetWebUIConfig<
 };
 export function useGetWebUIConfig<
   TData = Awaited<ReturnType<typeof getWebUIConfig>>,
-  TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>,
+  TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>,
 >(
   options?: {
     query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getWebUIConfig>>, TError, TData>> &
@@ -11074,7 +11147,7 @@ export function useGetWebUIConfig<
 };
 export function useGetWebUIConfig<
   TData = Awaited<ReturnType<typeof getWebUIConfig>>,
-  TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>,
+  TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>,
 >(
   options?: {
     query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getWebUIConfig>>, TError, TData>>;
@@ -11086,7 +11159,7 @@ export function useGetWebUIConfig<
 };
 export function useGetWebUIConfig<
   TData = Awaited<ReturnType<typeof getWebUIConfig>>,
-  TError = ErrorType<UnauthorizedResponse | ForbiddenResponse>,
+  TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>,
 >(
   options?: {
     query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getWebUIConfig>>, TError, TData>>;
@@ -11130,6 +11203,11 @@ export type getWeatherResponse502 = {
   status: 502;
 };
 
+export type getWeatherResponse503 = {
+  data: UnavailableResponse;
+  status: 503;
+};
+
 export type getWeatherResponseSuccess = getWeatherResponse200 & {
   headers: Headers;
 };
@@ -11138,6 +11216,7 @@ export type getWeatherResponseError = (
   | getWeatherResponse401
   | getWeatherResponse403
   | getWeatherResponse502
+  | getWeatherResponse503
 ) & {
   headers: Headers;
 };
@@ -11181,6 +11260,7 @@ export const getGetWeatherQueryKey = (params?: GetWeatherParams) => {
       | UnauthorizedResponse
       | ForbiddenResponse
       | ProviderUnavailableResponse
+      | UnavailableResponse
     >
   >;
 };
@@ -11188,7 +11268,11 @@ export const getGetWeatherQueryKey = (params?: GetWeatherParams) => {
 export const getGetWeatherQueryOptions = <
   TData = Awaited<ReturnType<typeof getWeather>>,
   TError = ErrorType<
-    InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse
+    | InvalidRequestResponse
+    | UnauthorizedResponse
+    | ForbiddenResponse
+    | ProviderUnavailableResponse
+    | UnavailableResponse
   >,
 >(
   params: GetWeatherParams,
@@ -11213,13 +11297,21 @@ export const getGetWeatherQueryOptions = <
 
 export type GetWeatherQueryResult = NonNullable<Awaited<ReturnType<typeof getWeather>>>;
 export type GetWeatherQueryError = ErrorType<
-  InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse
+  | InvalidRequestResponse
+  | UnauthorizedResponse
+  | ForbiddenResponse
+  | ProviderUnavailableResponse
+  | UnavailableResponse
 >;
 
 export function useGetWeather<
   TData = Awaited<ReturnType<typeof getWeather>>,
   TError = ErrorType<
-    InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse
+    | InvalidRequestResponse
+    | UnauthorizedResponse
+    | ForbiddenResponse
+    | ProviderUnavailableResponse
+    | UnavailableResponse
   >,
 >(
   params: GetWeatherParams,
@@ -11242,7 +11334,11 @@ export function useGetWeather<
 export function useGetWeather<
   TData = Awaited<ReturnType<typeof getWeather>>,
   TError = ErrorType<
-    InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse
+    | InvalidRequestResponse
+    | UnauthorizedResponse
+    | ForbiddenResponse
+    | ProviderUnavailableResponse
+    | UnavailableResponse
   >,
 >(
   params: GetWeatherParams,
@@ -11265,7 +11361,11 @@ export function useGetWeather<
 export function useGetWeather<
   TData = Awaited<ReturnType<typeof getWeather>>,
   TError = ErrorType<
-    InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse
+    | InvalidRequestResponse
+    | UnauthorizedResponse
+    | ForbiddenResponse
+    | ProviderUnavailableResponse
+    | UnavailableResponse
   >,
 >(
   params: GetWeatherParams,
@@ -11280,7 +11380,11 @@ export function useGetWeather<
 export function useGetWeather<
   TData = Awaited<ReturnType<typeof getWeather>>,
   TError = ErrorType<
-    InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse
+    | InvalidRequestResponse
+    | UnauthorizedResponse
+    | ForbiddenResponse
+    | ProviderUnavailableResponse
+    | UnavailableResponse
   >,
 >(
   params: GetWeatherParams,
@@ -11321,6 +11425,11 @@ export type getWeatherGridLatestResponse502 = {
   status: 502;
 };
 
+export type getWeatherGridLatestResponse503 = {
+  data: UnavailableResponse;
+  status: 503;
+};
+
 export type getWeatherGridLatestResponseSuccess = getWeatherGridLatestResponse200 & {
   headers: Headers;
 };
@@ -11328,6 +11437,7 @@ export type getWeatherGridLatestResponseError = (
   | getWeatherGridLatestResponse401
   | getWeatherGridLatestResponse403
   | getWeatherGridLatestResponse502
+  | getWeatherGridLatestResponse503
 ) & {
   headers: Headers;
 };
@@ -11353,13 +11463,17 @@ export const getGetWeatherGridLatestQueryKey = () => {
   return queryKey as DataTag<
     typeof queryKey,
     Awaited<ReturnType<typeof getWeatherGridLatest>>,
-    ErrorType<UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse>
+    ErrorType<
+      UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse | UnavailableResponse
+    >
   >;
 };
 
 export const getGetWeatherGridLatestQueryOptions = <
   TData = Awaited<ReturnType<typeof getWeatherGridLatest>>,
-  TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse>,
+  TError = ErrorType<
+    UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse | UnavailableResponse
+  >,
 >(options?: {
   query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getWeatherGridLatest>>, TError, TData>>;
   request?: SecondParameter<typeof domestiqueRequest>;
@@ -11382,13 +11496,15 @@ export type GetWeatherGridLatestQueryResult = NonNullable<
   Awaited<ReturnType<typeof getWeatherGridLatest>>
 >;
 export type GetWeatherGridLatestQueryError = ErrorType<
-  UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse
+  UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse | UnavailableResponse
 >;
 
 /** Relays the model's own capture manifest — its reference time and the valid times it currently publishes — from Open-Meteo's spatial data files, so the browser's reader never reaches a third party directly. */
 export function useGetWeatherGridLatest<
   TData = Awaited<ReturnType<typeof getWeatherGridLatest>>,
-  TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse>,
+  TError = ErrorType<
+    UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse | UnavailableResponse
+  >,
 >(
   options: {
     query: Partial<
@@ -11411,7 +11527,9 @@ export function useGetWeatherGridLatest<
 /** Relays the model's own capture manifest — its reference time and the valid times it currently publishes — from Open-Meteo's spatial data files, so the browser's reader never reaches a third party directly. */
 export function useGetWeatherGridLatest<
   TData = Awaited<ReturnType<typeof getWeatherGridLatest>>,
-  TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse>,
+  TError = ErrorType<
+    UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse | UnavailableResponse
+  >,
 >(
   options?: {
     query?: Partial<
@@ -11434,7 +11552,9 @@ export function useGetWeatherGridLatest<
 /** Relays the model's own capture manifest — its reference time and the valid times it currently publishes — from Open-Meteo's spatial data files, so the browser's reader never reaches a third party directly. */
 export function useGetWeatherGridLatest<
   TData = Awaited<ReturnType<typeof getWeatherGridLatest>>,
-  TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse>,
+  TError = ErrorType<
+    UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse | UnavailableResponse
+  >,
 >(
   options?: {
     query?: Partial<
@@ -11449,7 +11569,9 @@ export function useGetWeatherGridLatest<
 /** Relays the model's own capture manifest — its reference time and the valid times it currently publishes — from Open-Meteo's spatial data files, so the browser's reader never reaches a third party directly. */
 export function useGetWeatherGridLatest<
   TData = Awaited<ReturnType<typeof getWeatherGridLatest>>,
-  TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse>,
+  TError = ErrorType<
+    UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse | UnavailableResponse
+  >,
 >(
   options?: {
     query?: Partial<
@@ -11500,6 +11622,11 @@ export type getWeatherGridObjectResponse502 = {
   status: 502;
 };
 
+export type getWeatherGridObjectResponse503 = {
+  data: UnavailableResponse;
+  status: 503;
+};
+
 export type getWeatherGridObjectResponseSuccess = (
   | getWeatherGridObjectResponse200
   | getWeatherGridObjectResponse206
@@ -11511,6 +11638,7 @@ export type getWeatherGridObjectResponseError = (
   | getWeatherGridObjectResponse401
   | getWeatherGridObjectResponse403
   | getWeatherGridObjectResponse502
+  | getWeatherGridObjectResponse503
 ) & {
   headers: Headers;
 };
@@ -11557,6 +11685,7 @@ export const getGetWeatherGridObjectQueryKey = (params?: GetWeatherGridObjectPar
       | UnauthorizedResponse
       | ForbiddenResponse
       | ProviderUnavailableResponse
+      | UnavailableResponse
     >
   >;
 };
@@ -11564,7 +11693,11 @@ export const getGetWeatherGridObjectQueryKey = (params?: GetWeatherGridObjectPar
 export const getGetWeatherGridObjectQueryOptions = <
   TData = Awaited<ReturnType<typeof getWeatherGridObject>>,
   TError = ErrorType<
-    InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse
+    | InvalidRequestResponse
+    | UnauthorizedResponse
+    | ForbiddenResponse
+    | ProviderUnavailableResponse
+    | UnavailableResponse
   >,
 >(
   params: GetWeatherGridObjectParams,
@@ -11593,14 +11726,22 @@ export type GetWeatherGridObjectQueryResult = NonNullable<
   Awaited<ReturnType<typeof getWeatherGridObject>>
 >;
 export type GetWeatherGridObjectQueryError = ErrorType<
-  InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse
+  | InvalidRequestResponse
+  | UnauthorizedResponse
+  | ForbiddenResponse
+  | ProviderUnavailableResponse
+  | UnavailableResponse
 >;
 
 /** Relays one .om file's bytes for the run named by referenceTime and the hour named by validTime. The browser's own reader decides which byte ranges it needs and asks for them with its own Range header, which this operation forwards unchanged. */
 export function useGetWeatherGridObject<
   TData = Awaited<ReturnType<typeof getWeatherGridObject>>,
   TError = ErrorType<
-    InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse
+    | InvalidRequestResponse
+    | UnauthorizedResponse
+    | ForbiddenResponse
+    | ProviderUnavailableResponse
+    | UnavailableResponse
   >,
 >(
   params: GetWeatherGridObjectParams,
@@ -11626,7 +11767,11 @@ export function useGetWeatherGridObject<
 export function useGetWeatherGridObject<
   TData = Awaited<ReturnType<typeof getWeatherGridObject>>,
   TError = ErrorType<
-    InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse
+    | InvalidRequestResponse
+    | UnauthorizedResponse
+    | ForbiddenResponse
+    | ProviderUnavailableResponse
+    | UnavailableResponse
   >,
 >(
   params: GetWeatherGridObjectParams,
@@ -11652,7 +11797,11 @@ export function useGetWeatherGridObject<
 export function useGetWeatherGridObject<
   TData = Awaited<ReturnType<typeof getWeatherGridObject>>,
   TError = ErrorType<
-    InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse
+    | InvalidRequestResponse
+    | UnauthorizedResponse
+    | ForbiddenResponse
+    | ProviderUnavailableResponse
+    | UnavailableResponse
   >,
 >(
   params: GetWeatherGridObjectParams,
@@ -11670,7 +11819,11 @@ export function useGetWeatherGridObject<
 export function useGetWeatherGridObject<
   TData = Awaited<ReturnType<typeof getWeatherGridObject>>,
   TError = ErrorType<
-    InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | ProviderUnavailableResponse
+    | InvalidRequestResponse
+    | UnauthorizedResponse
+    | ForbiddenResponse
+    | ProviderUnavailableResponse
+    | UnavailableResponse
   >,
 >(
   params: GetWeatherGridObjectParams,

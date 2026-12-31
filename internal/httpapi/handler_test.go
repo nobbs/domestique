@@ -189,7 +189,7 @@ func TestHandlerGatesEveryNonHealthRoute(t *testing.T) {
 	handler := newTestHandler(t)
 	// A session the service no longer admits — revoked, expired, or for a
 	// subject taken off the allowlist — must be refused everywhere too.
-	refusing := newHandlerWithSessions(t, &fakeSessions{verifyErr: errors.New("no longer allowed")})
+	refusing := newHandlerWithSessions(t, &fakeSessions{verifyErr: session.ErrInvalid})
 	paths := []string{
 		"/v1/status",
 		"/v1/sync/runs",

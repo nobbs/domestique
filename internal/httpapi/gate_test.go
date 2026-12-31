@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -61,7 +62,7 @@ func (s *fakeSessions) Verify(_ context.Context, token string) (session.Identity
 		return session.Identity{}, s.verifyErr
 	}
 	if token != testSessionToken {
-		return session.Identity{}, errors.New("no such session")
+		return session.Identity{}, session.ErrInvalid
 	}
 
 	return s.identity, nil
@@ -204,7 +205,7 @@ func TestGateClearsACookieItCouldNotVerify(t *testing.T) {
 	t.Parallel()
 
 	sessions := newFakeSessions()
-	sessions.verifyErr = errors.New("session expired at 12:00 for row 7")
+	sessions.verifyErr = fmt.Errorf("%w: expired at 12:00 for row 7", session.ErrInvalid)
 	handler := newSessionHandler(t, sessions)
 
 	response := httptest.NewRecorder()
@@ -216,6 +217,27 @@ func TestGateClearsACookieItCouldNotVerify(t *testing.T) {
 	cleared := setCookie(t, response, sessionCookie)
 	require.NotNil(t, cleared, "the refused cookie was not cleared")
 	assert.Negative(t, cleared.MaxAge, "the refused cookie must be expired")
+}
+
+// A store that cannot answer says nothing about the session, so the rider must
+// still be signed in once it can.
+func TestGateKeepsTheSessionWhenItCannotBeChecked(t *testing.T) {
+	t.Parallel()
+
+	sessions := newFakeSessions()
+	sessions.verifyErr = errors.New("database is locked")
+	handler := newSessionHandler(t, sessions)
+
+	for name, accept := range map[string]string{"api": "application/json", "page": "text/html"} {
+		request := signedInRequest(http.MethodGet, "/v1/status")
+		request.Header.Set("Accept", accept)
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, request)
+
+		assert.Equal(t, http.StatusServiceUnavailable, response.Code, name)
+		assert.NotContains(t, response.Body.String(), "locked", name)
+		assert.Nil(t, setCookie(t, response, sessionCookie), "%s: the cookie was touched", name)
+	}
 }
 
 // A browser asking for a page is sent to sign in rather than handed JSON it

@@ -132,9 +132,9 @@ func run(ctx context.Context, sessionFile, states, callbackURL string) error {
 	if err != nil {
 		return err
 	}
-	sessions, err := session.New(store, signInProvider{client: provider}, nil)
+	sessions, err := newSessions(store, signInProvider{client: provider})
 	if err != nil {
-		return fmt.Errorf("creating the session service: %w", err)
+		return err
 	}
 	// Pre-minted so the dev server and the browser suite can load a gated page
 	// without walking the flow through a self-signed issuer first.
