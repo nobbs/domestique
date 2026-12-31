@@ -11,6 +11,7 @@ exclude = "^\\.agents/skills/"
 
 [[repos.hooks]]
 id = "check-added-large-files"
+exclude = "^internal/region/borders\\.json\\.gz$"
 args = ["--maxkb=512"]
 
 [[repos.hooks]]
