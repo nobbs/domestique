@@ -52,8 +52,16 @@ dropped rather than refused, because the work is happening — which is what the
 successor wanted — and the rest of the chain counts it as run.
 
 History is bounded per task, so a task running every few minutes cannot evict
-the history of one running weekly. The most recent attempt over each argument is
-kept whatever its age: it is what that argument last came to.
+the history of one running weekly. A task keeps its last 200 attempts. Beyond
+those it keeps its failed and blocked attempts for 90 days, because a fault is
+often looked into weeks after it happened, and at most 2160 of them, which is an
+hourly task faulting on every run of those 90 days. A page that far back
+therefore shows the faults without the attempts between them.
+
+The most recent attempt over each argument is kept whatever its age: it is what
+that argument last came to. So is its most recent success, which is what ends a
+[fault streak](#backoff): without it, two faults weeks apart would read as
+consecutive.
 
 What started an attempt is written down with it — its own schedule, an operator,
 or the attempt it followed. It is the difference between a run somebody asked for

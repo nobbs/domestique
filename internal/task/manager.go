@@ -19,8 +19,8 @@ import (
 // in strings so the store carries none of this package's vocabulary.
 type Store interface {
 	// RecordTaskRun writes one attempt down under the name a message about it
-	// may carry, and prunes that task's history back to retain, keeping the most
-	// recent attempt over each argument whatever its age.
+	// may carry, and prunes that task's history back to retain. Kept beyond that are
+	// recent faults, and the last attempt and success over each argument.
 	RecordTaskRun(
 		ctx context.Context,
 		task, argument, trigger string,

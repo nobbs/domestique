@@ -250,19 +250,35 @@ WHERE task_runs.task = ?1
     ORDER BY finished_at_unix DESC, id DESC
     LIMIT ?2
   )
+  AND id NOT IN (
+    SELECT id FROM task_runs
+    WHERE task_runs.task = ?1
+      AND task_runs.outcome IN ('failed', 'blocked')
+      AND task_runs.finished_at_unix >= ?3
+    ORDER BY finished_at_unix DESC, id DESC
+    LIMIT ?4
+  )
   AND EXISTS (
     SELECT 1 FROM task_runs newer
     WHERE newer.task = task_runs.task AND newer.argument = task_runs.argument
       AND (newer.finished_at_unix, newer.id) > (task_runs.finished_at_unix, task_runs.id)
+      AND (task_runs.outcome <> 'succeeded' OR newer.outcome = 'succeeded')
   )
 `
 
 type PruneTaskRunsParams struct {
-	TaskName string
-	Retain   int64
+	TaskName     string
+	Retain       int64
+	FaultsSince  int64
+	RetainFaults int64
 }
 
 func (q *Queries) PruneTaskRuns(ctx context.Context, arg PruneTaskRunsParams) error {
-	_, err := q.db.ExecContext(ctx, pruneTaskRuns, arg.TaskName, arg.Retain)
+	_, err := q.db.ExecContext(ctx, pruneTaskRuns,
+		arg.TaskName,
+		arg.Retain,
+		arg.FaultsSince,
+		arg.RetainFaults,
+	)
 	return err
 }
