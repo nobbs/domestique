@@ -48,7 +48,13 @@ export function MapControls({
   return (
     <>
       {location ? (
-        <Marker longitude={location.longitude} latitude={location.latitude} anchor="bottom">
+        // Nothing to press here, so a click lands on the map beneath it.
+        <Marker
+          longitude={location.longitude}
+          latitude={location.latitude}
+          anchor="bottom"
+          className="pointer-events-none"
+        >
           <LocationPin />
         </Marker>
       ) : null}

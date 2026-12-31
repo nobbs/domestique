@@ -438,6 +438,11 @@ interface PlannerFraming {
 /** Stands in for the pressed waypoint, which has no id until the click places it. */
 const PRESSED_ID = -1;
 
+/** Markers sit inside the canvas container, so MapLibre reports a press on one as a press on the map. */
+function onMarker({ target }: MouseEvent): boolean {
+  return target instanceof Element && target.closest(".maplibregl-marker") !== null;
+}
+
 /** Where a new waypoint goes: appended with Alt or while there is no line yet, otherwise into the nearest leg. */
 function placementIndex(
   waypoints: PlannerState["waypoints"],
@@ -1247,8 +1252,7 @@ export function PlanPage() {
                     avoidArmed ||
                     state.waypoints.length >= MAX_PLAN_WAYPOINTS ||
                     event.originalEvent.button !== 0 ||
-                    (event.originalEvent.target instanceof Element &&
-                      event.originalEvent.target.closest(".maplibregl-marker") !== null)
+                    onMarker(event.originalEvent)
                   ) {
                     return;
                   }
@@ -1265,7 +1269,7 @@ export function PlanPage() {
                 onMoveStart={() => setPressed(null)}
                 onClick={(event) => {
                   setPressed(null);
-                  if (locked) {
+                  if (locked || onMarker(event.originalEvent)) {
                     return;
                   }
                   const point = unwrapped({

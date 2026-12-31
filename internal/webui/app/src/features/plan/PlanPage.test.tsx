@@ -99,7 +99,7 @@ vi.mock("../../components/map/MapWidget", () => ({
     furniture?: React.ReactNode;
     onClick?: (event: {
       lngLat: { lng: number; lat: number };
-      originalEvent: { altKey: boolean };
+      originalEvent: { altKey: boolean; target: EventTarget | null };
     }) => void;
     onMouseDown?: (event: {
       lngLat: { lng: number; lat: number };
@@ -120,7 +120,7 @@ vi.mock("../../components/map/MapWidget", () => ({
         onClick={(event) =>
           onClick?.({
             lngLat: { lng: mapPoint.value.longitude, lat: mapPoint.value.latitude },
-            originalEvent: { altKey: event.altKey },
+            originalEvent: { altKey: event.altKey, target: event.target },
           })
         }
       >
@@ -166,7 +166,7 @@ vi.mock("react-map-gl/maplibre", () => ({
     if (onDragEnd) {
       markerDragHandlers.set(`${longitude},${latitude}`, onDragEnd);
     }
-    return children;
+    return <div className="maplibregl-marker">{children}</div>;
   },
   Source: ({ id, data, children }: { id: string; data: unknown; children: React.ReactNode }) => (
     <div data-testid={id} data-geometry={JSON.stringify(data)}>
@@ -1636,6 +1636,27 @@ describe("PlanPage", () => {
       }),
       expect.anything(),
     );
+  });
+
+  it("adds nothing when a marker is clicked, whether placing waypoints or avoided areas", () => {
+    renderPage();
+    const map = screen.getByRole("button", { name: "Plan route map" });
+    fireEvent.click(map);
+    fireEvent.click(screen.getByRole("button", { name: "Avoid an area" }));
+    mapPoint.value = { longitude: 8.5, latitude: 49.5 };
+    fireEvent.click(map);
+
+    fireEvent.click(screen.getByRole("img", { name: "Start waypoint" }));
+    fireEvent.click(screen.getByRole("img", { name: "Avoided area centre" }));
+    expect(waypointRows()).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Avoid an area" }));
+    fireEvent.click(screen.getByRole("img", { name: "Avoided area centre" }));
+    fireEvent.click(screen.getByRole("img", { name: "Avoided area edge, drag to resize" }));
+    expect(screen.getByText("1 area")).toBeInTheDocument();
+
+    fireEvent.click(map);
+    expect(screen.getByText("2 areas")).toBeInTheDocument();
   });
 
   it("moves an avoided area's circle and edge handle with its centre, as one step to undo", () => {

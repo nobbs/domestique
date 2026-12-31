@@ -17,7 +17,11 @@ const map = vi.hoisted(() => ({
 const mapReady = vi.hoisted(() => ({ value: true }));
 
 vi.mock("react-map-gl/maplibre", () => ({
-  Marker: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
+  Marker: ({ children, className }: { children?: React.ReactNode; className?: string }) => (
+    <div data-testid="marker" className={className}>
+      {children}
+    </div>
+  ),
   useMap: () => ({ current: mapReady.value ? map : null }),
 }));
 
@@ -52,6 +56,8 @@ describe("MapControls", () => {
     expect(map.zoomOut).toHaveBeenCalledOnce();
     expect(map.flyTo).toHaveBeenCalledWith({ center: [8, 49], zoom: 12 });
     expect(screen.getByRole("img", { name: "Your location" })).toBeInTheDocument();
+    // The planner ignores clicks on a marker, so the pin must let them through to the map.
+    expect(screen.getByTestId("marker")).toHaveClass("pointer-events-none");
   });
 
   it("does not read the map while it is unavailable", async () => {
