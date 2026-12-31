@@ -179,7 +179,7 @@ func TestRouteAndCreateProduceIdenticalMeasurement(t *testing.T) {
 	t.Parallel()
 	router := &fakeRouter{geometry: testGeometry()}
 	store := newFakeStore()
-	service := NewService(store, router, testPace{}, fixedNow, sequentialID())
+	service := NewService(store, router, testPace{}, nil, fixedNow, sequentialID())
 
 	previewed, err := service.Route(t.Context(), testWaypoints(), Gravel, nil)
 	require.NoError(t, err, "Route()")
@@ -196,7 +196,7 @@ func TestCreateStoresNothingWhenTheRouterFails(t *testing.T) {
 	t.Parallel()
 	router := &fakeRouter{err: errors.New("engine unreachable")}
 	store := newFakeStore()
-	service := NewService(store, router, testPace{}, fixedNow, sequentialID())
+	service := NewService(store, router, testPace{}, nil, fixedNow, sequentialID())
 
 	_, err := service.Create(t.Context(), "Sunday loop", Gravel, testWaypoints(), nil, false)
 	require.Error(t, err, "Create()")
@@ -207,7 +207,7 @@ func TestReplaceWithStaleVersionStoresNothing(t *testing.T) {
 	t.Parallel()
 	router := &fakeRouter{geometry: testGeometry()}
 	store := newFakeStore()
-	service := NewService(store, router, testPace{}, fixedNow, sequentialID())
+	service := NewService(store, router, testPace{}, nil, fixedNow, sequentialID())
 
 	created, err := service.Create(t.Context(), "Sunday loop", Gravel, testWaypoints(), nil, false)
 	require.NoError(t, err, "Create()")
@@ -222,7 +222,7 @@ func TestReplaceWithStaleVersionStoresNothing(t *testing.T) {
 func TestReplaceOfAnUnknownPlanReturnsNotFound(t *testing.T) {
 	t.Parallel()
 	router := &fakeRouter{geometry: testGeometry()}
-	service := NewService(newFakeStore(), router, testPace{}, fixedNow, sequentialID())
+	service := NewService(newFakeStore(), router, testPace{}, nil, fixedNow, sequentialID())
 
 	_, err := service.Replace(t.Context(), 999, 1, "Renamed", Gravel, testWaypoints(), nil, true, false)
 	require.ErrorIs(t, err, ErrNotFound, "Replace()")
@@ -232,7 +232,7 @@ func TestDeleteWithStaleVersionStoresNothing(t *testing.T) {
 	t.Parallel()
 	router := &fakeRouter{geometry: testGeometry()}
 	store := newFakeStore()
-	service := NewService(store, router, testPace{}, fixedNow, sequentialID())
+	service := NewService(store, router, testPace{}, nil, fixedNow, sequentialID())
 
 	created, err := service.Create(t.Context(), "Sunday loop", Gravel, testWaypoints(), nil, false)
 	require.NoError(t, err, "Create()")
@@ -246,7 +246,7 @@ func TestDeleteWithStaleVersionStoresNothing(t *testing.T) {
 
 func TestDeleteOfAnUnknownPlanReturnsNotFound(t *testing.T) {
 	t.Parallel()
-	service := NewService(newFakeStore(), &fakeRouter{geometry: testGeometry()}, testPace{}, fixedNow, sequentialID())
+	service := NewService(newFakeStore(), &fakeRouter{geometry: testGeometry()}, testPace{}, nil, fixedNow, sequentialID())
 
 	err := service.Delete(t.Context(), 999, 1)
 	require.ErrorIs(t, err, ErrNotFound, "Delete()")
@@ -256,7 +256,7 @@ func TestInventoryReturnsOnlyPublishedPlansOrderedByID(t *testing.T) {
 	t.Parallel()
 	router := &fakeRouter{geometry: testGeometry()}
 	store := newFakeStore()
-	service := NewService(store, router, testPace{}, fixedNow, sequentialID())
+	service := NewService(store, router, testPace{}, nil, fixedNow, sequentialID())
 
 	draft, err := service.Create(t.Context(), "Draft", Gravel, testWaypoints(), nil, false)
 	require.NoError(t, err, "Create() draft")
@@ -367,7 +367,7 @@ func TestRandomIDReturnsPositiveValuesBelowTwoToThe53(t *testing.T) {
 func TestRouteRefusesInvalidInputBeforeRouting(t *testing.T) {
 	t.Parallel()
 	router := &fakeRouter{geometry: testGeometry()}
-	service := NewService(newFakeStore(), router, testPace{}, fixedNow, sequentialID())
+	service := NewService(newFakeStore(), router, testPace{}, nil, fixedNow, sequentialID())
 	_, err := service.Route(t.Context(), []Waypoint{{Longitude: 1, Latitude: 1}}, Trekking, nil)
 	require.Error(t, err, "one waypoint")
 	_, err = service.Route(t.Context(), []Waypoint{{Longitude: math.NaN(), Latitude: 1}, {Longitude: 2, Latitude: 2}}, Trekking, nil)
@@ -380,7 +380,7 @@ func TestRouteRefusesInvalidInputBeforeRouting(t *testing.T) {
 func TestRouteWrapsAnInvalidRoutedGeometry(t *testing.T) {
 	t.Parallel()
 	router := &fakeRouter{geometry: []route.Point{{Longitude: 8.4, Latitude: 49.0}}} // too few points
-	service := NewService(newFakeStore(), router, testPace{}, fixedNow, sequentialID())
+	service := NewService(newFakeStore(), router, testPace{}, nil, fixedNow, sequentialID())
 
 	_, err := service.Route(t.Context(), testWaypoints(), Gravel, nil)
 	require.Error(t, err, "Route()")
@@ -390,7 +390,7 @@ func TestCreateWrapsAStoreInsertError(t *testing.T) {
 	t.Parallel()
 	store := newFakeStore()
 	store.insertErr = errors.New("disk full")
-	service := NewService(store, &fakeRouter{geometry: testGeometry()}, testPace{}, fixedNow, sequentialID())
+	service := NewService(store, &fakeRouter{geometry: testGeometry()}, testPace{}, nil, fixedNow, sequentialID())
 
 	_, err := service.Create(t.Context(), "Sunday loop", Gravel, testWaypoints(), nil, false)
 	require.Error(t, err, "Create()")
@@ -399,7 +399,7 @@ func TestCreateWrapsAStoreInsertError(t *testing.T) {
 func TestCreateWrapsAnIDGenerationError(t *testing.T) {
 	t.Parallel()
 	failingID := func() (int64, error) { return 0, errors.New("entropy unavailable") }
-	service := NewService(newFakeStore(), &fakeRouter{geometry: testGeometry()}, testPace{}, fixedNow, failingID)
+	service := NewService(newFakeStore(), &fakeRouter{geometry: testGeometry()}, testPace{}, nil, fixedNow, failingID)
 
 	_, err := service.Create(t.Context(), "Sunday loop", Gravel, testWaypoints(), nil, false)
 	require.Error(t, err, "Create()")
@@ -408,7 +408,7 @@ func TestCreateWrapsAnIDGenerationError(t *testing.T) {
 func TestCreateRejectsInvalidInputBeforeRouting(t *testing.T) {
 	t.Parallel()
 	router := &fakeRouter{geometry: testGeometry()}
-	service := NewService(newFakeStore(), router, testPace{}, fixedNow, sequentialID())
+	service := NewService(newFakeStore(), router, testPace{}, nil, fixedNow, sequentialID())
 
 	_, err := service.Create(t.Context(), "", Gravel, testWaypoints(), nil, false)
 	require.Error(t, err, "Create()")
@@ -417,7 +417,7 @@ func TestCreateRejectsInvalidInputBeforeRouting(t *testing.T) {
 
 func TestReplaceRejectsInvalidInputBeforeReadingTheStore(t *testing.T) {
 	t.Parallel()
-	service := NewService(newFakeStore(), &fakeRouter{geometry: testGeometry()}, testPace{}, fixedNow, sequentialID())
+	service := NewService(newFakeStore(), &fakeRouter{geometry: testGeometry()}, testPace{}, nil, fixedNow, sequentialID())
 
 	_, err := service.Replace(t.Context(), 1, 1, "", Gravel, testWaypoints(), nil, false, false)
 	require.Error(t, err, "Replace()")
@@ -427,7 +427,7 @@ func TestReplaceWrapsAStoreGetError(t *testing.T) {
 	t.Parallel()
 	store := newFakeStore()
 	store.getErr = errors.New("read failed")
-	service := NewService(store, &fakeRouter{geometry: testGeometry()}, testPace{}, fixedNow, sequentialID())
+	service := NewService(store, &fakeRouter{geometry: testGeometry()}, testPace{}, nil, fixedNow, sequentialID())
 
 	_, err := service.Replace(t.Context(), 1, 1, "Renamed", Gravel, testWaypoints(), nil, false, false)
 	require.Error(t, err, "Replace()")
@@ -436,7 +436,7 @@ func TestReplaceWrapsAStoreGetError(t *testing.T) {
 func TestReplaceWrapsAStoreReplaceError(t *testing.T) {
 	t.Parallel()
 	store := newFakeStore()
-	service := NewService(store, &fakeRouter{geometry: testGeometry()}, testPace{}, fixedNow, sequentialID())
+	service := NewService(store, &fakeRouter{geometry: testGeometry()}, testPace{}, nil, fixedNow, sequentialID())
 	created, err := service.Create(t.Context(), "Sunday loop", Gravel, testWaypoints(), nil, false)
 	require.NoError(t, err, "Create()")
 
@@ -449,7 +449,7 @@ func TestDeleteWrapsAStoreGetError(t *testing.T) {
 	t.Parallel()
 	store := newFakeStore()
 	store.getErr = errors.New("read failed")
-	service := NewService(store, &fakeRouter{geometry: testGeometry()}, testPace{}, fixedNow, sequentialID())
+	service := NewService(store, &fakeRouter{geometry: testGeometry()}, testPace{}, nil, fixedNow, sequentialID())
 
 	err := service.Delete(t.Context(), 1, 1)
 	require.Error(t, err, "Delete()")
@@ -458,12 +458,12 @@ func TestDeleteWrapsAStoreGetError(t *testing.T) {
 func TestReplaceWrapsARouterFailureAfterTheVersionCheck(t *testing.T) {
 	t.Parallel()
 	store := newFakeStore()
-	service := NewService(store, &fakeRouter{geometry: testGeometry()}, testPace{}, fixedNow, sequentialID())
+	service := NewService(store, &fakeRouter{geometry: testGeometry()}, testPace{}, nil, fixedNow, sequentialID())
 	created, err := service.Create(t.Context(), "Sunday loop", Gravel, testWaypoints(), nil, false)
 	require.NoError(t, err, "Create()")
 
 	failingRouter := &fakeRouter{err: errors.New("engine unreachable")}
-	service = NewService(store, failingRouter, testPace{}, fixedNow, sequentialID())
+	service = NewService(store, failingRouter, testPace{}, nil, fixedNow, sequentialID())
 	_, err = service.Replace(t.Context(), created.ID, created.Version, "Renamed", Gravel, testWaypoints(), nil, false, false)
 	require.Error(t, err, "Replace()")
 }
@@ -471,7 +471,7 @@ func TestReplaceWrapsARouterFailureAfterTheVersionCheck(t *testing.T) {
 func TestReplaceReportsVersionMismatchWhenTheStoreLosesARace(t *testing.T) {
 	t.Parallel()
 	store := newFakeStore()
-	service := NewService(store, &fakeRouter{geometry: testGeometry()}, testPace{}, fixedNow, sequentialID())
+	service := NewService(store, &fakeRouter{geometry: testGeometry()}, testPace{}, nil, fixedNow, sequentialID())
 	created, err := service.Create(t.Context(), "Sunday loop", Gravel, testWaypoints(), nil, false)
 	require.NoError(t, err, "Create()")
 
@@ -483,7 +483,7 @@ func TestReplaceReportsVersionMismatchWhenTheStoreLosesARace(t *testing.T) {
 func TestDeleteSucceeds(t *testing.T) {
 	t.Parallel()
 	store := newFakeStore()
-	service := NewService(store, &fakeRouter{geometry: testGeometry()}, testPace{}, fixedNow, sequentialID())
+	service := NewService(store, &fakeRouter{geometry: testGeometry()}, testPace{}, nil, fixedNow, sequentialID())
 	created, err := service.Create(t.Context(), "Sunday loop", Gravel, testWaypoints(), nil, false)
 	require.NoError(t, err, "Create()")
 
@@ -495,7 +495,7 @@ func TestDeleteSucceeds(t *testing.T) {
 func TestDeleteReportsVersionMismatchWhenTheStoreLosesARace(t *testing.T) {
 	t.Parallel()
 	store := newFakeStore()
-	service := NewService(store, &fakeRouter{geometry: testGeometry()}, testPace{}, fixedNow, sequentialID())
+	service := NewService(store, &fakeRouter{geometry: testGeometry()}, testPace{}, nil, fixedNow, sequentialID())
 	created, err := service.Create(t.Context(), "Sunday loop", Gravel, testWaypoints(), nil, false)
 	require.NoError(t, err, "Create()")
 
@@ -507,7 +507,7 @@ func TestDeleteReportsVersionMismatchWhenTheStoreLosesARace(t *testing.T) {
 func TestDeleteWrapsAStoreDeleteError(t *testing.T) {
 	t.Parallel()
 	store := newFakeStore()
-	service := NewService(store, &fakeRouter{geometry: testGeometry()}, testPace{}, fixedNow, sequentialID())
+	service := NewService(store, &fakeRouter{geometry: testGeometry()}, testPace{}, nil, fixedNow, sequentialID())
 	created, err := service.Create(t.Context(), "Sunday loop", Gravel, testWaypoints(), nil, false)
 	require.NoError(t, err, "Create()")
 
@@ -519,7 +519,7 @@ func TestDeleteWrapsAStoreDeleteError(t *testing.T) {
 func TestGetReturnsAPlanOrReportsNotFound(t *testing.T) {
 	t.Parallel()
 	store := newFakeStore()
-	service := NewService(store, &fakeRouter{geometry: testGeometry()}, testPace{}, fixedNow, sequentialID())
+	service := NewService(store, &fakeRouter{geometry: testGeometry()}, testPace{}, nil, fixedNow, sequentialID())
 	created, err := service.Create(t.Context(), "Sunday loop", Gravel, testWaypoints(), nil, false)
 	require.NoError(t, err, "Create()")
 
@@ -537,7 +537,7 @@ func TestGetWrapsAStoreError(t *testing.T) {
 	t.Parallel()
 	store := newFakeStore()
 	store.getErr = errors.New("read failed")
-	service := NewService(store, &fakeRouter{geometry: testGeometry()}, testPace{}, fixedNow, sequentialID())
+	service := NewService(store, &fakeRouter{geometry: testGeometry()}, testPace{}, nil, fixedNow, sequentialID())
 
 	_, _, err := service.Get(t.Context(), 1)
 	require.Error(t, err, "Get()")
@@ -546,7 +546,7 @@ func TestGetWrapsAStoreError(t *testing.T) {
 func TestListReturnsEveryPlan(t *testing.T) {
 	t.Parallel()
 	store := newFakeStore()
-	service := NewService(store, &fakeRouter{geometry: testGeometry()}, testPace{}, fixedNow, sequentialID())
+	service := NewService(store, &fakeRouter{geometry: testGeometry()}, testPace{}, nil, fixedNow, sequentialID())
 	_, err := service.Create(t.Context(), "Draft", Gravel, testWaypoints(), nil, false)
 	require.NoError(t, err, "Create()")
 
@@ -559,7 +559,7 @@ func TestListWrapsAStoreError(t *testing.T) {
 	t.Parallel()
 	store := newFakeStore()
 	store.listErr = errors.New("read failed")
-	service := NewService(store, &fakeRouter{geometry: testGeometry()}, testPace{}, fixedNow, sequentialID())
+	service := NewService(store, &fakeRouter{geometry: testGeometry()}, testPace{}, nil, fixedNow, sequentialID())
 
 	_, err := service.List(t.Context())
 	require.Error(t, err, "List()")
@@ -569,7 +569,7 @@ func TestInventoryWrapsAStoreError(t *testing.T) {
 	t.Parallel()
 	store := newFakeStore()
 	store.listPublishedErr = errors.New("read failed")
-	service := NewService(store, &fakeRouter{geometry: testGeometry()}, testPace{}, fixedNow, sequentialID())
+	service := NewService(store, &fakeRouter{geometry: testGeometry()}, testPace{}, nil, fixedNow, sequentialID())
 
 	_, err := service.Inventory(t.Context())
 	require.Error(t, err, "Inventory()")
@@ -583,7 +583,7 @@ func TestInventoryCarriesElevationIntoTheContentHash(t *testing.T) {
 		{Longitude: 8.41, Latitude: 49.01, Elevation: &elevated},
 	}}
 	store := newFakeStore()
-	service := NewService(store, router, testPace{}, fixedNow, sequentialID())
+	service := NewService(store, router, testPace{}, nil, fixedNow, sequentialID())
 	created, err := service.Create(t.Context(), "Elevated", Gravel, testWaypoints(), nil, false)
 	require.NoError(t, err, "Create()")
 	_, err = service.Replace(t.Context(), created.ID, created.Version, "Elevated", Gravel, testWaypoints(), nil, true, false)
@@ -602,7 +602,7 @@ func TestInventoryWrapsAnUnbuildableStoredPlan(t *testing.T) {
 		ID: 1, Name: "Corrupt", Profile: Gravel, Published: true, Version: 1,
 		Geometry: []route.Point{{Longitude: 8.4, Latitude: 49.0}}, // fewer than two points
 	}
-	service := NewService(store, &fakeRouter{geometry: testGeometry()}, testPace{}, fixedNow, sequentialID())
+	service := NewService(store, &fakeRouter{geometry: testGeometry()}, testPace{}, nil, fixedNow, sequentialID())
 
 	_, err := service.Inventory(t.Context())
 	require.Error(t, err, "Inventory()")
@@ -610,14 +610,14 @@ func TestInventoryWrapsAnUnbuildableStoredPlan(t *testing.T) {
 
 func TestProviderReturnsLocal(t *testing.T) {
 	t.Parallel()
-	service := NewService(newFakeStore(), &fakeRouter{geometry: testGeometry()}, testPace{}, fixedNow, sequentialID())
+	service := NewService(newFakeStore(), &fakeRouter{geometry: testGeometry()}, testPace{}, nil, fixedNow, sequentialID())
 	assert.Equal(t, route.ProviderLocal, service.Provider(), "Provider()")
 }
 
 func TestRouteReadsTheLineAtEachWaypoint(t *testing.T) {
 	t.Parallel()
 	service := NewService(
-		newFakeStore(), &fakeRouter{geometry: testGeometry()}, testPace{}, fixedNow, sequentialID(),
+		newFakeStore(), &fakeRouter{geometry: testGeometry()}, testPace{}, nil, fixedNow, sequentialID(),
 	)
 
 	measured, err := service.Route(t.Context(), testWaypoints(), Trekking, nil)
@@ -636,7 +636,7 @@ func TestRouteReadsTheLineAtEachWaypoint(t *testing.T) {
 func TestRouteLeavesAnUnpredictableLineUntimed(t *testing.T) {
 	t.Parallel()
 	service := NewService(
-		newFakeStore(), &fakeRouter{geometry: testGeometry()}, nil, fixedNow, sequentialID(),
+		newFakeStore(), &fakeRouter{geometry: testGeometry()}, nil, nil, fixedNow, sequentialID(),
 	)
 
 	measured, err := service.Route(t.Context(), testWaypoints(), Trekking, nil)
@@ -652,7 +652,7 @@ func TestGetPredictsAStoredPlanOnRead(t *testing.T) {
 	t.Parallel()
 	store := newFakeStore()
 	service := NewService(
-		store, &fakeRouter{geometry: testGeometry()}, testPace{}, fixedNow, sequentialID(),
+		store, &fakeRouter{geometry: testGeometry()}, testPace{}, nil, fixedNow, sequentialID(),
 	)
 	created, err := service.Create(t.Context(), "Stored", Trekking, testWaypoints(), nil, false)
 	require.NoError(t, err)
@@ -675,7 +675,7 @@ func TestRouteMarksWhereTheRiderWalks(t *testing.T) {
 			{EndMetres: 100, Tags: tags("highway", "footway")},
 		},
 	}
-	service := NewService(newFakeStore(), router, testPace{}, fixedNow, sequentialID())
+	service := NewService(newFakeStore(), router, testPace{}, nil, fixedNow, sequentialID())
 
 	measured, err := service.Route(t.Context(), testWaypoints(), Trekking, nil)
 
@@ -693,7 +693,7 @@ func TestCreateStoresWhereTheRiderWalks(t *testing.T) {
 		geometry: testGeometry(),
 		ways:     []RoutedWay{{EndMetres: 100, Tags: tags("highway", "footway")}},
 	}
-	service := NewService(store, router, testPace{}, fixedNow, sequentialID())
+	service := NewService(store, router, testPace{}, nil, fixedNow, sequentialID())
 
 	created, err := service.Create(t.Context(), "Walked", Trekking, testWaypoints(), nil, false)
 
@@ -714,7 +714,7 @@ func TestCreateStoresTheTurnsAndWhetherTheCourseCarriesThem(t *testing.T) {
 		geometry: testGeometry(),
 		turns:    []RoutedTurn{{Turn: route.TurnLeft, Index: 1}},
 	}
-	service := NewService(store, router, testPace{}, fixedNow, sequentialID())
+	service := NewService(store, router, testPace{}, nil, fixedNow, sequentialID())
 
 	created, err := service.Create(t.Context(), "Cued", Trekking, testWaypoints(), nil, true)
 
@@ -758,7 +758,7 @@ func TestCreatePassesAvoidedAreasAndStraightLegsToTheRouter(t *testing.T) {
 	t.Parallel()
 	store := newFakeStore()
 	router := &fakeRouter{geometry: testGeometry()}
-	service := NewService(store, router, testPace{}, fixedNow, sequentialID())
+	service := NewService(store, router, testPace{}, nil, fixedNow, sequentialID())
 	waypoints := []Waypoint{{Longitude: 8.4, Latitude: 49.0}, {Longitude: 8.5, Latitude: 49.1, Straight: true}}
 	avoid := []Avoid{{Longitude: 8.45, Latitude: 49.05, RadiusMetres: 250}}
 

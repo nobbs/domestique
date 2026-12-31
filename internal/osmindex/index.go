@@ -30,8 +30,11 @@ const cellRing = 1
 type Index struct {
 	database *sql.DB
 	lookup   *sql.Stmt
+	// names is nil for an index built before names were kept.
+	names    *sql.Stmt
 	path     string
 	metadata Metadata
+	outdated bool
 }
 
 // Metadata describes the build a file came from. It is stored in the file rather
@@ -99,9 +102,26 @@ func Open(ctx context.Context, path string) (*Index, error) {
 		return nil, fmt.Errorf("osmindex: preparing cell lookup: %w", err)
 	}
 	index.lookup = lookup
+	if index.outdated {
+		return index, nil
+	}
+
+	names, err := database.PrepareContext(ctx,
+		`SELECT name.text FROM way_name JOIN name ON name.id = way_name.name WHERE way_name.way = ?`)
+	if err != nil {
+		closeStatement(lookup)
+		closeDatabase(database)
+
+		return nil, fmt.Errorf("osmindex: preparing name lookup: %w", err)
+	}
+	index.names = names
 
 	return index, nil
 }
+
+// Outdated reports an index another version of the builder wrote. It still
+// serves ways, but not their names, and is due a rebuild.
+func (i *Index) Outdated() bool { return i.outdated }
 
 // Metadata reports which build this index came from.
 func (i *Index) Metadata() Metadata { return i.metadata }
@@ -113,6 +133,7 @@ func (i *Index) Path() string { return i.path }
 // Close releases the file.
 func (i *Index) Close() error {
 	closeStatement(i.lookup)
+	closeStatement(i.names)
 	if err := i.database.Close(); err != nil {
 		return fmt.Errorf("osmindex: closing index: %w", err)
 	}
@@ -143,6 +164,30 @@ func (i *Index) Ways(ctx context.Context, points []route.Point) ([]surface.Way, 
 	}
 
 	return ways, nil
+}
+
+// Names reports what each of the given ways is called, leaving out the ones
+// without a name.
+func (i *Index) Names(ctx context.Context, wayIDs []int64) (map[int64]string, error) {
+	names := make(map[int64]string, len(wayIDs))
+	if i.names == nil {
+		return names, nil
+	}
+	for _, way := range wayIDs {
+		if _, done := names[way]; done {
+			continue
+		}
+		var name string
+		switch err := i.names.QueryRowContext(ctx, way).Scan(&name); {
+		case errors.Is(err, sql.ErrNoRows):
+			continue
+		case err != nil:
+			return nil, fmt.Errorf("osmindex: reading a way's name: %w", err)
+		}
+		names[way] = name
+	}
+
+	return names, nil
 }
 
 func (i *Index) readMetadata(ctx context.Context) error {
@@ -177,6 +222,7 @@ func (i *Index) readMetadata(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("osmindex: index metadata has no usable build time: %w", err)
 	}
+	i.outdated = values["builder_version"] != builderVersion
 	i.metadata = Metadata{
 		Generation: values["generation"],
 		Regions:    splitRegions(values["regions"]),
@@ -233,6 +279,18 @@ func (c *Current) Ways(ctx context.Context, points []route.Point) ([]surface.Way
 	}
 
 	return c.index.Ways(ctx, points)
+}
+
+// Names implements surface.NamedSource, knowing no names while there is no index.
+func (c *Current) Names(ctx context.Context, wayIDs []int64) (map[int64]string, error) {
+	c.mutex.RLock()
+	defer c.mutex.RUnlock()
+
+	if c.index == nil {
+		return map[int64]string{}, nil
+	}
+
+	return c.index.Names(ctx, wayIDs)
 }
 
 // Metadata reports the live index's build, and false when there is none.

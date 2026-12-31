@@ -199,7 +199,7 @@ func TestStoreKeepsAPlansTurnsAndWhetherItsCourseCarriesThem(t *testing.T) {
 	t.Parallel()
 	store := openTestStore(t, testKey(1))
 	record := testPlanRecord(42, "Cued", false, 1)
-	record.Turns = []route.Cue{{Turn: route.TurnLeft, Metres: 120.5}, {Turn: route.TurnRoundabout, Metres: 900, Exit: 3}}
+	record.Turns = []route.Cue{{Turn: route.TurnLeft, Name: "Kaiserstraße", Metres: 120.5}, {Turn: route.TurnRoundabout, Metres: 900, Exit: 3}}
 	record.Cues = true
 	require.NoError(t, store.InsertPlan(t.Context(), record), "InsertPlan()")
 

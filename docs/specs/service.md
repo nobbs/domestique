@@ -382,7 +382,9 @@ visit.
 
 Surface classification introduces **no** such exception. The service reads a
 surface index it builds itself from OpenStreetMap regional extracts, and the
-whole classification happens on the host with no request leaving it. No route
+whole classification happens on the host with no request leaving it. The index
+also holds each way's name, or a classified road's number where it has none,
+and a saved plan's turns are named from it on the same terms. No route
 shape is ever sent anywhere. The only outbound traffic is the scheduled rebuild:
 on its own cadence the service downloads the configured regions' published
 extracts from the extract host, which learns which regions this deployment is
@@ -1388,8 +1390,14 @@ cumulative route distance in metres as well as coordinates and elevation, so
 Wahoo can derive an elevation profile and gradients. A plan whose cue switch
 is on also carries the routing engine's turn instructions as FIT course points,
 each on the record nearest its distance along the plan, typed as the turn and
-named in a few words ("Left", "Roundabout exit 2"); no other route carries
-course points, and a device builds its own cues for those. The FIT adapter uses
+named in a few words ("Left", "Roundabout exit 2"), with the street it leads
+onto where the surface index names one ("Left onto Kaiserstraße", "Straight on
+Kaiserstraße"; a U-turn names none). The street is stripped of anything
+unprintable and cut to 30 characters, so no map name can make a course file
+invalid. It is stored with the plan when the plan is saved: a newer index or a
+newer release renames nothing already saved, and so rewrites no course. No other
+route carries course points, and a device builds its own cues for those. The FIT
+adapter uses
 [`github.com/muktihari/fit`](https://github.com/muktihari/fit), isolated behind
 the course encoder boundary and without vendoring Garmin SDK files or test data.
 The source code remains MIT-licensed; third-party notices remain with their

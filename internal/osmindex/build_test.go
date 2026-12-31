@@ -73,7 +73,7 @@ func TestPackWaysDropsTheNodesTheExtractNeverSupplied(t *testing.T) {
 func TestScanWaysKeepsOnlyWhatCanCarryASurface(t *testing.T) {
 	path := writeExtract(t, testExtract(t))
 
-	ways, references, err := scanWays(t.Context(), path)
+	ways, references, _, err := scanWays(t.Context(), path)
 	require.NoError(t, err, "scanWays()")
 
 	kinds := map[int64]surface.Kind{}

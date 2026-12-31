@@ -44,7 +44,7 @@ func (s planningSurfaceSource) Generation() string { return s.generation }
 func TestNewLocalSourceIsNilWithoutPlanning(t *testing.T) {
 	t.Parallel()
 
-	source, configured, err := newLocalSource(&config.Settings{}, testStore(t, t.TempDir()), nil)
+	source, configured, err := newLocalSource(&config.Settings{}, testStore(t, t.TempDir()), nil, nil)
 	require.NoError(t, err)
 	assert.False(t, configured, "newLocalSource() without [planning]")
 	assert.Nil(t, source, "newLocalSource() without [planning]")
@@ -67,7 +67,7 @@ func TestSurfaceClassifierOmitsMissingMapAndKeepsUnknownClassification(t *testin
 func TestNewLocalSourceBuildsThePlanServiceWhenConfigured(t *testing.T) {
 	settings := testPlanningSettings(t)
 
-	source, configured, err := newLocalSource(settings, testStore(t, t.TempDir()), nil)
+	source, configured, err := newLocalSource(settings, testStore(t, t.TempDir()), nil, nil)
 	require.NoError(t, err)
 	require.True(t, configured, "newLocalSource() with [planning] configured")
 	require.NotNil(t, source, "newLocalSource() with [planning] configured")
@@ -80,7 +80,7 @@ func TestNewLocalSourceForwardsABRouterConstructionFailure(t *testing.T) {
 	settings := testPlanningSettings(t)
 	settings.Planning.BRouterURL = "not a url"
 
-	_, configured, err := newLocalSource(settings, testStore(t, t.TempDir()), nil)
+	_, configured, err := newLocalSource(settings, testStore(t, t.TempDir()), nil, nil)
 	require.Error(t, err)
 	assert.False(t, configured, "newLocalSource() on a construction failure")
 }
@@ -89,7 +89,7 @@ func TestWireLocalSourceLeavesTheCacheEmptyWithoutPlanning(t *testing.T) {
 	t.Parallel()
 
 	cache := newSourceCache()
-	service, wired, err := wireLocalSource(&config.Settings{}, testStore(t, t.TempDir()), cache, nil)
+	service, wired, err := wireLocalSource(&config.Settings{}, testStore(t, t.TempDir()), cache, nil, nil)
 	require.NoError(t, err)
 	assert.False(t, wired, "wireLocalSource() without [planning]")
 	assert.Nil(t, service, "wireLocalSource() without [planning]")
@@ -102,7 +102,7 @@ func TestWireLocalSourceLeavesTheCacheEmptyWithoutPlanning(t *testing.T) {
 func TestWireLocalSourceRegistersThePlanServiceWhenConfigured(t *testing.T) {
 	settings := testPlanningSettings(t)
 	cache := newSourceCache()
-	service, wired, err := wireLocalSource(settings, testStore(t, t.TempDir()), cache, nil)
+	service, wired, err := wireLocalSource(settings, testStore(t, t.TempDir()), cache, nil, nil)
 	require.NoError(t, err)
 	require.True(t, wired, "wireLocalSource() with [planning] configured")
 	require.NotNil(t, service, "wireLocalSource() with [planning] configured")
@@ -120,7 +120,7 @@ func TestWireLocalSourceWarnsAboutUnusedSegments(t *testing.T) {
 	settings.Planning.Segments = []string{"E5_N45"}
 	cache := newSourceCache()
 
-	_, _, err := wireLocalSource(settings, testStore(t, t.TempDir()), cache, nil)
+	_, _, err := wireLocalSource(settings, testStore(t, t.TempDir()), cache, nil, nil)
 	require.NoError(t, err)
 }
 
@@ -131,7 +131,7 @@ func TestWireLocalSourceForwardsAConstructionFailure(t *testing.T) {
 	settings.Planning.BRouterURL = "not a url"
 	cache := newSourceCache()
 
-	service, configured, err := wireLocalSource(settings, testStore(t, t.TempDir()), cache, nil)
+	service, configured, err := wireLocalSource(settings, testStore(t, t.TempDir()), cache, nil, nil)
 	require.Error(t, err)
 	assert.False(t, configured, "wireLocalSource() on a construction failure")
 	assert.Nil(t, service, "wireLocalSource() on a construction failure")
@@ -144,7 +144,7 @@ func TestHTTPAPIPlansAvoidsATypedNilInterface(t *testing.T) {
 	assert.Nil(t, httpapiPlans(unconfigured), "httpapiPlans(nil)")
 
 	settings := testPlanningSettings(t)
-	service, configured, err := newLocalSource(settings, testStore(t, t.TempDir()), nil)
+	service, configured, err := newLocalSource(settings, testStore(t, t.TempDir()), nil, nil)
 	require.NoError(t, err)
 	require.True(t, configured)
 	assert.NotNil(t, httpapiPlans(service), "httpapiPlans(configured)")
@@ -434,10 +434,26 @@ func TestSurfaceSnapperMovesAWaypointOntoTheWayBesideIt(t *testing.T) {
 func TestHTTPAPISnapperSnapsOnlyForAPlanner(t *testing.T) {
 	assert.Nil(t, httpapiSnapper(nil, planningSurfaceSource{}))
 
-	service, configured, err := newLocalSource(testPlanningSettings(t), testStore(t, t.TempDir()), nil)
+	service, configured, err := newLocalSource(testPlanningSettings(t), testStore(t, t.TempDir()), nil, nil)
 	require.NoError(t, err)
 	require.True(t, configured)
 	assert.NotNil(t, httpapiSnapper(service, planningSurfaceSource{}))
+}
+
+func (snapSurfaceSource) Names(context.Context, []int64) (map[int64]string, error) {
+	return map[int64]string{7: "Kaiserstraße"}, nil
+}
+
+func TestSurfaceNamerNamesTheWayATurnLeadsOnto(t *testing.T) {
+	t.Parallel()
+	from := measure.Coordinate{Longitude: 8.4, Latitude: 49}
+	towards := measure.Coordinate{Longitude: 8.41, Latitude: 49}
+	spots := []plan.Spot{{At: from, Towards: towards}}
+	source := snapSurfaceSource{ways: []surface.Way{{ID: 7, Line: []measure.Coordinate{from, towards}}}}
+
+	assert.Equal(t, []string{"Kaiserstraße"}, surfaceNamer{source: source}.WayNames(t.Context(), spots))
+	source.err = fmt.Errorf("disk")
+	assert.Empty(t, surfaceNamer{source: source}.WayNames(t.Context(), spots), "an unreadable map names nothing")
 }
 
 type fakeReconciler struct {

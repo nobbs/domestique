@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"runtime/debug"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/paulmach/osm"
@@ -167,7 +168,11 @@ func addRegion(
 // pass would hold every node against the chance a later way refers to it;
 // reading ways first lets the node pass discard what does not matter.
 func indexExtract(ctx context.Context, extractPath string, writer *cellWriter) error {
-	ways, references, err := scanWays(ctx, extractPath)
+	ways, references, names, err := scanWays(ctx, extractPath)
+	if err != nil {
+		return err
+	}
+	err = writer.writeNames(ctx, ways, names)
 	if err != nil {
 		return err
 	}
@@ -191,15 +196,17 @@ type wayRecord struct {
 	id       int64
 	refStart int32
 	refEnd   int32
-	kind     surface.Kind
+	// name addresses the extract's name list, whose first entry is no name.
+	name int32
+	kind surface.Kind
 }
 
 // scanWays reads the way pass, keeping the ways that can carry a rideable
-// surface and classifying each as it goes.
-func scanWays(ctx context.Context, path string) (ways []wayRecord, references []int64, err error) {
+// surface, classifying each as it goes and collecting each distinct name once.
+func scanWays(ctx context.Context, path string) (ways []wayRecord, references []int64, names []string, err error) {
 	file, err := os.Open(path) //nolint:gosec // The path was composed by this package when it staged the extract.
 	if err != nil {
-		return nil, nil, fmt.Errorf("osmindex: opening extract: %w", err)
+		return nil, nil, nil, fmt.Errorf("osmindex: opening extract: %w", err)
 	}
 	defer closeFile(file)
 
@@ -210,6 +217,8 @@ func scanWays(ctx context.Context, path string) (ways []wayRecord, references []
 
 	ways = make([]wayRecord, 0, 1<<19)
 	references = make([]int64, 0, 1<<22)
+	names = []string{""}
+	nameIDs := map[string]int32{"": 0}
 	tags := make(map[string]string, 32)
 	for scanner.Scan() {
 		way, ok := scanner.Object().(*osm.Way)
@@ -228,7 +237,16 @@ func scanWays(ctx context.Context, path string) (ways []wayRecord, references []
 		// which keeps it small enough to hold millions. A builder that silently
 		// wrapped would produce an index with the wrong geometry.
 		if len(references)+len(way.Nodes) > math.MaxInt32 {
-			return nil, nil, errors.New("osmindex: extract holds more references than this builder can address")
+			return nil, nil, nil, errors.New("osmindex: extract holds more references than this builder can address")
+		}
+
+		name := wayName(tags)
+		nameID, known := nameIDs[name]
+		if !known {
+			// Cloned so one name does not keep its whole decoded block alive.
+			name = strings.Clone(name)
+			nameID = int32(len(names)) //nolint:gosec // Fewer names than ways, which are bounded below int32.
+			names, nameIDs[name] = append(names, name), nameID
 		}
 
 		start := int32(len(references)) //nolint:gosec // Bounded by the check above.
@@ -239,14 +257,36 @@ func scanWays(ctx context.Context, path string) (ways []wayRecord, references []
 			id:       int64(way.ID),
 			refStart: start,
 			refEnd:   int32(len(references)), //nolint:gosec // Bounded by the check above.
+			name:     nameID,
 			kind:     surface.Classify(tags),
 		})
 	}
 	if err := scanner.Err(); err != nil {
-		return nil, nil, fmt.Errorf("osmindex: reading ways: %w", err)
+		return nil, nil, nil, fmt.Errorf("osmindex: reading ways: %w", err)
 	}
 
-	return ways, references, nil
+	return ways, references, names, nil
+}
+
+// wayName is what a rider would read on a sign along the way: its name, or for
+// a classified road without one its number. Several values are cut to the first.
+func wayName(tags map[string]string) string {
+	if name := firstValue(tags["name"]); name != "" {
+		return name
+	}
+	switch strings.TrimSuffix(tags["highway"], "_link") {
+	case "trunk", "primary", "secondary", "tertiary":
+		return firstValue(tags["ref"])
+	default:
+		return ""
+	}
+}
+
+// firstValue is the first entry of a tag holding a semicolon-separated list.
+func firstValue(value string) string {
+	first, _, _ := strings.Cut(value, ";")
+
+	return strings.TrimSpace(first)
 }
 
 // candidateWay decides whether a way can supply a surface to a route. Everything
@@ -373,6 +413,8 @@ type cellWriter struct {
 	pending  map[cellKey][]byte
 	path     string
 	bytes    int
+	// names is how many names earlier regions wrote; each region numbers on.
+	names int
 }
 
 func newCellWriter(ctx context.Context, path string) (*cellWriter, error) {
@@ -395,6 +437,16 @@ func newCellWriter(ctx context.Context, path string) (*cellWriter, error) {
 			ways BLOB    NOT NULL,
 			PRIMARY KEY (x, y)
 		) WITHOUT ROWID`,
+		// Names sit beside the cells, not in them, so a release that does not
+		// know them still reads the file.
+		`CREATE TABLE name (
+			id   INTEGER PRIMARY KEY,
+			text TEXT NOT NULL
+		)`,
+		`CREATE TABLE way_name (
+			way  INTEGER PRIMARY KEY,
+			name INTEGER NOT NULL
+		)`,
 		`CREATE TABLE meta (
 			key   TEXT PRIMARY KEY,
 			value TEXT NOT NULL
@@ -416,6 +468,51 @@ func newCellWriter(ctx context.Context, path string) (*cellWriter, error) {
 
 func (w *cellWriter) add(wayID int64, kind surface.Kind, x, y []int32) {
 	w.bytes += splitIntoCells(w.pending, wayID, kind, x, y)
+}
+
+// writeNames stores each of a region's names once, and which way carries which.
+// A way two regions share keeps the name the first one gave it.
+func (w *cellWriter) writeNames(ctx context.Context, ways []wayRecord, names []string) error {
+	transaction, err := w.database.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("osmindex: writing names: %w", err)
+	}
+	defer rollback(transaction)
+
+	insertName, err := transaction.PrepareContext(ctx, `INSERT INTO name (id, text) VALUES (?, ?)`)
+	if err != nil {
+		return fmt.Errorf("osmindex: writing names: %w", err)
+	}
+	defer closeStatement(insertName)
+	for index, name := range names {
+		if index == 0 {
+			continue
+		}
+		if _, err = insertName.ExecContext(ctx, w.names+index, name); err != nil {
+			return fmt.Errorf("osmindex: writing names: %w", err)
+		}
+	}
+
+	insertWay, err := transaction.PrepareContext(ctx, `INSERT OR IGNORE INTO way_name (way, name) VALUES (?, ?)`)
+	if err != nil {
+		return fmt.Errorf("osmindex: writing way names: %w", err)
+	}
+	defer closeStatement(insertWay)
+	for index := range ways {
+		way := &ways[index]
+		if way.name == 0 {
+			continue
+		}
+		if _, err = insertWay.ExecContext(ctx, way.id, w.names+int(way.name)); err != nil {
+			return fmt.Errorf("osmindex: writing way names: %w", err)
+		}
+	}
+	if err := transaction.Commit(); err != nil {
+		return fmt.Errorf("osmindex: writing names: %w", err)
+	}
+	w.names += len(names) - 1
+
+	return nil
 }
 
 func (w *cellWriter) flushIfFull(ctx context.Context) error {
