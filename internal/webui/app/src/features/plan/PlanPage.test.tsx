@@ -21,6 +21,9 @@ const routeOverlay = vi.hoisted(() => vi.fn());
 const markerDragHandlers = vi.hoisted(
   () => new Map<string, (event: { lngLat: { lng: number; lat: number } }) => void>(),
 );
+const markerMoveHandlers = vi.hoisted(
+  () => new Map<string, (event: { lngLat: { lng: number; lat: number } }) => void>(),
+);
 // Answers every waypoint unmoved unless a test says otherwise.
 const searchPicks = vi.hoisted(() => ({
   value: [] as Array<{ name: string; longitude: number; latitude: number }>,
@@ -148,13 +151,18 @@ vi.mock("react-map-gl/maplibre", () => ({
     children,
     longitude,
     latitude,
+    onDrag,
     onDragEnd,
   }: {
     children: React.ReactNode;
     longitude: number;
     latitude: number;
+    onDrag?: (event: { lngLat: { lng: number; lat: number } }) => void;
     onDragEnd?: (event: { lngLat: { lng: number; lat: number } }) => void;
   }) => {
+    if (onDrag) {
+      markerMoveHandlers.set(`${longitude},${latitude}`, onDrag);
+    }
     if (onDragEnd) {
       markerDragHandlers.set(`${longitude},${latitude}`, onDragEnd);
     }
@@ -296,6 +304,7 @@ beforeEach(() => {
   openedPlan.value = {};
   mapPoint.value = { longitude: 8, latitude: 49 };
   markerDragHandlers.clear();
+  markerMoveHandlers.clear();
 });
 
 afterEach(() => vi.useRealTimers());
@@ -1650,6 +1659,32 @@ describe("PlanPage", () => {
     expect(screen.getByText("2 areas")).toBeInTheDocument();
   });
 
+  it("moves an avoided area's circle and edge handle with its centre, as one step to undo", () => {
+    renderPage();
+    mapPoint.value = { longitude: 8.5, latitude: 0 };
+    fireEvent.click(screen.getByRole("button", { name: "Avoid an area" }));
+    fireEvent.click(screen.getByRole("button", { name: "Plan route map" }));
+    const circleCentre = () => {
+      const ring: number[][] = JSON.parse(screen.getByTestId("plan-avoid").dataset.geometry ?? "{}")
+        .geometry.coordinates[0][0];
+      const longitudes = ring.map(([longitude = 0]) => longitude);
+      return (Math.min(...longitudes) + Math.max(...longitudes)) / 2;
+    };
+    // On the equator the edge sits this far east of the centre.
+    const edgeOffset = 250 / 111_320;
+    const handleAt = (longitude: number) => markerMoveHandlers.has(`${longitude},0`);
+    expect(circleCentre()).toBeCloseTo(8.5);
+
+    act(() => markerMoveHandlers.get("8.5,0")?.({ lngLat: { lng: 9, lat: 0 } }));
+    expect(circleCentre()).toBeCloseTo(9);
+    expect(handleAt(9 + edgeOffset)).toBe(true);
+
+    act(() => markerDragHandlers.get("9,0")?.({ lngLat: { lng: 9.1, lat: 0 } }));
+    expect(circleCentre()).toBeCloseTo(9.1);
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(circleCentre()).toBeCloseTo(8.5);
+  });
+
   it("disarms avoid mode on Escape without adding an area", () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "Avoid an area" }));
@@ -1889,6 +1924,53 @@ describe("PlanPage", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Saved as a draft, but publishing failed: Routing unavailable",
     );
+  });
+
+  it("lights a folded run only once the route is drawn for the waypoints around it", async () => {
+    const stops = Array.from({ length: 10 }, (_, index) => ({
+      longitude: 8 + index * 0.01,
+      latitude: 49,
+    }));
+    openedPlan.value = {
+      data: {
+        data: {
+          id: 4,
+          name: "Long loop",
+          profile: "trekking",
+          cues: false,
+          published: false,
+          version: 2,
+          waypoints: stops,
+          geometry: {
+            type: "LineString",
+            coordinates: stops.map(({ longitude, latitude }) => [longitude, latitude]),
+          },
+          distanceMetres: 6_600,
+          ascentMetres: 10,
+          waypointProgress: stops.map((_, index) => ({ distanceMetres: index * 730 })),
+          createdAt: "2026-09-15T09:00:00Z",
+          updatedAt: "2026-09-15T09:00:00Z",
+        },
+      },
+    };
+    preview.mockImplementation(straightRouter);
+    renderPage("/plan/4");
+    act(() => vi.runAllTimers());
+    const lit = () =>
+      JSON.parse(screen.getByTestId("plan-hidden-run").dataset.geometry ?? "{}").features[0]
+        ?.geometry.coordinates ?? [];
+
+    // Into the first leg, which puts every waypoint after it one place further along.
+    mapPoint.value = { longitude: 8.005, latitude: 49 };
+    fireEvent.click(screen.getByRole("button", { name: "Plan route map" }));
+    fireEvent.mouseEnter(screen.getByRole("img", { name: "Waypoint 9" }));
+    fireEvent.mouseEnter(screen.getByRole("button", { name: /6 more waypoints/ }));
+    expect(lit()).toEqual([]);
+
+    act(() => vi.runAllTimers());
+    // From the start to the row after the run, which held the one before it a moment ago.
+    expect(lit().at(0)).toEqual([8, 49]);
+    expect(lit().at(-1)).toEqual([8.06, 49]);
   });
 
   it("draws a pressed waypoint and its legs straight before the click lands, and drops it on a pan", () => {
