@@ -43,7 +43,7 @@ const runReferenceBytes = 6
 const maxChainDepth = 8
 
 // defaultRetainedRuns bounds a task's history when it names no bound of its
-// own. An hourly task keeps roughly a week that way.
+// own. An hourly task keeps roughly a week that way, and its faults for longer.
 const defaultRetainedRuns = 200
 
 // Outcome is the terminal result of one attempt.
@@ -282,7 +282,7 @@ type Definition struct {
 	// per argument, in memory only; Trigger is still refused at once.
 	ParkWhenHeld bool
 	// Retain is how many of this task's attempts are kept. Zero means the
-	// default; the most recent attempt over each argument is kept regardless.
+	// default; the store keeps some beyond that count, as RecordTaskRun says.
 	Retain int
 }
 
