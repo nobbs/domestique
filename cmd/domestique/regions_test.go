@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"errors"
+	"os"
+	"regexp"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -35,7 +37,7 @@ func TestEnabledRegionsFollowTheSetting(t *testing.T) {
 	assert.True(t, regions.current().Contains(munich))
 	assert.False(t, regions.current().Contains(measure.Coordinate{}), "an unknown region does not lift the limit")
 
-	// The settings list offers this borough, which Geofabrik's index no longer has.
+	// The settings list once offered this borough, which Geofabrik's index no longer has.
 	values.Surface.Regions = []string{"europe/united-kingdom/england/london/enfield"}
 	assert.False(t, regions.current().Unlimited(), "a setting of regions without a border is not an empty one")
 	assert.False(t, regions.current().Contains(frankfurt))
@@ -134,4 +136,20 @@ func TestRegionBordersAnswersTheOutlinesHeld(t *testing.T) {
 
 	_, err = regionBorders(func() (*region.Borders, error) { return nil, assert.AnError })(nil)
 	require.ErrorIs(t, err, assert.AnError)
+}
+
+// The settings page offers a generated catalogue, and an edit naming a region
+// without a border is refused.
+func TestEveryRegionTheSettingsOfferHasABorder(t *testing.T) {
+	t.Parallel()
+	catalogue, err := os.ReadFile("../../internal/webui/app/src/features/settings/regions/catalogue.generated.ts")
+	require.NoError(t, err)
+	offered := regexp.MustCompile(`slug: "([^"]+)"`).FindAllStringSubmatch(string(catalogue), -1)
+	require.NotEmpty(t, offered)
+	borders, err := region.Load()
+	require.NoError(t, err)
+
+	for _, entry := range offered {
+		assert.True(t, borders.Known(entry[1]), entry[1])
+	}
 }

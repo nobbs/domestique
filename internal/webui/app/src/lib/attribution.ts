@@ -16,9 +16,10 @@ const OSM: Credit = {
   href: "https://www.openstreetmap.org/copyright",
 };
 
-/** The surface classification is a derived OpenStreetMap database under the ODbL. */
+/** The surface classification, and the regions' borders, are OpenStreetMap data under the ODbL that Geofabrik extracts. */
 export const SURFACE_CREDITS: Credit[] = [
   OSM,
+  { text: "Geofabrik", href: "https://www.geofabrik.de/" },
   { text: "ODbL", href: "https://opendatacommons.org/licenses/odbl/" },
 ];
 

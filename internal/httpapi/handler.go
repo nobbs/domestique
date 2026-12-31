@@ -90,6 +90,10 @@ type Options struct {
 	// when off or still building. It asks the live index, not the state file.
 	SurfaceIndexFunc func() (generation string, builtAt time.Time, ok bool)
 
+	// SurfaceRegionsFunc names the regions that map build covers, none when there
+	// is no build.
+	SurfaceRegionsFunc func() []string
+
 	// RideModelValidation is the loaded profile's measured unseen-route error. One
 	// value per profile, so every stage carries the same. Nil when absent.
 	RideModelValidationFunc func() *RideModelValidation
@@ -210,8 +214,10 @@ type Handler struct {
 	sessions     Sessions
 	tokens       Tokens
 	surfaceIndex func() (string, time.Time, bool)
-	now          func() time.Time
-	mux          *http.ServeMux
+	// surfaceRegions names the regions that map build covers.
+	surfaceRegions func() []string
+	now            func() time.Time
+	mux            *http.ServeMux
 	// entry is serve wrapped in the request log, composed once at construction
 	// rather than on every request.
 	entry               http.Handler
@@ -294,6 +300,7 @@ func New(
 		buildImageDigest:    publishableDigest(options.BuildImageDigest),
 		browserOrigin:       browserOrigin,
 		surfaceIndex:        options.SurfaceIndexFunc,
+		surfaceRegions:      options.SurfaceRegionsFunc,
 		rideModelValidation: options.RideModelValidationFunc,
 		rideModelStatus:     options.RideModelStatusFunc,
 		now:                 time.Now,

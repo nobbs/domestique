@@ -49,10 +49,25 @@ function FakeMap({
   );
 }
 
-/** Wraps a story with the deterministic placeholder in place of the real map canvas. */
-export function ChromeMap({ children }: { children: ReactNode }) {
+/**
+ * The placeholder that never reports a style as loaded, so `MapWidget` holds
+ * the layers back: a `<Source>` throws without a real map around it.
+ */
+function FakeMapWithoutLayers({
+  onLoad: _onLoad,
+  onIdle: _onIdle,
+  ...props
+}: MapImplementationProps) {
+  return <FakeMap {...props} />;
+}
+
+/**
+ * Wraps a story with the deterministic placeholder in place of the real map
+ * canvas. `layers={false}` is for a map that draws a source of its own.
+ */
+export function ChromeMap({ children, layers = true }: { children: ReactNode; layers?: boolean }) {
   return (
-    <MapImplementationContext.Provider value={FakeMap}>
+    <MapImplementationContext.Provider value={layers ? FakeMap : FakeMapWithoutLayers}>
       {children}
     </MapImplementationContext.Provider>
   );

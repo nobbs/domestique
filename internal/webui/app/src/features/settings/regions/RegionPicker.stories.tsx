@@ -1,16 +1,13 @@
 /**
- * The region picker that replaced the textarea of Geofabrik slugs.
- *
- * What it is for is the two things the textarea could not do: name a region
- * from a catalogue rather than from memory, and say what indexing it costs
- * before a week-long rebuild finds out. A well-formed typo used to be accepted
- * in silence and then fail the whole build with no region named.
+ * The regions the service is limited to, and what indexing them costs. The map
+ * is a placeholder here: its layers need WebGL and a basemap.
  */
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, userEvent, within } from "storybook/test";
 import { StoryProviders } from "../../../storybook/fixtures";
+import { ChromeMap } from "../../../storybook/mapMock";
 import { CATALOGUE } from "./catalogue.generated";
 import { RegionPicker } from "./RegionPicker";
 
@@ -19,7 +16,7 @@ function Picker({ initial }: { initial: string[] }) {
   const [value, setValue] = useState(initial);
 
   return (
-    <div className="max-w-2xl rounded-xl border border-[var(--rule)] bg-[var(--panel)] p-5">
+    <div className="max-w-4xl rounded-xl border border-[var(--rule)] bg-[var(--panel)] p-5">
       <RegionPicker value={value} onChange={setValue} />
     </div>
   );
@@ -32,9 +29,11 @@ const meta = {
   decorators: [
     (Story) => (
       <StoryProviders>
-        <div className="bg-[var(--base)] p-4">
-          <Story />
-        </div>
+        <ChromeMap layers={false}>
+          <div className="bg-[var(--base)] p-4">
+            <Story />
+          </div>
+        </ChromeMap>
       </StoryProviders>
     ),
   ],
@@ -45,7 +44,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** Nothing chosen: Germany is what is offered before anything is typed. */
+/** Nothing chosen, so nothing is limited. */
 export const NothingChosen: Story = {};
 
 /** The whole country, and the 4.5 GB that asking for it costs. */
@@ -61,25 +60,20 @@ export const SeveralStates: Story = {
 /** A region is found by its name, which is not always how its slug is spelled. */
 export const FoundByName: Story = {
   play: async ({ canvas }: { canvas: ReturnType<typeof within> }) => {
-    await userEvent.type(canvas.getByLabelText("Regions to index"), "württemberg");
+    await userEvent.type(canvas.getByRole("textbox"), "württemberg");
     await expect(await canvas.findByText("europe/germany/baden-wuerttemberg")).toBeVisible();
   },
 };
 
-/**
- * Choosing a region drops whatever it already contains.
- *
- * Asserted against the chips rather than the whole card: a state that stops
- * being selected reappears immediately in the matches below, so the slug is
- * still on the page — which is the point, not a leak.
- */
+/** Choosing a region drops whatever it already contains. */
 export const ChoosingACountryDropsItsStates: Story = {
   args: { initial: ["europe/germany/bayern"] },
   play: async ({ canvas }: { canvas: ReturnType<typeof within> }) => {
+    await userEvent.type(canvas.getByRole("textbox"), "europe/germany");
     await userEvent.click(await canvas.findByText("europe/germany"));
     const chosen = within(canvas.getByRole("list", { name: "Selected regions" }));
-    await expect(chosen.getByText("europe/germany")).toBeVisible();
-    await expect(chosen.queryByText("europe/germany/bayern")).not.toBeInTheDocument();
+    await expect(chosen.getByText("Germany")).toBeVisible();
+    await expect(chosen.queryByText("Bayern")).not.toBeInTheDocument();
   },
 };
 
@@ -103,9 +97,8 @@ export const ARegionWithNoPublishedSize: Story = {
 };
 
 /**
- * A slug the catalogue does not know is kept and flagged rather than dropped:
- * the service still accepts any well-formed region, so an existing setting must
- * survive being opened here.
+ * A stored slug the catalogue does not know is kept and flagged rather than
+ * dropped, so it is the reader who takes it out.
  */
 export const AnUnknownRegionIsKeptAndFlagged: Story = {
   args: { initial: ["europe/germany", "europe/germay"] },

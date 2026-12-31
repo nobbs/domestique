@@ -5,10 +5,10 @@ import {
   covers,
   formatBytes,
   GERMAN_STATES,
+  press,
   redundant,
   search,
   select,
-  toggle,
   unknown,
 } from "./model";
 
@@ -145,9 +145,16 @@ describe("select", () => {
   });
 });
 
-describe("toggle", () => {
-  it("removes a region that is already selected", () => {
-    expect(toggle(["europe/germany"], "europe/germany")).toEqual([]);
+describe("press", () => {
+  it("switches a region on, and off again", () => {
+    expect(press([], "europe/germany/hessen")).toEqual(["europe/germany/hessen"]);
+    expect(press(["europe/germany/hessen"], "europe/germany/hessen")).toEqual([]);
+  });
+
+  it("switches off the country a pressed state is on through", () => {
+    expect(press(["europe/france", "europe/germany"], "europe/germany/hessen")).toEqual([
+      "europe/france",
+    ]);
   });
 });
 

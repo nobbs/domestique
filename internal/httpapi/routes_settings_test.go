@@ -3,6 +3,7 @@ package httpapi
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -443,15 +444,47 @@ func TestASectionRejectsAnythingButOneWholeSection(t *testing.T) {
 	}
 }
 
-// A stored surface edit starts the index rebuild the new regions or cadence
-// feed.
-func TestSetSurfaceStartsTheIndexRebuild(t *testing.T) {
+// The rebuild waits for one under way, so it is requested rather than run.
+func TestSetSurfaceRequestsARebuildOnlyForRegionsNotYetBuilt(t *testing.T) {
 	t.Parallel()
 
-	handler, tasks := settingsHandlerWithTasks(t)
+	const hesse, bavaria = `"europe/germany/hessen"`, `"europe/germany/bayern"`
+	both := []string{"europe/germany/bayern", "europe/germany/hessen"}
+	for name, test := range map[string]struct {
+		before, after string
+		built         []string
+		interval      int
+		rebuilds      int
+	}{
+		"other regions":                    {before: hesse, after: hesse + "," + bavaria, built: both, rebuilds: 1},
+		"no regions any more":              {before: hesse, after: ``, built: both[1:], rebuilds: 1},
+		"the same list":                    {before: hesse + "," + bavaria, after: hesse + "," + bavaria, built: both},
+		"another order, a blank, a repeat": {before: hesse + "," + bavaria, after: bavaria + `," ",` + hesse + "," + hesse, built: both},
+		"another cadence":                  {before: hesse + "," + bavaria, after: hesse + "," + bavaria, built: both, interval: 60},
+		"none, still":                      {built: both},
+		"the same list, never built":       {before: hesse, after: hesse, rebuilds: 1},
+		"the same list, its build failed":  {before: hesse, after: hesse, built: both, rebuilds: 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 
-	saveSection(t, handler, settingsSurfacePath, surfaceSubmission)
-	assert.Equal(t, []startedTask{{name: TaskSurfaceIndex}}, tasks.started, "started tasks")
+			handler, tasks := settingsHandlerWithTasks(t)
+			handler.surfaceRegions = func() []string { return test.built }
+			save := func(regions string, interval int) {
+				saveSection(t, handler, settingsSurfacePath,
+					fmt.Sprintf(`{"regions": [%s], "rebuildIntervalSeconds": %d}`, regions, interval))
+			}
+			save(test.before, 604800)
+			tasks.requested = nil
+
+			save(test.after, 604800+test.interval)
+
+			require.Len(t, tasks.requested, test.rebuilds, "rebuilds requested")
+			for _, requested := range tasks.requested {
+				assert.Equal(t, startedTask{name: TaskSurfaceIndex}, requested)
+			}
+		})
+	}
 }
 
 // A refused edit changed nothing for either pass to consume, so it starts no
@@ -466,6 +499,46 @@ func TestARefusedSurfaceEditStartsNoRun(t *testing.T) {
 		authenticatedRequestWithBody(http.MethodPut, settingsSurfacePath, `{"regions": ["europe/germany"]}`))
 	require.Equal(t, http.StatusBadRequest, response.Code, response.Body.String())
 	assert.Empty(t, tasks.started, "a refused edit started a run")
+}
+
+// A region without a border would limit nothing and fail the index rebuild.
+func TestSetSurfaceRefusesARegionWithoutABorder(t *testing.T) {
+	t.Parallel()
+	held := func(regions []string) ([]RegionBorder, error) {
+		borders := make([]RegionBorder, 0, len(regions))
+		for _, name := range regions {
+			if strings.HasPrefix(name, "europe/germany/") {
+				borders = append(borders, RegionBorder{Region: name})
+			}
+		}
+
+		return borders, nil
+	}
+	for name, test := range map[string]struct {
+		borders RegionBorders
+		body    string
+		status  int
+	}{
+		"one unknown": {held, `["europe/germany/hessen", "europe/atlantis"]`, http.StatusBadRequest},
+		"all known":   {held, `["europe/germany/hessen", " ", "europe/germany/bayern"]`, http.StatusOK},
+		"none at all": {held, `[]`, http.StatusOK},
+		"unreadable": {
+			func([]string) ([]RegionBorder, error) { return nil, assert.AnError },
+			`["europe/germany/hessen"]`, http.StatusServiceUnavailable,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			response := httptest.NewRecorder()
+			regionsHandler(t, newFakeSessions(), test.borders).ServeHTTP(response, authenticatedRequestWithBody(
+				http.MethodPut, settingsSurfacePath, `{"regions": `+test.body+`, "rebuildIntervalSeconds": 604800}`))
+
+			assert.Equal(t, test.status, response.Code, response.Body.String())
+			if test.status == http.StatusBadRequest {
+				assert.Contains(t, response.Body.String(), "europe/atlantis")
+			}
+		})
+	}
 }
 
 // A credential belongs to the section that owns it, so one offered to a section

@@ -9,6 +9,8 @@ describe("regionShade", () => {
     expect(regionShade("https://tiles.openfreemap.org/styles/dark")).toEqual(usual);
     expect(usual.line).toBeNull();
     expect(fiord.line).not.toBeNull();
+    expect(usual.chosen).toBeNull();
+    expect(fiord.chosen).not.toBeNull();
     expect(fiord.fill).not.toBe(usual.fill);
   });
 });

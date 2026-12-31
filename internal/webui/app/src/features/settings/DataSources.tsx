@@ -52,7 +52,7 @@ export function DataSources() {
       : [{ label: "Map", use: "Draws the basemap", icon: IconMap, credits: mapCredits }]),
     {
       label: "Surface",
-      use: "Classifies what each stretch is paved with",
+      use: "Classifies the ground and outlines the regions",
       icon: IconRoad,
       credits: SURFACE_CREDITS,
     },

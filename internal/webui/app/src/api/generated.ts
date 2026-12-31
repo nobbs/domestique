@@ -1135,7 +1135,7 @@ export interface BrowserBasemap {
 }
 
 export interface SurfaceSettings {
-  /** The Geofabrik region paths the surface index is built from. An empty list switches classification off. */
+  /** The Geofabrik region paths the service is limited to and the surface index is built from. An empty list limits nothing and switches classification off. */
   regions: string[];
   /**
    * How often the index is rebuilt. Required whether or not a region is named: the rebuild schedule runs either way, and with no region it simply builds nothing.
@@ -9450,7 +9450,7 @@ export const getSetSurfaceUrl = () => {
 };
 
 /**
- * Replaces the surface index's regions and rebuild cadence, and starts a rebuild.
+ * Replaces the enabled regions and the surface index's rebuild cadence, and starts a rebuild when the index does not already cover those regions or they changed. A region Geofabrik does not publish is refused.
  */
 export const setSurface = async (
   surfaceSettings: SurfaceSettings,
@@ -9511,7 +9511,7 @@ export type SetSurfaceMutationError = ErrorType<
 >;
 export type SetSurfaceMutationVariables = { data: SurfaceSettings };
 
-/** Replaces the surface index's regions and rebuild cadence, and starts a rebuild. */
+/** Replaces the enabled regions and the surface index's rebuild cadence, and starts a rebuild when the index does not already cover those regions or they changed. A region Geofabrik does not publish is refused. */
 export const useSetSurface = <
   TError = ErrorType<
     InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse

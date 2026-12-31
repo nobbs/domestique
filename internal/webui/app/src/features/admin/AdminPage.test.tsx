@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { getReversePlaceQueryKey, getSearchPlacesQueryKey } from "../../api/generated";
 import {
   apiTokensQuery,
   settingsQuery,
@@ -38,7 +39,7 @@ function renderPage(path: string, missing: string[] = []) {
     identity: { display: "admin@example.test", admin: true },
   });
 
-  return render(
+  render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
         <Address />
@@ -49,6 +50,8 @@ function renderPage(path: string, missing: string[] = []) {
       </MemoryRouter>
     </QueryClientProvider>,
   );
+
+  return client;
 }
 
 const address = () => screen.getByTestId("address").textContent;
@@ -144,5 +147,38 @@ describe("AdminPage", () => {
     const [url, init] = fetch.mock.calls[0] ?? [];
     expect(String(url)).toBe("/v1/settings/features");
     expect(JSON.parse(String(init?.body))).toEqual({ planner: true, rides: false });
+  });
+
+  it("forgets the places found and named once other regions are saved", async () => {
+    const client = renderPage("/admin/map");
+    const places = [
+      getSearchPlacesQueryKey({ query: "Gießen" }),
+      getReversePlaceQueryKey({ latitude: 50.5841, longitude: 8.6784 }),
+    ];
+    for (const key of places) {
+      seedQuery(client, key, { data: {} });
+    }
+    const kept = client.getQueryCache().getAll().length - places.length;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) =>
+        init?.method === "PUT"
+          ? new Response(JSON.stringify(settings), { status: 200 })
+          : new Promise<Response>(() => {}),
+      ),
+    );
+
+    await userEvent.type(
+      screen.getByRole("spinbutton", { name: /Rebuild the surface index every/ }),
+      "1",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Save Enabled regions" }));
+
+    await waitFor(() => {
+      for (const key of places) {
+        expect(client.getQueryState(key)).toBeUndefined();
+      }
+    });
+    expect(client.getQueryCache().getAll()).toHaveLength(kept);
   });
 });

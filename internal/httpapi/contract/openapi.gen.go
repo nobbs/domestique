@@ -1289,8 +1289,8 @@ type RideModelStatus struct {
 }
 
 type SurfaceSettings struct {
-	// The Geofabrik region paths the surface index is built from. An empty list
-	// switches classification off.
+	// The Geofabrik region paths the service is limited to and the surface index
+	// is built from. An empty list limits nothing and switches classification off.
 	Regions []string `json:"regions"`
 	// How often the index is rebuilt. Required whether or not a region is named:
 	// the rebuild schedule runs either way, and with no region it simply builds

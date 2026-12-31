@@ -584,11 +584,12 @@ nothing is downloaded, no index is built, and routes carry no surface. Each
 named region costs disk and build time.
 
 The regions are also the enabled area. The planner finds and names places inside
-it only, a source read adds no new route that leaves it, and a plan or a library
-route that does keeps what it has ([service.md](service.md),
-[sync-lifecycle.md](sync-lifecycle.md)). No regions enable everywhere. A region
-this build holds no border for adds nothing to the area, and is counted in the
-log; where that is true of every one named, nothing is inside.
+it only and saves no route that leaves it, a source read adds no new route that
+does, and a plan or a library route that already does keeps what it has
+([service.md](service.md), [sync-lifecycle.md](sync-lifecycle.md)). No regions
+enable everywhere. An edit naming a region this build holds no border for is
+refused. One stored before that rule adds nothing to the area, and is counted in
+the log; where that is true of every one named, nothing is inside.
 
 This is not a browser concern, and it sends no route data anywhere:
 classification reads a local file. The only outbound traffic is the scheduled
@@ -607,7 +608,9 @@ the service records when the last build finished and counts from there, so a
 deployment restarted several times a day still rebuilds weekly. A build that is
 already overdue when the process starts still waits a few minutes. An index
 written by an earlier version of the builder is overdue whatever its age: it
-keeps serving surfaces until its replacement is built, and names no streets.
+keeps serving surfaces until its replacement is built, and names no streets. So
+is one built from other regions than the saved ones, or missing while regions
+are saved.
 
 The index is written beside the state database, which is the one directory a
 deployment is guaranteed to have made durable. It is named for the generation it
