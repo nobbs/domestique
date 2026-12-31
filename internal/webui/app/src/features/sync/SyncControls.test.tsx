@@ -63,7 +63,7 @@ function tasks(source = true, targets = true): TaskList {
 function renderControls(
   value: Status = status(),
   configValue: WebUIConfig = config(),
-  taskList: TaskList = tasks(),
+  taskList: TaskList | null = tasks(),
 ) {
   // The seeded status and config are the whole fixture: without this the
   // queries refetch on mount and every assertion below would have to step
@@ -76,7 +76,9 @@ function renderControls(
   });
   seedQuery(client, statusQuery().queryKey, value);
   seedQuery(client, webUIConfigQuery().queryKey, configValue);
-  seedQuery(client, tasksQuery().queryKey, taskList);
+  if (taskList) {
+    seedQuery(client, tasksQuery().queryKey, taskList);
+  }
 
   return render(
     <QueryClientProvider client={client}>
@@ -483,21 +485,22 @@ describe("SyncControls", () => {
     );
   });
 
-  // Both buttons run a task over every target or the whole library, not the
-  // caller's own — an admin-only trigger for a non-admin rider.
-  it("hides both run-now buttons for a non-admin", () => {
-    renderControls(status(), config(undefined, false));
+  // GET /v1/tasks is admin-only, so a rider's page must neither ask nor depend on it.
+  it("shows a non-admin how each half is doing, without asking for the task list", async () => {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ error: { code: "forbidden", message: "admin only" } }), {
+          status: 403,
+        }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    renderControls(status(), config(undefined, false), null);
 
-    expect(
-      screen.queryByRole("button", { name: "Run now: Read from VeloPlanner" }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Run now: Write to Wahoo" }),
-    ).not.toBeInTheDocument();
-    // The switches stay: turning the schedule off is not the same permission.
-    expect(
-      screen.getByRole("switch", { name: "Hourly: Read from VeloPlanner" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Read from VeloPlanner")).toBeInTheDocument();
+    expect(screen.getByText("Write to Wahoo")).toBeInTheDocument();
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("hides the classification retry button for a non-admin", () => {

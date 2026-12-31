@@ -35,15 +35,20 @@ function runSummary(phase: SyncPhase, run: SyncPhaseRun | undefined): string {
   return `${when} · ${counts}`;
 }
 
+export interface SyncPhaseSchedule {
+  enabled: boolean;
+  /** How often the schedule starts this half, in the words the switch shows. */
+  cadence: string;
+  disabled: boolean;
+  onToggle: () => void;
+}
+
 export interface SyncPhaseRowProps {
   phase: SyncPhase;
   label: string;
   lastRun: SyncPhaseRun | undefined;
-  enabled: boolean;
-  /** How often the schedule starts this half, in the words the switch shows. */
-  cadence: string;
-  scheduleDisabled: boolean;
-  onToggle: () => void;
+  /** Absent hides the switch: the schedule is an admin's to read and to set. */
+  schedule: SyncPhaseSchedule | undefined;
   running: boolean;
   /** Absent hides the button: running either half now is an admin action. */
   onRun: (() => void) | undefined;
@@ -60,10 +65,7 @@ export function SyncPhaseRow({
   phase,
   label,
   lastRun,
-  enabled,
-  cadence,
-  scheduleDisabled,
-  onToggle,
+  schedule,
   running,
   onRun,
 }: SyncPhaseRowProps) {
@@ -86,29 +88,33 @@ export function SyncPhaseRow({
       title={label}
       detail={runSummary(phase, lastRun)}
       actions={
-        <>
-          {/* Both rows look alike, so the accessible name is what tells the two switches apart. */}
-          <span className="flex items-center gap-2 text-[var(--ink-2)] text-xs">
-            {cadence}
-            <Switch
-              checked={enabled}
-              disabled={scheduleDisabled}
-              onCheckedChange={onToggle}
-              aria-label={`${cadence}: ${label}`}
-            />
-          </span>
-          {onRun ? (
-            <Button
-              variant="outline"
-              disabled={running}
-              onClick={onRun}
-              aria-label={`Run now: ${label}`}
-              icon={running ? null : <IconPlayerPlay />}
-            >
-              {running ? <Spinner aria-label={`Running ${label}`} /> : null}
-            </Button>
-          ) : null}
-        </>
+        schedule || onRun ? (
+          <>
+            {/* Both rows look alike, so the accessible name is what tells the two switches apart. */}
+            {schedule ? (
+              <span className="flex items-center gap-2 text-[var(--ink-2)] text-xs">
+                {schedule.cadence}
+                <Switch
+                  checked={schedule.enabled}
+                  disabled={schedule.disabled}
+                  onCheckedChange={schedule.onToggle}
+                  aria-label={`${schedule.cadence}: ${label}`}
+                />
+              </span>
+            ) : null}
+            {onRun ? (
+              <Button
+                variant="outline"
+                disabled={running}
+                onClick={onRun}
+                aria-label={`Run now: ${label}`}
+                icon={running ? null : <IconPlayerPlay />}
+              >
+                {running ? <Spinner aria-label={`Running ${label}`} /> : null}
+              </Button>
+            ) : null}
+          </>
+        ) : null
       }
       note={
         /*
