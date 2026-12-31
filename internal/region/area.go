@@ -33,14 +33,17 @@ type Stretch struct {
 // inside where any one region holds it. A nil area is unlimited.
 type Area struct {
 	polygons []polygon
+	// closed marks an area of no regions as holding nothing rather than everything.
+	closed bool
 }
 
 // Unlimited reports an area of no regions, which holds every point.
-func (a *Area) Unlimited() bool { return a == nil || len(a.polygons) == 0 }
+func (a *Area) Unlimited() bool { return a == nil || (len(a.polygons) == 0 && !a.closed) }
 
-// Bounds is the rectangle around the whole area, and false for an unlimited one.
+// Bounds is the rectangle around the whole area, and false where there is none:
+// for an unlimited area, and for one that holds nothing.
 func (a *Area) Bounds() (Bounds, bool) {
-	if a.Unlimited() {
+	if a == nil || len(a.polygons) == 0 {
 		return Bounds{}, false
 	}
 	around := a.polygons[0].bounds

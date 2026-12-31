@@ -7,15 +7,11 @@ import (
 	"compress/gzip"
 	_ "embed"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
 
 	"github.com/nobbs/domestique/internal/measure"
 )
-
-// ErrUnknown reports a region whose border this build does not hold.
-var ErrUnknown = errors.New("region: unknown region")
 
 // published is every region's border, written by dev/regionborders: gzipped
 // JSON from slug to polygons, each a list of rings of [longitude, latitude].
@@ -62,19 +58,19 @@ func (b *Borders) Known(slug string) bool {
 	return known
 }
 
-// Area joins regions into one area. No regions is the unlimited area, which
-// holds every point; an unknown one is ErrUnknown.
-func (b *Borders) Area(slugs []string) (*Area, error) {
-	area := &Area{}
+// Area joins regions into one area, and names those left out because their
+// border is not held. No regions is the unlimited area, which holds every
+// point; regions of which none is known hold nothing.
+func (b *Borders) Area(slugs []string) (area *Area, unknown []string) {
+	area = &Area{closed: len(slugs) > 0}
 	for _, slug := range slugs {
-		polygons, known := b.polygons[slug]
-		if !known {
-			return nil, fmt.Errorf("%w: %q", ErrUnknown, slug)
+		if !b.Known(slug) {
+			unknown = append(unknown, slug)
 		}
-		area.polygons = slices.Concat(area.polygons, polygons)
+		area.polygons = slices.Concat(area.polygons, b.polygons[slug])
 	}
 
-	return area, nil
+	return area, unknown
 }
 
 func newPolygon(rings [][][2]float64) polygon {

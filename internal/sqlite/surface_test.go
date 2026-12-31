@@ -169,12 +169,82 @@ func TestStorePrunesSurfaceMeasuredAgainstReplacedGeometry(t *testing.T) {
 		t.Context(), route.ProviderVeloPlanner, 1, 1, "hash-one", "index-gen", []byte(testSurfaceRanges), 10,
 	), "StoreStageSurface()")
 
-	replanned := storeTestStage(t, 1, 1, "revision", "hash-two")
+	replanned := storeTestStageWithGeometry(t, 1, 1, "revision", "hash-two", "Route", "",
+		[]route.Point{{Longitude: 8.4, Latitude: 49.0}, {Longitude: 8.402, Latitude: 49.001}})
 	require.NoError(t, store.StoreTrustedInventory(t.Context(), route.ProviderVeloPlanner, []route.Route{replanned}), "second StoreTrustedInventory()")
 
 	// The row goes rather than lingering as something to be matched around: the
 	// coordinate array its ranges address has been replaced.
 	assert.Zero(t, countStageSurfaceRows(t, store), "stage_surface rows after re-planning")
+}
+
+// A name, a revision and a height all change the content hash, and none of them
+// moves a position the ranges index.
+func TestStoreKeepsASurfaceWhoseLineDidNotChange(t *testing.T) {
+	t.Parallel()
+	store := storeWithSurface(t)
+	stage := storeTestStage(t, 1, 1, "revision", "hash-one")
+
+	points := stage.Geometry()
+	height := 120.0
+	points[0].Elevation, points[1].Elevation = &height, &height
+	renamed := storeTestStageWithGeometry(t, 1, 1, "next", "hash-two", "Another name", "", points)
+	require.NoError(t, store.StoreTrustedInventory(t.Context(), route.ProviderVeloPlanner, []route.Route{renamed}), "second StoreTrustedInventory()")
+
+	ranges, matchedMetres, found, err := store.StageSurface(t.Context(), route.ProviderVeloPlanner, 1, 1, "hash-two")
+	require.NoError(t, err, "StageSurface()")
+	require.True(t, found, "a renamed stage lost its surface")
+	assert.JSONEq(t, testSurfaceRanges, string(ranges), "ranges")
+	assert.InDelta(t, 10, matchedMetres, 0.001, "matchedMetres")
+	_, generation, _, err := store.StageSurfaceHash(t.Context(), route.ProviderVeloPlanner, 1, 1)
+	require.NoError(t, err, "StageSurfaceHash()")
+	assert.Equal(t, "index-gen", generation, "the map it was read from")
+}
+
+// Coordinates that cannot be read back say nothing about whether the line
+// changed, and are replaced by the same write that met them.
+func TestStoreReplacesUnreadableGeometryWithoutItsSurface(t *testing.T) {
+	t.Parallel()
+	store := storeWithSurface(t)
+	_, err := store.database.ExecContext(t.Context(), `UPDATE stage_geometry SET coordinates = 'damaged'`)
+	require.NoError(t, err)
+
+	renamed := storeTestStage(t, 1, 1, "next", "hash-two")
+	require.NoError(t, store.StoreTrustedInventory(t.Context(), route.ProviderVeloPlanner, []route.Route{renamed}), "StoreTrustedInventory()")
+
+	assert.Zero(t, countStageSurfaceRows(t, store), "stage_surface rows")
+	_, err = store.TrustedInventory(t.Context())
+	assert.NoError(t, err, "TrustedInventory()")
+}
+
+func TestStoreKeepsTheInventoryWhenASurfaceCannotBeCarried(t *testing.T) {
+	t.Parallel()
+	store := storeWithSurface(t)
+	_, err := store.database.ExecContext(t.Context(),
+		`CREATE TRIGGER refuse BEFORE UPDATE ON stage_surface BEGIN SELECT RAISE(ABORT, 'refused'); END`)
+	require.NoError(t, err)
+
+	renamed := storeTestStage(t, 1, 1, "next", "hash-two")
+	require.ErrorContains(t,
+		store.StoreTrustedInventory(t.Context(), route.ProviderVeloPlanner, []route.Route{renamed}), "keeping the stage surface")
+
+	stages, err := store.TrustedInventory(t.Context())
+	require.NoError(t, err, "TrustedInventory()")
+	require.Len(t, stages, 1)
+	assert.Equal(t, "hash-one", stages[0].ContentHash())
+}
+
+// storeWithSurface holds storeTestStage's one stage under "hash-one", classified.
+func storeWithSurface(t *testing.T) *Store {
+	t.Helper()
+	store := openTestStore(t, testKey(1))
+	stage := storeTestStage(t, 1, 1, "revision", "hash-one")
+	require.NoError(t, store.StoreTrustedInventory(t.Context(), route.ProviderVeloPlanner, []route.Route{stage}), "StoreTrustedInventory()")
+	require.NoError(t, store.StoreStageSurface(
+		t.Context(), route.ProviderVeloPlanner, 1, 1, "hash-one", "index-gen", []byte(testSurfaceRanges), 10,
+	), "StoreStageSurface()")
+
+	return store
 }
 
 // testSurfaceRanges is one stored classification, in the shape the annotator

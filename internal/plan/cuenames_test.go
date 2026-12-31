@@ -107,7 +107,7 @@ func TestSpotAtSurvivesRepeatedVertices(t *testing.T) {
 func namingService(namer WayNamer) *Service {
 	router := &fakeRouter{geometry: testGeometry(), turns: []RoutedTurn{{Turn: route.TurnLeft, Index: 1}}}
 
-	return NewService(newFakeStore(), router, testPace{}, namer, fixedNow, sequentialID())
+	return NewService(newFakeStore(), router, testPace{}, namer, everywhere, fixedNow, sequentialID())
 }
 
 func TestASavedPlanNamesItsTurnsAndAPreviewDoesNot(t *testing.T) {
