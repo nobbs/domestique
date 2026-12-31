@@ -73,9 +73,9 @@ type State interface {
 	ReplaceRefreshToken(ctx context.Context, targetID, refreshToken string) error
 	MarkNeedsReauthorization(ctx context.Context, targetID string) error
 	TrustedInventoryCount(ctx context.Context, provider route.Provider) (int, error)
-	// ForEachSourceStage visits what the stored inventory lists, and answers
-	// where its geometry can no longer be read.
-	ForEachSourceStage(ctx context.Context, visit func(provider route.Provider, routeID int64, stageOrder int, sourceRevision, contentHash string) error) error
+	// KnownRoutes lists the source routes a provider's stored share holds or has
+	// ever held, and those a target still has on record.
+	KnownRoutes(ctx context.Context, provider route.Provider) ([]int64, error)
 	StoreTrustedInventory(ctx context.Context, provider route.Provider, stages []route.Route) error
 	TrustedInventory(ctx context.Context) ([]route.Route, error)
 	ForEachTargetStage(ctx context.Context, targetID string, visit func(provider route.Provider, routeID int64, stageOrder int, sourceRevision, contentHash string, wahooRouteID int64) error) error

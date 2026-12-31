@@ -231,6 +231,11 @@ type ApiToken struct {
 	LastUsedAtUnix sql.NullInt64
 }
 
+type ImportedSourceRoute struct {
+	Provider string
+	RouteID  int64
+}
+
 type LoginTransaction struct {
 	StateDigest   []byte
 	Nonce         string

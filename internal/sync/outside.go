@@ -9,8 +9,8 @@ import (
 	"github.com/nobbs/domestique/internal/route"
 )
 
-// withoutNewOutside leaves out the source routes that are new to the library
-// and leave the enabled area anywhere. A route is taken or left whole: its
+// withoutNewOutside leaves out the source routes that leave the enabled area
+// anywhere and that the library has never held. A route is taken or left whole: its
 // other stages would make it a known one, whose missing stage the next read
 // would add. The local source is exempt; its plans are limited where they are
 // drawn.
@@ -34,18 +34,14 @@ func (s *Service) withoutNewOutside(
 	if len(outside) == 0 {
 		return stages, nil
 	}
-	// A library that cannot be read fails the source: taking its routes for new
+	// A record that cannot be read fails the source: taking its routes for new
 	// ones would drop them, and a dropped route is deleted from every target.
-	if err := s.state.ForEachSourceStage(ctx, func(
-		stored route.Provider, routeID int64, _ int, _, _ string,
-	) error {
-		if stored == provider {
-			delete(outside, routeID)
-		}
-
-		return nil
-	}); err != nil {
-		return nil, fmt.Errorf("reading the stored library: %w", err)
+	known, err := s.state.KnownRoutes(ctx, provider)
+	if err != nil {
+		return nil, fmt.Errorf("reading the known routes: %w", err)
+	}
+	for _, routeID := range known {
+		delete(outside, routeID)
 	}
 	if len(outside) > 0 {
 		slog.Info("new routes outside the enabled regions were not imported",

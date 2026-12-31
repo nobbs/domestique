@@ -56,6 +56,18 @@ func (s *Store) TrustedInventoryCount(ctx context.Context, provider route.Provid
 	return int(count), nil
 }
 
+// KnownRoutes lists every source route one provider's stored share holds or has
+// held, and every one a target still has on record. Leaving the share, for one
+// short read or because the source was switched off, does not make a route new.
+func (s *Store) KnownRoutes(ctx context.Context, provider route.Provider) ([]int64, error) {
+	routeIDs, err := s.queries.ListKnownRoutes(ctx, string(provider))
+	if err != nil {
+		return nil, fmt.Errorf("listing known source routes: %w", err)
+	}
+
+	return routeIDs, nil
+}
+
 // StoreTrustedInventory atomically replaces one source's share of the trusted
 // inventory, leaving every other provider's stages untouched. Metadata only,
 // never geometry or FIT bytes. Scoping to one provider is what lets a source that
@@ -80,6 +92,9 @@ func (s *Store) StoreTrustedInventory(ctx context.Context, provider route.Provid
 	defer rollback(transaction)
 
 	queries := s.queries.WithTx(transaction)
+	if err := queries.RecordImportedRoutes(ctx, string(provider)); err != nil {
+		return fmt.Errorf("recording the imported source routes: %w", err)
+	}
 	if err := queries.DeleteSourceStagesByProvider(ctx, string(provider)); err != nil {
 		return fmt.Errorf("clearing trusted source inventory: %w", err)
 	}

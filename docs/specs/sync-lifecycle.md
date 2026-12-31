@@ -415,23 +415,28 @@ that source alone unless the operator's empty-source acknowledgement is set, and
 every other configured source proceeds independently of it.
 
 Where regions are enabled ([configuration.md](configuration.md)), a source read
-adds a route only if all of it lies inside them. A source route the stored
-inventory does not hold, any stage of which leaves them, is left out with all of
-its stages, and one log line counts those left out. The limit only ever holds
-back what is new:
+adds a route only if all of it lies inside them. A new source route, any stage
+of which leaves them, is left out with all of its stages, and one log line
+counts those left out. A route is new until the stored inventory first holds it,
+and never again: the state records every source route a stored share has held,
+and one a target still has on record counts as known too. The limit only ever
+holds back what is new:
 
-- a source route already stored is kept and kept up to date whatever its line or
+- a source route once stored is kept and kept up to date whatever its line or
   the enabled regions become, stages added to it included, so the limit never
   makes a route absent and never leads to a deletion;
+- a stored route that leaves the inventory, because one listing came back short
+  or its source was switched off for a time, is taken back when it is read
+  again, whether or not it was ever written to a target;
 - the empty-source gate is evaluated on what remains, so a listing whose stored
   routes have all gone is blocked even where it lists new ones that were left
   out;
-- a stored inventory that cannot be read fails that source as a state failure
+- a record that cannot be read fails that source as a state failure
   rather than taking its routes for new ones; and
 - the local source is exempt, its plans being limited where they are drawn.
 
-A source whose share was removed because it was no longer read, and a state
-lost, hold no routes, so what is read afterwards is new and limited like it.
+A state lost holds no record, so what is read afterwards is new and limited like
+it.
 
 The local source is exempt from the empty-source gate. Its inventory is the published
 plans in this service's own state, read locally: there is no session to lose,

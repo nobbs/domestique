@@ -134,3 +134,40 @@ func TestStoreRefusesATrustedInventoryMissingGeometry(t *testing.T) {
 	_, inventoryErr := store.TrustedInventory(t.Context())
 	require.Error(t, inventoryErr, "TrustedInventory() described a library it could not read whole")
 }
+
+func TestStoreKnowsARouteAfterItLeftTheLibrary(t *testing.T) {
+	t.Parallel()
+	store := openTestStore(t, testKey(1))
+	require.NoError(t, store.EnsureTargetOwner(t.Context(), "rider-a"))
+	known := func(provider route.Provider) []int64 {
+		t.Helper()
+		routeIDs, err := store.KnownRoutes(t.Context(), provider)
+		require.NoError(t, err)
+
+		return routeIDs
+	}
+	first := storeTestStage(t, 1, 1, "revision", "content-hash")
+	second := storeTestStage(t, 2, 1, "revision", "content-hash")
+	for _, stages := range [][]route.Route{{first, second}, {first}, nil, {first}} {
+		require.NoError(t, store.StoreTrustedInventory(t.Context(), route.ProviderVeloPlanner, stages))
+		assert.ElementsMatch(t, []int64{1, 2}, known(route.ProviderVeloPlanner))
+	}
+	assert.Empty(t, known(route.ProviderKomoot), "another library's routes")
+
+	// What a release without the record synced.
+	require.NoError(t, store.UpsertTargetStage(
+		t.Context(), "rider-a", route.ProviderVeloPlanner, 3, 1, "revision", "content-hash", 42))
+	assert.ElementsMatch(t, []int64{1, 2, 3}, known(route.ProviderVeloPlanner))
+}
+
+func TestStoreReportsAnUnusableRecordOfImportedRoutes(t *testing.T) {
+	t.Parallel()
+	store := openTestStore(t, testKey(1))
+	_, err := store.database.ExecContext(t.Context(), `DROP TABLE imported_source_routes`)
+	require.NoError(t, err)
+
+	_, err = store.KnownRoutes(t.Context(), route.ProviderVeloPlanner)
+	require.ErrorContains(t, err, "listing known source routes")
+	require.ErrorContains(t, store.StoreTrustedInventory(t.Context(), route.ProviderVeloPlanner, nil),
+		"recording the imported source routes")
+}

@@ -1,4 +1,4 @@
-h1:CaNhH91hebGJvwIUt2i1QuFLbvOAmb3XU/jijKCbMoQ=
+h1:NSVqbG6vaRzQxkSJeMo4dhExDvktdfNyggxfvMd/BJ0=
 000027_current_schema.down.sql h1:4KgXME8ZJn+sr4MkT5LNmc4UZNykYRLmKebEulT8Sa0=
 000027_current_schema.up.sql h1:Nmnng6Kv5PVz6LlQI5QBUexc2FqZ0hVgo5Xyvu64VOA=
 000028_web_sessions.down.sql h1:BgNVP2FYbWjRhAn+flXvgtjGAdIYIJMryAfHJ77dsw0=
@@ -87,3 +87,5 @@ h1:CaNhH91hebGJvwIUt2i1QuFLbvOAmb3XU/jijKCbMoQ=
 000069_api_tokens.up.sql h1:JtMrjbIdTvLYAhABSJK+qzvJhnjqgbj+0LSANg6jdRQ=
 000070_place_names.down.sql h1:y4V1QZWFfzIT7u2kyl8t2wwKReNTKFo9rZLp9FDpIvY=
 000070_place_names.up.sql h1:71Z2ocmzxMvFP51q3A3DYQuzr5iA09YrH+ZxdpCjxxs=
+000071_imported_routes.down.sql h1:IVSV7wmiPKqGG3MFvaZC5s0DjWIGc5JNXTNrzu4QcvQ=
+000071_imported_routes.up.sql h1:q4/mQDn6wp2S96Ai+DZIsmmXG67CeVZcqAjSrOZeW6w=

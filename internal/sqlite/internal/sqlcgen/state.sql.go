@@ -397,6 +397,37 @@ func (q *Queries) ListAlertToggles(ctx context.Context) ([]ListAlertTogglesRow, 
 	return items, nil
 }
 
+const listKnownRoutes = `-- name: ListKnownRoutes :many
+SELECT route_id FROM imported_source_routes WHERE imported_source_routes.provider = ?1
+UNION SELECT route_id FROM source_stages WHERE source_stages.provider = ?1
+UNION SELECT route_id FROM target_stages WHERE target_stages.provider = ?1
+`
+
+// The stored and the synced ones are asked for themselves: a previous release
+// running on this schema writes both without recording either.
+func (q *Queries) ListKnownRoutes(ctx context.Context, provider string) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listKnownRoutes, provider)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var route_id int64
+		if err := rows.Scan(&route_id); err != nil {
+			return nil, err
+		}
+		items = append(items, route_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listStageEnrichmentFailures = `-- name: ListStageEnrichmentFailures :many
 SELECT provider, route_id, stage_order, pass, reason, failed_at_unix
 FROM stage_enrichment_failure
@@ -589,6 +620,18 @@ WHERE NOT EXISTS (
 
 func (q *Queries) PruneStageSurface(ctx context.Context) error {
 	_, err := q.db.ExecContext(ctx, pruneStageSurface)
+	return err
+}
+
+const recordImportedRoutes = `-- name: RecordImportedRoutes :exec
+INSERT INTO imported_source_routes (provider, route_id)
+SELECT DISTINCT source_stages.provider, source_stages.route_id FROM source_stages
+WHERE source_stages.provider = ?
+ON CONFLICT DO NOTHING
+`
+
+func (q *Queries) RecordImportedRoutes(ctx context.Context, provider string) error {
+	_, err := q.db.ExecContext(ctx, recordImportedRoutes, provider)
 	return err
 }
 

@@ -2,6 +2,7 @@ package sync
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -57,6 +58,56 @@ func TestServiceKeepsStoredRoutesThatLieOutside(t *testing.T) {
 	assert.Empty(t, target.deletedRouteIDs)
 }
 
+// A route is new once. One that left the library for a single read, for whatever
+// reason, returns to it, or the next target run would delete it for good.
+func TestServiceTakesBackARouteOutsideThatLeftTheLibrary(t *testing.T) {
+	kept := stageAlong(t, route.ProviderVeloPlanner, 1, 1, "kept", "frankfurt", "giessen")
+	outside := stageAlong(t, route.ProviderVeloPlanner, 2, 1, "outside", "munich", "augsburg")
+	never := stageAlong(t, route.ProviderVeloPlanner, 3, 1, "never", "munich", "augsburg")
+	full := []route.Route{kept, outside, never}
+	for name, leave := range map[string]func(source *fakeSource, options *Options){
+		"a listing that came back short": func(source *fakeSource, _ *Options) {
+			source.stages = []route.Route{kept}
+		},
+		"a source switched off and on": func(_ *fakeSource, options *Options) {
+			options.Sources = func() ([]Source, error) { return nil, nil }
+			options.Unread = func() []route.Provider { return []route.Provider{route.ProviderVeloPlanner} }
+		},
+	} {
+		for _, synced := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s, on Wahoo %t", name, synced), func(t *testing.T) {
+				state := newFakeState("a")
+				state.trusted = []route.Route{kept, outside}
+				target := newFakeTarget()
+				if synced {
+					for _, stage := range state.trusted {
+						seedMapping(state, "a", &stage, stage.Key().SourceRouteID())
+						target.seedRoute("a", &stage, stage.Key().SourceRouteID())
+					}
+				}
+				source := &fakeSource{stages: full}
+				options := syncOptions(false, []Source{source}, "a")
+				options.Enabled = func() *region.Area { return hesse(t) }
+				away := *options
+				leave(source, &away)
+				service, err := New(&away, state, identityProcessor{}, &fakeEncoder{}, target, nil, nil)
+				require.NoError(t, err)
+				require.Equal(t, FailureNone, service.RunSource(t.Context()).Failure)
+				require.NotContains(t, state.trusted, outside)
+
+				source.stages = full
+				service, err = New(options, state, identityProcessor{}, &fakeEncoder{}, target, nil, nil)
+				require.NoError(t, err)
+				require.Equal(t, OutcomeSucceeded, service.RunSource(t.Context()).Outcome)
+				require.Equal(t, OutcomeSucceeded, service.RunTargets(t.Context()).Outcome)
+
+				assert.Equal(t, []route.Route{kept, outside}, state.trusted)
+				assert.Empty(t, target.deletedRouteIDs)
+			})
+		}
+	}
+}
+
 // The listing is not empty, but the library would be: every stored route has
 // gone from it, and what it lists instead is skipped.
 func TestServiceBlocksAnEmptyLibraryWhenEveryNewRouteIsSkipped(t *testing.T) {
@@ -88,7 +139,7 @@ func TestServiceFailsRatherThanSkipWhenTheLibraryCannotBeRead(t *testing.T) {
 	stored := stageAlong(t, route.ProviderVeloPlanner, 1, 1, "stored", "munich", "augsburg")
 	state := newFakeState("a")
 	state.trusted = []route.Route{stored}
-	state.sourceStagesErr = errors.New("disk")
+	state.knownRoutesErr = errors.New("disk")
 	service := newLimitedService(t, state, newFakeTarget(), hesse(t), &fakeSource{stages: []route.Route{stored}})
 
 	result := service.RunSource(t.Context())
