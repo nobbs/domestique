@@ -74,7 +74,8 @@ func (s *Store) ConsumeLogin(ctx context.Context, stateDigest []byte, now time.T
 
 // CreateSession saves a hashed, expiring web session. The raw token is never
 // persisted. Expired sessions are cleared first. nickname is stored trimmed,
-// absent when the ID token carried no claim or only whitespace.
+// absent when the ID token carried no claim or only whitespace; one that is
+// present also replaces the subject's lasting nickname.
 func (s *Store) CreateSession(
 	ctx context.Context, tokenDigest []byte, subject, display, nickname string, admin bool, now, expiresAt time.Time,
 ) error {
@@ -94,6 +95,12 @@ func (s *Store) CreateSession(
 			CreatedAtUnix: now.Unix(), RenewedAtUnix: now.Unix(), ExpiresAtUnix: expiresAt.Unix(),
 		}); err != nil {
 			return fmt.Errorf("storing web session: %w", err)
+		}
+		if nickname == "" {
+			return nil
+		}
+		if err := queries.SaveRiderNickname(ctx, sqlcgen.SaveRiderNicknameParams{Subject: subject, Nickname: nickname}); err != nil {
+			return fmt.Errorf("storing rider nickname: %w", err)
 		}
 		return nil
 	})
@@ -124,18 +131,18 @@ func (s *Store) Session(
 	return row.Subject, row.Display, row.Nickname, row.Admin != 0, nil
 }
 
-// LatestSessionNicknames returns each subject's most recently signed-in
-// nickname, for a subject that has ever supplied one. Keyed by subject, never
-// the other way round: nothing looks a rider up by nickname.
-func (s *Store) LatestSessionNicknames(ctx context.Context) (map[string]string, error) {
-	rows, err := s.queries.ListLatestSessionNicknames(ctx)
+// RiderNicknames returns the nickname each subject last signed in with, for a
+// subject that has ever supplied one, whether or not that session still exists.
+// Keyed by subject, never the other way round: nothing looks a rider up by nickname.
+func (s *Store) RiderNicknames(ctx context.Context) (map[string]string, error) {
+	rows, err := s.queries.ListRiderNicknames(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("listing session nicknames: %w", err)
+		return nil, fmt.Errorf("listing rider nicknames: %w", err)
 	}
 
 	nicknames := make(map[string]string, len(rows))
 	for _, row := range rows {
-		nicknames[row.Subject] = row.Nickname.String
+		nicknames[row.Subject] = row.Nickname
 	}
 
 	return nicknames, nil

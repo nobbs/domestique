@@ -112,7 +112,7 @@ func (h *Handler) GetStatus(writer http.ResponseWriter, request *http.Request) {
 	// there is nothing here for its nickname to sit beside.
 	var nicknames map[string]string
 	if admin {
-		nicknames, err = h.state.LatestSessionNicknames(request.Context())
+		nicknames, err = h.state.RiderNicknames(request.Context())
 		if err != nil {
 			h.unavailable(writer)
 

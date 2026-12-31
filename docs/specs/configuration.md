@@ -713,10 +713,12 @@ owner's subject and display name, its label, and when it was made, expires and
 was last used. A lost database ends every token, and its owner creates new ones.
 
 A session row also carries the ID token's `nickname` claim, when the sign-in
-supplied one, beside the subject — personal data of the same kind as the
-subject itself, held only as a display label on the settings page and never
-as a key: ownership and admin comparisons never read it, and no lookup goes
-the other way from a nickname to a subject.
+supplied one, beside the subject, and `rider_nicknames` keeps each subject's
+latest one after that session is pruned, so an admin can still tell riders
+apart. A lost database leaves a rider unnamed until they next sign in. It is
+personal data of the same kind as the subject itself, held only as a display
+label and never as a key: ownership and admin comparisons never read it, and no
+lookup goes the other way from a nickname to a subject.
 
 ## Diagnostics and exclusions
 

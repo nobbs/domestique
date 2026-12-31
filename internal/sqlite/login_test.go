@@ -164,9 +164,6 @@ func TestStoreDeletesSession(t *testing.T) {
 	require.NoError(t, store.DeleteSession(t.Context(), digest), "DeleteSession() a second time")
 }
 
-// LatestSessionNicknames is keyed by subject, one entry per subject that has
-// ever signed in with a nickname; a subject that never has is simply absent,
-// and a later session's nickname is what a stale earlier one does not shadow.
 // A nickname of only whitespace is no nickname, and one with padding loses it.
 func TestStoreTrimsTheNickname(t *testing.T) {
 	t.Parallel()
@@ -175,12 +172,14 @@ func TestStoreTrimsTheNickname(t *testing.T) {
 	require.NoError(t, store.CreateSession(t.Context(), loginDigest(50), "github|1", "One", "  padded  ", false, now, now.Add(time.Hour)), "CreateSession()")
 	require.NoError(t, store.CreateSession(t.Context(), loginDigest(51), "github|2", "Two", "   ", false, now, now.Add(time.Hour)), "CreateSession()")
 
-	nicknames, err := store.LatestSessionNicknames(t.Context())
-	require.NoError(t, err, "LatestSessionNicknames()")
+	nicknames, err := store.RiderNicknames(t.Context())
+	require.NoError(t, err, "RiderNicknames()")
 	assert.Equal(t, map[string]string{"github|1": "padded"}, nicknames)
 }
 
-func TestStoreLatestSessionNicknames(t *testing.T) {
+// RiderNicknames is keyed by subject, one entry per subject that has ever
+// signed in with a nickname; a later sign-in's nickname replaces an earlier one.
+func TestStoreRiderNicknames(t *testing.T) {
 	t.Parallel()
 	store := openTestStore(t, testKey(1))
 	now := time.Unix(1_700_000_000, 0)
@@ -188,9 +187,27 @@ func TestStoreLatestSessionNicknames(t *testing.T) {
 	require.NoError(t, store.CreateSession(t.Context(), loginDigest(41), "rider-b", "Rider B", "", false, now, now.Add(time.Hour)), "CreateSession() rider-b without nickname")
 	require.NoError(t, store.CreateSession(t.Context(), loginDigest(42), "rider-a", "Rider A", "Ryan", false, now.Add(time.Minute), now.Add(time.Hour)), "CreateSession() rider-a again")
 
-	nicknames, err := store.LatestSessionNicknames(t.Context())
-	require.NoError(t, err, "LatestSessionNicknames()")
+	nicknames, err := store.RiderNicknames(t.Context())
+	require.NoError(t, err, "RiderNicknames()")
 	assert.Equal(t, map[string]string{"rider-a": "Ryan"}, nicknames)
+}
+
+// Another rider's sign-in prunes the expired session, and the name it carried
+// must not go with it; nor does a later sign-in without the claim erase it.
+func TestStoreRiderNicknamesOutliveTheirSession(t *testing.T) {
+	t.Parallel()
+	store := openTestStore(t, testKey(1))
+	now := time.Unix(1_700_000_000, 0)
+	later := now.Add(2 * time.Hour)
+	require.NoError(t, store.CreateSession(t.Context(), loginDigest(43), "rider-a", "Rider A", "Ry", false, now, now.Add(time.Hour)), "CreateSession() rider-a")
+	require.NoError(t, store.CreateSession(t.Context(), loginDigest(44), "rider-b", "Rider B", "Bee", false, later, later.Add(time.Hour)), "CreateSession() rider-b")
+	_, _, _, _, err := store.Session(t.Context(), loginDigest(43), now)
+	require.ErrorIs(t, err, ErrSessionNotFound, "Session() the pruned one")
+	require.NoError(t, store.CreateSession(t.Context(), loginDigest(45), "rider-b", "Rider B", "", false, later, later.Add(time.Hour)), "CreateSession() rider-b without nickname")
+
+	nicknames, err := store.RiderNicknames(t.Context())
+	require.NoError(t, err, "RiderNicknames()")
+	assert.Equal(t, map[string]string{"rider-a": "Ry", "rider-b": "Bee"}, nicknames)
 }
 
 // TestStoreRejectsInvalidInput exercises every guard that must fail before a
@@ -264,6 +281,9 @@ func TestStoreReportsLoginStorageFailures(t *testing.T) {
 		"CreateSession": {table: "web_sessions", call: func(store *Store) error {
 			return store.CreateSession(t.Context(), loginDigest(31), "subject", "display", "", false, now, future)
 		}},
+		"CreateSession nickname": {table: "rider_nicknames", call: func(store *Store) error {
+			return store.CreateSession(t.Context(), loginDigest(31), "subject", "display", "nick", false, now, future)
+		}},
 		"Session": {table: "web_sessions", call: func(store *Store) error {
 			_, _, _, _, err := store.Session(t.Context(), loginDigest(31), now)
 			return err
@@ -271,8 +291,8 @@ func TestStoreReportsLoginStorageFailures(t *testing.T) {
 		"DeleteSession": {table: "web_sessions", call: func(store *Store) error {
 			return store.DeleteSession(t.Context(), loginDigest(31))
 		}},
-		"LatestSessionNicknames": {table: "web_sessions", call: func(store *Store) error {
-			_, err := store.LatestSessionNicknames(t.Context())
+		"RiderNicknames": {table: "rider_nicknames", call: func(store *Store) error {
+			_, err := store.RiderNicknames(t.Context())
 			return err
 		}},
 	}

@@ -752,6 +752,46 @@ func TestMigration060ReowesMatchedRidesAndItsDownKeepsTheMatches(t *testing.T) {
 	require.NoError(t, migration.Migrate(60), "must be able to re-migrate up after rolling back")
 }
 
+func TestMigration072SeedsNicknamesAndItsDownKeepsTheSessions(t *testing.T) {
+	t.Parallel()
+	dbPath := filepath.Join(t.TempDir(), "web-sessions-rollback.db")
+	migration, closeFn, err := openMigrator(dbPath, migrationFiles, "migrations")
+	require.NoError(t, err)
+	defer closeFn()
+
+	require.NoError(t, migration.Migrate(71))
+
+	database, err := openDatabase(dbPath)
+	require.NoError(t, err)
+	defer closeDatabase(database)
+
+	for index, session := range []struct {
+		nickname any
+		subject  string
+		created  int64
+	}{
+		{"Ryan", "rider-a", 1700000100},
+		{"Ry", "rider-a", 1700000000},
+		{nil, "rider-b", 1700000000},
+	} {
+		_, err = database.ExecContext(t.Context(), `INSERT INTO web_sessions (token_digest, subject, display, nickname, admin, created_at_unix, renewed_at_unix, expires_at_unix) VALUES (?, ?, 'Rider', ?, 0, ?, ?, 1700086400)`,
+			loginDigest(byte(90+index)), session.subject, session.nickname, session.created, session.created)
+		require.NoError(t, err)
+	}
+
+	require.NoError(t, migration.Migrate(72))
+	var subject, nickname string
+	require.NoError(t, database.QueryRowContext(t.Context(), `SELECT subject, nickname FROM rider_nicknames`).Scan(&subject, &nickname))
+	require.Equal(t, "rider-a", subject)
+	require.Equal(t, "Ryan", nickname, "the newest session's nickname")
+
+	require.NoError(t, migration.Migrate(71))
+	var sessions int
+	require.NoError(t, database.QueryRowContext(t.Context(), `SELECT COUNT(*) FROM web_sessions`).Scan(&sessions))
+	require.Equal(t, 3, sessions)
+	require.NoError(t, migration.Migrate(72), "must be able to re-migrate up after rolling back")
+}
+
 // A rebuild-style down migration recreates its table with the columns in a
 // different physical order than the forward migrations produce; the schema
 // fingerprint must not treat that as a mismatch, or a database rolled back

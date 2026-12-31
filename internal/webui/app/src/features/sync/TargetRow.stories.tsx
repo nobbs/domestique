@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
-import { expect, fn, screen, userEvent } from "storybook/test";
+import { expect, fn, screen, userEvent, within } from "storybook/test";
 import { webUIConfigQuery } from "../../api/queries";
 import type { TargetStatus, WebUIConfig } from "../../api/types";
 import { seedQuery } from "../../test/seedQuery";
@@ -82,7 +82,7 @@ const meta = {
     },
   },
   decorators: [
-    (Story) => {
+    (Story, { parameters }) => {
       const client = new QueryClient({
         defaultOptions: {
           queries: { enabled: false, retry: false, staleTime: Number.POSITIVE_INFINITY },
@@ -92,7 +92,7 @@ const meta = {
 
       return (
         <QueryClientProvider client={client}>
-          <ul className="w-[28rem] bg-[var(--panel)] p-2">
+          <ul className={`${parameters.phone ? "w-80" : "w-[28rem]"} bg-[var(--panel)] p-2`}>
             <Story />
           </ul>
         </QueryClientProvider>
@@ -106,9 +106,61 @@ type Story = StoryObj<typeof meta>;
 
 export const Connected: Story = { render: () => <Held /> };
 
+export const Own: Story = {
+  render: () => (
+    <Held target={{ ...connected, owner: "rider-a", own: true, ownerNickname: "Ry" }} />
+  ),
+};
+
 /** Owner is admin-only on the wire: only an admin's view names whose target this is. */
-export const OwnedByAnotherSubject: Story = {
+export const OwnedByAnotherRider: Story = {
+  render: () => <Held target={{ ...connected, owner: "rider-a", ownerNickname: "Bee" }} />,
+};
+
+/** A rider whose sign-ins never carried a nickname is told apart by id. */
+export const OwnedByAnUnnamedRider: Story = {
   render: () => <Held target={{ ...connected, owner: "rider-a" }} />,
+};
+
+const longNamed: TargetStatus = {
+  ...connected,
+  id: "google-oauth2|100000000000000000001",
+  owner: "google-oauth2|100000000000000000001",
+  own: true,
+  ownerNickname: "Robin-Longname",
+};
+
+/** Name, tag and id each end before the actions begin, and none is cut short. */
+async function expectNothingCovered(canvasElement: HTMLElement, action: HTMLElement) {
+  for (const text of [longNamed.ownerNickname, "You", longNamed.id]) {
+    const element = within(canvasElement).getByText(String(text));
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    await expect(range.getBoundingClientRect().right).toBeLessThanOrEqual(
+      action.getBoundingClientRect().left,
+    );
+    await expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth || Infinity);
+  }
+}
+
+/** The width a 375 px phone leaves the row. */
+export const OnAPhone: Story = {
+  parameters: { phone: true },
+  render: () => <Held target={longNamed} />,
+  play: async ({ canvas, canvasElement }) => {
+    await expectNothingCovered(canvasElement, canvas.getByRole("button", { name: /^Reconcile/ }));
+  },
+};
+
+export const ReconnectOnAPhone: Story = {
+  parameters: { phone: true },
+  render: () => <Held target={{ ...longNamed, authorisation: "needs_reauthorization" }} />,
+  play: async ({ canvas, canvasElement }) => {
+    await expectNothingCovered(
+      canvasElement,
+      canvas.getByRole("link", { name: "Reconnect your Wahoo account" }),
+    );
+  },
 };
 
 export const Behind: Story = {
@@ -161,8 +213,8 @@ export const ReconcileReportsItself: Story = {
   },
 };
 
-/** The confirmation asks for the target's own name, and disables until it matches. */
-export const DeletionNeedsTheTargetName: Story = {
+/** The confirmation asks for the target's own id, and disables until it matches. */
+export const DeletionNeedsTheTargetId: Story = {
   render: () => <Held />,
   play: async ({ canvas }) => {
     await userEvent.click(canvas.getByRole("button", { name: "Delete all routes…" }));

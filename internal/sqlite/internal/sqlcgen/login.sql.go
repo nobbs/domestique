@@ -155,41 +155,19 @@ func (q *Queries) InsertWebSession(ctx context.Context, arg InsertWebSessionPara
 	return err
 }
 
-const listLatestSessionNicknames = `-- name: ListLatestSessionNicknames :many
-SELECT subject, nickname
-FROM web_sessions
-WHERE rowid IN (
-  SELECT (
-    SELECT candidate.rowid FROM web_sessions AS candidate
-    WHERE candidate.subject = named.subject
-      AND candidate.nickname IS NOT NULL AND candidate.nickname != ''
-    ORDER BY candidate.created_at_unix DESC, candidate.rowid DESC
-    LIMIT 1
-  )
-  FROM (
-    SELECT DISTINCT subject FROM web_sessions
-    WHERE nickname IS NOT NULL AND nickname != ''
-  ) AS named
-)
+const listRiderNicknames = `-- name: ListRiderNicknames :many
+SELECT subject, nickname FROM rider_nicknames
 `
 
-type ListLatestSessionNicknamesRow struct {
-	Subject  string
-	Nickname sql.NullString
-}
-
-// One row per subject that ever signed in with a nickname: the one from its
-// newest such session, ties broken by rowid, found once per subject rather
-// than once per row. Keyed by subject throughout: never a lookup by nickname.
-func (q *Queries) ListLatestSessionNicknames(ctx context.Context) ([]ListLatestSessionNicknamesRow, error) {
-	rows, err := q.db.QueryContext(ctx, listLatestSessionNicknames)
+func (q *Queries) ListRiderNicknames(ctx context.Context) ([]RiderNickname, error) {
+	rows, err := q.db.QueryContext(ctx, listRiderNicknames)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListLatestSessionNicknamesRow{}
+	items := []RiderNickname{}
 	for rows.Next() {
-		var i ListLatestSessionNicknamesRow
+		var i RiderNickname
 		if err := rows.Scan(&i.Subject, &i.Nickname); err != nil {
 			return nil, err
 		}
@@ -202,4 +180,19 @@ func (q *Queries) ListLatestSessionNicknames(ctx context.Context) ([]ListLatestS
 		return nil, err
 	}
 	return items, nil
+}
+
+const saveRiderNickname = `-- name: SaveRiderNickname :exec
+INSERT INTO rider_nicknames (subject, nickname) VALUES (?, ?)
+ON CONFLICT (subject) DO UPDATE SET nickname = excluded.nickname
+`
+
+type SaveRiderNicknameParams struct {
+	Subject  string
+	Nickname string
+}
+
+func (q *Queries) SaveRiderNickname(ctx context.Context, arg SaveRiderNicknameParams) error {
+	_, err := q.db.ExecContext(ctx, saveRiderNickname, arg.Subject, arg.Nickname)
+	return err
 }

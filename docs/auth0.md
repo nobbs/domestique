@@ -58,8 +58,8 @@ public client-side code of its own.
   current login name, so a GitHub username change never invalidates the
   Action's own list.
 - The standard `nickname` claim, when the connection sets one, is read at
-  sign-in and stored beside the subject purely as a display label next to it
-  on the settings page. It is never a key: ownership and admin comparisons
+  sign-in and kept per subject, past the session itself, purely as the label an
+  admin sees for that rider. It is never a key: ownership and admin comparisons
   stay on subject alone, and nothing looks a rider up by nickname.
 
 ## The reverse proxy
