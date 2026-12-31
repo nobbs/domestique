@@ -323,11 +323,7 @@ func run(ctx context.Context) error {
 
 				return metadata.Generation, metadata.BuiltAt, ok
 			},
-			SurfaceRegionsFunc: func() []string {
-				metadata, _ := surfaceIndex.Metadata()
-
-				return metadata.Regions
-			},
+			SurfaceRegionsFunc:      builtRegions(surfaceIndex),
 			RideModelValidationFunc: rideModel.validationView,
 			RideModelStatusFunc:     rideModel.statusView,
 			Plans:                   httpapiPlans(planService),

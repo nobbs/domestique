@@ -61,11 +61,16 @@ type surfaceMap interface {
 func newSurfaceAnnotator(
 	index surfaceMap, cache surface.Cache, load func() (*region.Borders, error),
 ) *surface.Annotator {
-	return surface.NewAnnotator(index, cache, newEnabledRegions(load, func() []string {
+	return surface.NewAnnotator(index, cache, newEnabledRegions(load, builtRegions(index)).current)
+}
+
+// builtRegions names the regions the live index was built from, none without one.
+func builtRegions(index surfaceMap) func() []string {
+	return func() []string {
 		metadata, _ := index.Metadata()
 
 		return metadata.Regions
-	}).current)
+	}
 }
 
 // current is the area in force. A region this build has no border for is left
