@@ -694,6 +694,10 @@ out, the same way it returns every runtime setting to its seed — a sign-in
 problem rather than a recovery one, and nothing this specification treats as
 data loss.
 
+API tokens are runtime state too: `api_tokens` holds each one's digest, its
+owner's subject and display name, its label, and when it was made, expires and
+was last used. A lost database ends every token, and its owner creates new ones.
+
 A session row also carries the ID token's `nickname` claim, when the sign-in
 supplied one, beside the subject — personal data of the same kind as the
 subject itself, held only as a display label on the settings page and never

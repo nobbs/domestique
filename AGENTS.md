@@ -10,7 +10,7 @@ rider's own self-service Wahoo account as device-ready FIT courses, plus a
 read-only browser UI (library map, per-route pages, settings). Single-tenant,
 CGO-free, `linux/amd64` Docker workload on a Tailnet host; no CLI.
 State-changing HTTP is limited to sign-in and sign-out, admin impersonation of
-a rider, Wahoo OAuth onboarding
+a rider, creating and revoking API tokens, Wahoo OAuth onboarding
 and disconnect,
 the Wahoo webhook receiver, manual run triggers, `PUT /v1/settings/*`, and the
 admin-only `/v1/plans` writes over the one provider this service owns.
@@ -165,8 +165,13 @@ statements live in the linked specs.
 - **Refresh tokens and Wahoo device sessions are encrypted at rest**; OAuth
   access tokens in memory only; settings-page credentials are write-only
   ([configuration.md](docs/specs/configuration.md)).
+- **An API token never reaches a credential**: no token may create or revoke
+  tokens, sign in, impersonate, connect or disconnect an account, or write a
+  settings section holding a credential; a read-only one changes nothing. An
+  operation is closed to tokens until the contract lists `apiToken`
+  ([service.md](docs/specs/service.md#api-tokens)).
 - **All non-OAuth HTTP is read-only and identity-gated** to a session issued
-  for an allowed subject, apart from the sign-in document, the build artefacts
+  for an allowed subject, or on `/v1/` an API token an admin created, apart from the sign-in document, the build artefacts
   it loads, and `POST /webhooks/wahoo`, which the Wahoo application's shared
   token authenticates instead. The admin-only `/v1/plans` writes are a further
   exception, behind the same identity gate. The container still publishes to

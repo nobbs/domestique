@@ -39,7 +39,7 @@ read is carried in the address, and the view is linkable.
 
 [`api/openapi.yaml`](../../api/openapi.yaml) is the normative API contract for
 the browser API, OAuth flow, and loopback probes: JSON properties, response
-codes, media types, headers, redirects, and the session and Origin
+codes, media types, headers, redirects, and the session, API token and Origin
 requirements.
 The browser document, static assets, and client-side navigation are application
 routes, not API operations. The prose specifications retain lifecycle, safety,
@@ -167,9 +167,10 @@ fixes is that nothing but the proxy's own port is reachable from outside.
 The service is therefore publicly reachable, and `GET /healthz` along with it;
 [the Auth0 guide](../auth0.md) covers the proxy in full.
 
-All service endpoints require a session, apart from the unauthenticated
-surface below and the readiness probe on its own loopback listener, which is
-reachable from host-local health checking alone.
+All service endpoints require a session, or on the `/v1/` API an
+[API token](#api-tokens), apart from the unauthenticated surface below and the
+readiness probe on its own loopback listener, which is reachable from host-local
+health checking alone.
 
 The unauthenticated surface is exactly `GET /healthz`, `GET /auth/login` — the
 application entry document, offering a sign-in and writing nothing — `POST
@@ -249,8 +250,56 @@ completing a sign-in revokes and clears any kept token.
 No identity header — `Cf-Access-Jwt-Assertion`,
 `Cf-Access-Authenticated-User-Email`, or `Tailscale-User-Login` — is ever read.
 
-Every state-changing endpoint additionally requires an `Origin` header exactly
-equal to the origin the browser UI is served from — `http.browser_origin_url`,
+### API tokens
+
+An admin may create API tokens, so that a program can use the `/v1/` API as
+that admin without a browser sign-in. A request presents one as
+`Authorization: Bearer`, and is then judged by the token alone: a session
+cookie beside it is not read. A token needs no `Origin`, because a browser
+never attaches one by itself.
+
+A token is an opaque 256-bit value behind a `domestique_` prefix. Only its
+SHA-256 is stored, in `api_tokens`, and the value appears in the answer that
+created it and nowhere else. Its creator names it and chooses two things:
+
+- **how long it lasts**, from one day to at most 90. A token carries the admin
+  claim its creator held, which is only ever read at sign-in, so this is the
+  one credential that outlives the session's 24-hour bound on a withdrawn
+  claim. Withdrawing an admin's claim in the tenant does not end their tokens:
+  another admin revokes those, or they expire.
+- **whether it may change anything**. A token that may not is refused every
+  method but `GET` and `HEAD`, before the contract is consulted.
+
+What a token may do beyond that is the contract's to say, per operation: one
+that does not list the `apiToken` scheme refuses every token with `403`, so a
+new state-changing operation is closed until it is opened deliberately. No
+token of either kind may:
+
+- list, create or revoke tokens. The router refuses this itself as well, so
+  that no contract edit alone lets a token extend its own life;
+- sign in, impersonate a rider, or reach anything outside `/v1/`, the Wahoo
+  authorisation flow and the browser documents included;
+- write a stored credential, disconnect a Wahoo account, or write a settings
+  section that carries a credential: the Wahoo application, a source, and the
+  notifications. Those sections also name the host their credential is sent
+  to, so writing one could hand the credential to another host.
+
+A token that may change things can do the rest of what its admin can: start
+tasks and set their schedules, write plans, reprocess and re-analyse, and write
+the remaining settings, the empty-source acknowledgement among them. A
+read-only token still reads everything its admin can, geometry and recorded
+rides included.
+
+Every admin sees and may revoke every token. Revoking takes effect on the next
+request. An unknown, revoked or expired token is answered the same `401`; one
+that could not be checked is answered `503`. Creating, revoking and every
+request a token makes is logged under the token's id, with the method, the
+shortened path and the status, and never its value or its name.
+
+### Browser origin
+
+Every state-changing endpoint additionally requires, of a browser session, an
+`Origin` header exactly equal to the origin the browser UI is served from — `http.browser_origin_url`,
 which is by declaration the hostname a browser reaches this service at, and from
 which the Wahoo callback and the Auth0 callback are both derived. A missing,
 malformed, `null`, or cross-site origin is refused with 403 before any trigger
@@ -393,6 +442,8 @@ operations the sections below name:
 - `POST /auth/logout` revokes the caller's session and always answers `204`.
 - `POST /auth/impersonate` and `POST /auth/impersonate/stop` start and end an
   admin's impersonation of a rider, on the terms described above.
+- `POST /v1/tokens` and `DELETE /v1/tokens/{tokenId}` create and revoke an
+  [API token](#api-tokens), for an admin's browser session only.
 - `GET /oauth/wahoo/start` starts authorisation for the caller's own target,
   creating it on first use. The browser is never told its own subject, so this
   bare path is the only way a caller with no target yet can start one at all.
@@ -1835,9 +1886,11 @@ secret files remain outside Git.
   states what a recovery may do about them.
 - The service logs and notifications do not reveal secrets or route details.
 - Every state-changing HTTP interaction additionally proves it came from this
-  service's own browser UI.
+  service's own browser UI, or presents an API token an admin created to make
+  changes.
 - Every HTTP interaction is identity-gated to an allowed subject, by a session
-  this service issued from an ID token it verified itself; a subject the
+  this service issued from an ID token it verified itself, or by an API token
+  an admin holding such a session created; a subject the
   tenant's Action does not admit reaches nothing, is told that the account is
   not allowed rather than that the service failed, and appears in no log.
   Which subject was refused is not shown: the refusal travels as a query

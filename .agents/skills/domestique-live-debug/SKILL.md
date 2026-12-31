@@ -111,8 +111,27 @@ then gather evidence with the commands here. Frequent ones:
 
 ## Authenticated API
 
-The gate admits only a browser session. Mint an admin session into the live
-database (pre-approved), use it, and revoke it before finishing.
+Use an API token when there is one. The user creates it at `/admin/tokens` in the
+app and saves it on the machine the session runs on, as
+`~/.config/domestique/api-token` with mode 600. It needs no SSH, no `Origin` and
+no cleanup. `ORIGIN` is the public origin, named under step 3 below:
+
+```sh
+api() {  # the token travels on stdin, so it is in no process list
+  printf 'header = "Authorization: Bearer %s"\n' "$(cat ~/.config/domestique/api-token)" |
+    curl -s -K - "$@"
+}
+api "$ORIGIN/v1/status" | jq .
+```
+
+`401` means it expired or was revoked: ask the user for a new one. `403` names
+its reason in `error.code`: `token_read_only` for a token that may not make
+changes, `token_not_admitted` for an operation no token reaches. Every request
+is logged as `api token request` with the token's id. Never echo the token, and
+never create one yourself.
+
+Without a token, or for an operation none reaches, mint an admin session into the
+live database (pre-approved), use it, and revoke it before finishing.
 
 1. The deployed revision is the running image's
    `org.opencontainers.image.revision` label. Build `dev/session` **at exactly

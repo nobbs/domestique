@@ -42,7 +42,7 @@ private to this service.
 │   ├── oauth/                      Wahoo OAuth use case and its interfaces
 │   ├── schedule/                   delayed-start and hourly execution
 │   ├── httpapi/                    session-gated handlers and JSON mapping
-│   ├── session/                    sign-in flow, sessions, revocation, allowlist
+│   ├── session/                    sign-in flow, sessions, API tokens, revocation
 │   ├── auth0/                      Auth0 authorisation, exchange, ID token check
 │   ├── readiness/                  loopback readiness probe, local state only
 │   ├── elevation/                  device-export elevation normalization
@@ -123,7 +123,7 @@ owns a distinct responsibility in this tree.
 | sqlite | migrations, encrypted token storage, snapshots and commits | Wahoo, VeloPlanner, or Komoot HTTP |
 | pushover | delivery of an already safe notification | run aggregation or secret resolution |
 | claude | running the bundled `claude` executable for one prompt over `os/exec`: the child's environment and arguments, a bounded timeout, decoding its JSON answer and the document it validated against a caller's schema, mapping its failures to a stable category | what a prompt says, SQL, HTTP routing, scheduling, anything about rides |
-| session | the sign-in flow's one-time state, nonce, and PKCE verifier; the sessions it issues; sliding expiry; revocation; the allowed-subject check | HTTP routing, SQL, how the issuer is spoken to |
+| session | the sign-in flow's one-time state, nonce, and PKCE verifier; the sessions it issues; their expiry and revocation; the allowed-subject check; issuing, checking and revoking API tokens | HTTP routing, SQL, how the issuer is spoken to |
 | auth0 | building the authorisation URL, exchanging the code, validating the ID token Auth0 returns | routing, sessions, who is allowed |
 | openmeteo | the forecast HTTP adapter: requesting points along a route and decoding the reply | which points are worth asking about, caching, or what the UI draws |
 | demo | the synthetic library and the state it seeds, for development against no data | anything the shipped binary links: it is reached only from `dev/demoapi` |
