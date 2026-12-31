@@ -197,6 +197,10 @@ older `compose.yml` needs the current `compose.example.yml` copied over it, or
 the one line added, and the service recreated once with
 `docker compose --env-file .env up -d`.
 
+The `traefik` service sets it too: Traefik waits up to ten seconds for open
+requests, which is Docker's whole default, and a proxy killed mid-shutdown can
+stay down.
+
 Copy the compose file and the two new `.env` values in the same step. Compose
 interpolates the whole file before it selects a service, so a `compose.yml`
 naming `DOMESTIQUE_PUBLIC_HOST` or `DOMESTIQUE_ACME_EMAIL` with neither set in

@@ -52,7 +52,7 @@ func TestTheComposeFilePublishesReadinessToLoopbackOnly(t *testing.T) {
 // bounded part is compared: the scheduler drain and an in-flight manual sync have
 // no deadline, and a long reconciliation is still cut off, safely, under WAL.
 func TestTheComposeFileOutwaitsTheServiceShutdown(t *testing.T) {
-	grace := composeStopGracePeriod(t)
+	grace := composeStopGracePeriod(t, "domestique")
 	drain := serviceShutdownTimeout(t)
 
 	assert.Greater(t, grace, drain,
@@ -61,15 +61,31 @@ func TestTheComposeFileOutwaitsTheServiceShutdown(t *testing.T) {
 		grace, drain)
 }
 
-// composeStopGracePeriod returns how long the documented deployment lets the
-// container take to stop.
-func composeStopGracePeriod(t *testing.T) time.Duration {
+// Traefik's own drain is as long as Docker's default grace period, so without a
+// longer one the proxy can be killed mid-shutdown.
+func TestTheComposeFileOutwaitsTheProxyShutdown(t *testing.T) {
+	t.Parallel()
+
+	const traefikGraceTimeout = 10 * time.Second
+
+	assert.Greater(t, composeStopGracePeriod(t, "traefik"), traefikGraceTimeout)
+}
+
+// composeStopGracePeriod returns how long the documented deployment lets a
+// service's container take to stop.
+func composeStopGracePeriod(t *testing.T, service string) time.Duration {
 	t.Helper()
 
 	compose := readRepositoryFile(t, "docs/compose.example.yml")
 
-	match := regexp.MustCompile(`(?m)^\s*stop_grace_period: (\S+)$`).FindStringSubmatch(compose)
-	require.Len(t, match, 2, "the compose file must declare a stop_grace_period")
+	_, block, found := strings.Cut(compose, "\n  "+service+":\n")
+	require.True(t, found, "the compose file must declare the %s service", service)
+	if next := regexp.MustCompile(`(?m)^ {0,2}[^\s#]`).FindStringIndex(block); next != nil {
+		block = block[:next[0]]
+	}
+
+	match := regexp.MustCompile(`(?m)^ {4}stop_grace_period: (\S+)$`).FindStringSubmatch(block)
+	require.Len(t, match, 2, "the %s service must declare a stop_grace_period", service)
 
 	period, err := time.ParseDuration(match[1])
 	require.NoError(t, err)
