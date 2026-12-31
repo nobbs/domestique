@@ -54,6 +54,8 @@ import {
 } from "./types";
 
 const ACTIVE_POLL_MS = 2000;
+/** Between runs: often enough that an open page notices a scheduled run and how it ended. */
+const IDLE_POLL_MS = 60_000;
 const HISTORY_PAGE_SIZE = 10;
 const LOOKUP_PAGE_SIZE = 100;
 
@@ -210,10 +212,13 @@ export const statusQuery = () =>
   getGetStatusQueryOptions({
     query: {
       select: (response) => payload<Status>(response),
-      refetchInterval: (query) =>
-        query.state.data && payload<Status>(query.state.data)?.sync?.active
-          ? ACTIVE_POLL_MS
-          : false,
+      refetchInterval: (query) => {
+        if (!query.state.data) {
+          return false;
+        }
+
+        return payload<Status>(query.state.data)?.sync?.active ? ACTIVE_POLL_MS : IDLE_POLL_MS;
+      },
     },
   });
 
