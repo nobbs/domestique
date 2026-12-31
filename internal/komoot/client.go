@@ -33,7 +33,9 @@ const (
 )
 
 // ErrAuthentication identifies an unsuccessful Komoot login.
-var ErrAuthentication = errors.New("komoot: authentication failed")
+var ErrAuthentication error = &failure{
+	err: errors.New("komoot: authentication failed"), reason: "authentication",
+}
 
 // errSessionExpired never escapes this package: a caller sees either a
 // successful retry or ErrAuthentication from the retried login.
@@ -261,7 +263,7 @@ func (s *session) login(ctx context.Context) (userID, token string, err error) {
 		return "", "", ErrAuthentication
 	}
 	if status != http.StatusOK {
-		return "", "", fmt.Errorf("komoot: login returned HTTP %d", status)
+		return "", "", refusedStatus(status, fmt.Errorf("komoot: login returned HTTP %d", status))
 	}
 
 	var payload accountResponse
@@ -364,7 +366,7 @@ func (s *session) getJSON(ctx context.Context, userID, token, endpoint string, o
 		return errSessionExpired
 	}
 	if status != http.StatusOK {
-		return fmt.Errorf("upstream returned HTTP %d", status)
+		return refusedStatus(status, fmt.Errorf("upstream returned HTTP %d", status))
 	}
 	if err := json.Unmarshal(body, output); err != nil {
 		return errors.New("upstream response was not valid JSON")
@@ -410,7 +412,7 @@ func (s *session) doRequest(request *http.Request) (body []byte, statusCode int,
 			err = urlErr.Err
 		}
 
-		return nil, 0, fmt.Errorf("sending request: %w", err)
+		return nil, 0, unreachable(fmt.Errorf("sending request: %w", err))
 	}
 	defer func() {
 		err = errors.Join(err, response.Body.Close())
@@ -425,7 +427,7 @@ func (s *session) doRequest(request *http.Request) (body []byte, statusCode int,
 			return nil, 0, fmt.Errorf("reading response: %w", ctxErr)
 		}
 
-		return nil, 0, errors.New("unable to read upstream response")
+		return nil, 0, unreachable(fmt.Errorf("unable to read upstream response: %w", err))
 	}
 	if len(body) > maximumBodyBytes {
 		return nil, 0, errors.New("upstream response exceeded size limit")

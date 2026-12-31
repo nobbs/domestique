@@ -313,9 +313,11 @@ push that reached a target, the service labels that target:
 
 Labelling never fails or changes a target run, and its bounds keep it from
 holding one open for long. A failure is logged as
-counts and a stable reason only (`state`, `sign_in`, `refused`, `listing`,
-`session`, `write`), never a route, an email or a token, and the next run
-tries again. Labelling deletes nothing and changes nothing on the target but
+counts, the step that failed (`state`, `sign_in`, `listing`, `write`) and a
+stable reason, never a route, an email or a token, and the next run
+tries again. The reason is one a failed source read logs
+([Multiple sources](#multiple-sources)), or `unauthorized` where Wahoo answered
+`401`. Labelling deletes nothing and changes nothing on the target but
 `provider_id`. It acts on whichever Wahoo account the rider's credentials sign
 in to, which is not checked against the target's own: a rider who enters
 another account's credentials labels that account's routes and not their own.
@@ -418,6 +420,12 @@ each against its own provider, plus the count of routes each contributed when it
 was read successfully. The run's own outcome and failure category are the worst
 of what its sources reported. No per-route detail crosses this boundary: a
 source result is a provider name, an outcome, a failure category, and a count.
+
+Every failed source read also logs one warning with the provider, that category
+and a stable reason for it: `cancelled`, `timeout`, `unreachable`,
+`authentication`, `http_` and the status answered, `response` for an answer that
+could not be used, or `store` for this service's own state. The underlying error
+is never logged, because its text can name a route.
 
 A source inventory is trusted only when the service has a fresh successful login,
 all listing pages complete, every new or changed route detail is valid, and each
