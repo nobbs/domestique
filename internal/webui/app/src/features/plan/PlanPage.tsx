@@ -88,6 +88,7 @@ import {
   waypointLabel,
 } from "./PlannerSidebar";
 import {
+  borderlessNotice,
   canCloseLoop,
   deviationStretches,
   initialPlannerState,
@@ -747,10 +748,13 @@ export function PlanPage() {
   });
   // Null while nothing is limited, or not known to be: the service refuses what this misses.
   const borders = enabledRegions.length > 0 ? (regionBorders.data ?? null) : null;
+  const borderless = borderlessNotice(enabledRegions, borders);
   // Where a waypoint was last refused, until the next press or edit.
   const [refused, setRefused] = useState<{ longitude: number; latitude: number } | null>(null);
+  const liesOutside = (point: { longitude: number; latitude: number }) =>
+    borders !== null && !insideRegions(point, borders);
   const refuses = (point: { longitude: number; latitude: number }) => {
-    const outside = borders !== null && !insideRegions(point, borders);
+    const outside = liesOutside(point);
     setRefused(outside ? { longitude: point.longitude, latitude: point.latitude } : null);
     return outside;
   };
@@ -1065,6 +1069,7 @@ export function PlanPage() {
     [preview, line],
   );
   const outside = outsideNotice({
+    borderless,
     refusal: previewError?.outside ? previewError.message : null,
     excursions: preview?.outside ?? [],
     stored: loadedPlan && sameRouting(state, loadedPlan) ? loadedPlan : null,
@@ -1265,7 +1270,7 @@ export function PlanPage() {
   const addPlaces = (places: Array<{ longitude: number; latitude: number }>) => {
     const points = places
       .map(({ longitude, latitude }) => ({ longitude, latitude }))
-      .filter((point) => borders === null || insideRegions(point, borders));
+      .filter((point) => !liesOutside(point));
     const [first] = places;
     if (points.length === 0) {
       setRefused(first ? { longitude: first.longitude, latitude: first.latitude } : null);
@@ -1391,7 +1396,9 @@ export function PlanPage() {
                     longitude: event.lngLat.lng,
                     latitude: event.lngLat.lat,
                   });
-                  if (refuses(point)) {
+                  // Only the click says why: this press may yet become a pan.
+                  setRefused(null);
+                  if (liesOutside(point)) {
                     return;
                   }
                   setPressed({
@@ -1441,7 +1448,7 @@ export function PlanPage() {
                   maxZoom={framed ? ROUTE_MAX_ZOOM : LOCATION_ZOOM}
                   fitRevision={fitRevision.current}
                 />
-                <OutsideShade borders={borders} />
+                <OutsideShade borders={borders} styleUrl={basemap.styleUrl} />
                 {copiedRoute ? (
                   <CopiedRouteLayer route={copiedRoute} visible={copiedRouteShown} />
                 ) : null}
@@ -1533,7 +1540,9 @@ export function PlanPage() {
                     </span>
                   </Marker>
                 ))}
-                {refused ? <RefusedPoint {...refused} /> : null}
+                {refused ? (
+                  <RefusedPoint {...refused} reason={borderless ?? "Outside the enabled regions"} />
+                ) : null}
                 {pressed ? (
                   <Marker longitude={pressed.longitude} latitude={pressed.latitude}>
                     <span

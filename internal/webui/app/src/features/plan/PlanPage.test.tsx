@@ -266,6 +266,9 @@ const cornerCopy = {
   },
 };
 
+/** A region the service holds no border for, and so answers none. */
+const BORDERLESS = "europe/atlantis";
+
 /** Longitude 7.5 to 8.5 and latitude 48.5 to 49.5, whatever region it stands for. */
 function squareRegion(region: string) {
   const ring = [
@@ -297,7 +300,9 @@ function renderPage(
     ...config,
   });
   seedQuery(client, settingsQuery().queryKey, { surface: { regions } });
-  seedQuery(client, regionBordersQuery(regions).queryKey, { borders: regions.map(squareRegion) });
+  seedQuery(client, regionBordersQuery(regions).queryKey, {
+    borders: regions.filter((region) => region !== BORDERLESS).map(squareRegion),
+  });
 
   return Object.assign(
     render(
@@ -2497,6 +2502,30 @@ describe("the enabled regions", () => {
     clickMap(8, 49);
     expect(screen.queryByRole("alert")).toBeNull();
     expect(waypointRows()).toHaveLength(1);
+  });
+
+  it("says nothing about a press outside that pans the map", () => {
+    renderPage("/plan", {}, regions);
+    clickMap(9, 49);
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Plan route map" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pan map" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("explains that nothing can be planned while no enabled region has a border", () => {
+    const { unmount } = renderPage("/plan", {}, [BORDERLESS]);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "The enabled region has no known border, so nothing can be planned. Choose another one on the Admin page, under Map.",
+    );
+    clickMap(8, 49);
+    expect(screen.getByText("The enabled region has no known border")).toBeInTheDocument();
+    expect(screen.queryByText("Outside the enabled regions")).toBeNull();
+    unmount();
+
+    renderPage("/plan", {}, [BORDERLESS, ...regions]);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("puts a waypoint dragged outside back where it was", () => {

@@ -1036,20 +1036,39 @@ export interface OutsideNotice {
   blocks: "save" | "publish";
 }
 
+/** Why nothing can be planned while none of the enabled regions has a border here, or null. */
+export function borderlessNotice(regions: string[], borders: unknown[] | null): string | null {
+  if (borders === null || borders.length > 0) {
+    return null;
+  }
+  return regions.length === 1
+    ? "The enabled region has no known border"
+    : "None of the enabled regions has a known border";
+}
+
 /**
  * What to say about a plan that leaves the enabled regions. `stored` is the saved plan
  * while its routing is unchanged: one the regions no longer cover keeps its line, and
- * only a draft of it cannot be published. `refusal` is the service's own words.
+ * only a draft of it cannot be published. `refusal` is the service's own words, and
+ * `borderless` says that every place counts as outside.
  */
 export function outsideNotice({
+  borderless,
   refusal,
   excursions,
   stored,
 }: {
+  borderless: string | null;
   refusal: string | null;
   excursions: PlanExcursion[];
   stored: Pick<Plan, "published" | "outside"> | null;
 }): OutsideNotice | null {
+  if (borderless !== null) {
+    return {
+      message: `${borderless}, so nothing can be planned. Choose another one on the Admin page, under Map.`,
+      blocks: stored?.outside ? "publish" : "save",
+    };
+  }
   if (stored?.outside) {
     return {
       message: `This saved route leaves the enabled regions. It stays as it is and can be renamed${
