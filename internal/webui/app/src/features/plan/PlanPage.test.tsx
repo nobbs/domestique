@@ -102,7 +102,7 @@ vi.mock("../../components/map/MapWidget", () => ({
       lngLat: { lng: number; lat: number };
       originalEvent: { altKey: boolean; button: number; target: EventTarget | null };
     }) => void;
-    onMoveStart?: () => void;
+    onMoveStart?: (event: { originalEvent?: Event }) => void;
   }) => (
     <>
       <button
@@ -123,7 +123,12 @@ vi.mock("../../components/map/MapWidget", () => ({
       >
         {children}
       </button>
-      <button type="button" aria-label="Pan map" onClick={() => onMoveStart?.()} />
+      <button
+        type="button"
+        aria-label="Pan map"
+        onClick={(event) => onMoveStart?.({ originalEvent: event.nativeEvent })}
+      />
+      <button type="button" aria-label="Resize map" onClick={() => onMoveStart?.({})} />
       {furniture}
     </>
   ),
@@ -796,6 +801,80 @@ describe("PlanPage", () => {
     expect(screen.getByRole("button", { name: "Hide the route detail" })).toBeInTheDocument();
     expect(screen.getByText("elevation profile")).toBeInTheDocument();
     expect(screen.getByTestId("plan-viewport")).toHaveAttribute("data-fit-revision", "1");
+  });
+
+  describe("the opening framing of a saved plan", () => {
+    const viewport = () => screen.getByTestId("plan-viewport");
+    const revision = () => viewport().getAttribute("data-fit-revision");
+    const toggleStrip = () =>
+      fireEvent.click(screen.getByRole("button", { name: /^(Hide|Show) the route detail$/ }));
+
+    beforeEach(() => {
+      preview.mockImplementation(straightRouter);
+      openedPlan.value = {
+        data: {
+          data: {
+            id: 4,
+            name: "Stored line",
+            profile: "trekking",
+            cues: false,
+            published: false,
+            version: 2,
+            waypoints: [
+              { longitude: 8, latitude: 49 },
+              { longitude: 8.1, latitude: 49.1 },
+            ],
+            geometry: {
+              type: "LineString",
+              coordinates: [
+                [8, 49, 100],
+                [8.1, 49.1, 200],
+              ],
+            },
+            distanceMetres: 13_000,
+            ascentMetres: 100,
+            createdAt: "2026-09-15T09:00:00Z",
+            updatedAt: "2026-09-15T09:00:00Z",
+          },
+        },
+      };
+      renderPage("/plan/4");
+    });
+
+    it("follows the strip while nothing has been moved, a rename or a resize included", () => {
+      expect(viewport()).toHaveTextContent("[8,49,8.1,49.1]");
+      expect(revision()).toBe("2");
+      fireEvent.change(screen.getByLabelText("Plan name"), { target: { value: "Renamed" } });
+      fireEvent.click(screen.getByRole("button", { name: "Resize map" }));
+
+      toggleStrip();
+      expect(revision()).toBe("0");
+      toggleStrip();
+      expect(revision()).toBe("2");
+    });
+
+    it("is not returned to by the strip once the map was panned", () => {
+      fireEvent.click(screen.getByRole("button", { name: "Pan map" }));
+
+      toggleStrip();
+      expect(revision()).toBe("2");
+    });
+
+    it("is not returned to by the strip or a lost profile once the plan was edited", () => {
+      fireEvent.click(screen.getByRole("button", { name: "Reverse" }));
+      toggleStrip();
+      expect(revision()).toBe("2");
+      toggleStrip();
+
+      // Down to one waypoint and back up: the profile goes and a new one arrives.
+      fireEvent.click(screen.getByRole("button", { name: "Delete waypoint 2" }));
+      act(() => vi.runAllTimers());
+      expect(revision()).toBe("2");
+      mapPoint.value = { longitude: 8.2, latitude: 49.2 };
+      fireEvent.click(screen.getByRole("button", { name: "Plan route map" }));
+      act(() => vi.runAllTimers());
+      expect(revision()).toBe("2");
+    });
   });
 
   it("does not re-frame for the elevation panel while it lives in the Drawer", () => {

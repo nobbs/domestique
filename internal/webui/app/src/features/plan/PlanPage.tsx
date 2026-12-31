@@ -739,6 +739,9 @@ export function PlanPage() {
   const { mutate: previewRoute } = usePreviewPlanRoute();
   const loaded = useRef<string | null>(null);
   const initialViewport = useRef<PlannerFraming | null>(null);
+  // Set once the admin has moved the map or the plan: from then on the camera is theirs.
+  const cameraTaken = useRef(false);
+  const fitRevision = useRef(0);
   const hydrating = useRef(planId !== null);
   // A copy still being traced along the route it copies, advanced once per preview.
   const trace = useRef<TraceProgress | null>(null);
@@ -771,8 +774,12 @@ export function PlanPage() {
       return;
     }
     // An edit that changes nothing leaves a paused trace to resume.
-    if (trace.current && plannerReducer(state, action) !== state) {
+    const next = plannerReducer(state, action);
+    if (trace.current && next !== state) {
       endTrace();
+    }
+    if (next.waypoints !== state.waypoints || next.avoid !== state.avoid) {
+      cameraTaken.current = true;
     }
     dispatch(action);
   };
@@ -796,6 +803,7 @@ export function PlanPage() {
   useEffect(() => {
     loaded.current = null;
     initialViewport.current = null;
+    cameraTaken.current = false;
     hydrating.current = planId !== null;
     request.current += 1;
     setSavedPlan(null);
@@ -1030,6 +1038,11 @@ export function PlanPage() {
   const blank = planId === null && copySeed === null && state.waypoints.length === 0;
   const viewportBounds = framed ?? (blank ? locationBox : null);
   const profile = useMemo(() => buildProfile(line), [line]);
+  // The strip changes height when it folds and when a profile first fills it, and
+  // the map re-frames after either while it still holds the opening framing.
+  if (!cameraTaken.current) {
+    fitRevision.current = narrow || !dockOpen ? 0 : profile ? 2 : 1;
+  }
   const changed =
     !loadedPlan || JSON.stringify(planBody(state)) !== JSON.stringify(planBody(loadedPlan));
   const save = async (published: boolean) => {
@@ -1229,7 +1242,12 @@ export function PlanPage() {
                   });
                 }}
                 // A press that becomes a pan places nothing.
-                onMoveStart={() => setPressed(null)}
+                onMoveStart={(event) => {
+                  setPressed(null);
+                  if (event.originalEvent) {
+                    cameraTaken.current = true;
+                  }
+                }}
                 onClick={(event) => {
                   setPressed(null);
                   if (locked) {
@@ -1260,9 +1278,7 @@ export function PlanPage() {
                 <MapViewport
                   bounds={viewportBounds}
                   maxZoom={framed ? ROUTE_MAX_ZOOM : LOCATION_ZOOM}
-                  // The strip changes height when it folds and when a profile
-                  // first fills it; the map re-frames after either.
-                  fitRevision={narrow || !dockOpen ? 0 : profile ? 2 : 1}
+                  fitRevision={fitRevision.current}
                 />
                 {copiedRoute ? (
                   <CopiedRouteLayer route={copiedRoute} visible={copiedRouteShown} />
