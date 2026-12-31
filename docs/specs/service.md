@@ -959,7 +959,9 @@ The read-only JSON surface is small:
   legitimately is; it is registered only where `planning.photon_url` is
   configured, otherwise `404`, and a lookup Photon refuses or cannot answer is
   `502` carrying a category and nothing of its response. A name already kept
-  is answered without asking Photon, paused or not. Snap moves a planned
+  is answered without asking Photon, paused or not. A coordinate outside the
+  enabled regions is never asked about: it answers a name already kept, or
+  none. Snap moves a planned
   waypoint onto the point of the nearest way the local surface map holds,
   within 50 m — twice the surface matcher's own radius, because a click on a
   map is coarser than a GPS fix — answering the coordinate unmoved where
@@ -970,7 +972,9 @@ The read-only JSON surface is small:
 - `GET /v1/places/search` (admin-only) finds places by name for the planner:
   a required `query` of 3 to 200 characters once trimmed, and an optional
   `latitude` and `longitude` pair, given together or not at all, that the
-  answer is biased towards without being confined to. It answers a
+  answer is biased towards without being confined to. Places outside the
+  enabled regions are left out: Photon is asked within the rectangle around
+  them and its answers are held against their borders. It answers a
   `PlaceSearch` of at most six `PlaceMatch` entries from the configured Photon
   geocoder, each a name, the wider places it lies within where Photon holds
   any, a `kind` the planner draws an icon for, and its point; no match is an

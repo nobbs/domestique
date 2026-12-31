@@ -393,17 +393,17 @@ func TestModelPacePredictsWithThePairInForce(t *testing.T) {
 func TestNewPlaceNamerNeedsAPhotonURL(t *testing.T) {
 	settings := testPlanningSettings(t)
 
-	absent, err := newPlaceNamer(settings, nil)
+	absent, err := newPlaceNamer(settings, nil, everywhere)
 	require.NoError(t, err)
 	assert.Nil(t, absent)
 
 	settings.Planning.PhotonURL = "https://photon.example.test"
-	namer, err := newPlaceNamer(settings, nil)
+	namer, err := newPlaceNamer(settings, nil, everywhere)
 	require.NoError(t, err)
 	assert.NotNil(t, namer)
 
 	settings.Planning.PhotonURL = "photon.example.test/path"
-	_, err = newPlaceNamer(settings, nil)
+	_, err = newPlaceNamer(settings, nil, everywhere)
 	require.ErrorContains(t, err, "creating Photon client")
 }
 
@@ -635,7 +635,7 @@ func TestPlaceNamesOutliveTheProcess(t *testing.T) {
 	for range 2 {
 		store, err := sqlite.Open(t.Context(), statePath, [32]byte{})
 		require.NoError(t, err)
-		places, err := newPlaceNamer(settings, store)
+		places, err := newPlaceNamer(settings, store, everywhere)
 		require.NoError(t, err)
 		name, err := places.Reverse(t.Context(), 49, 8.4)
 		require.NoError(t, err)
@@ -644,6 +644,31 @@ func TestPlaceNamesOutliveTheProcess(t *testing.T) {
 	}
 
 	assert.Equal(t, int64(1), calls.Load())
+}
+
+// Mainz lies in the rectangle around Hesse but not in Hesse.
+func TestPlaceNamerStaysInTheEnabledRegions(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+		_, err := writer.Write([]byte(`{"features":[` +
+			`{"geometry":{"coordinates":[8.2711,49.9999]},"properties":{"name":"Mainz"}},` +
+			`{"geometry":{"coordinates":[8.6821,50.1109]},"properties":{"name":"Frankfurt"}}]}`))
+		assert.NoError(t, err)
+	}))
+	t.Cleanup(server.Close)
+	settings := testPlanningSettings(t)
+	settings.Planning.PhotonURL = server.URL
+	borders, err := region.Load()
+	require.NoError(t, err)
+	hesse, unknown := borders.Area([]string{"europe/germany/hessen"})
+	require.Empty(t, unknown)
+	places, err := newPlaceNamer(settings, nil, func() *region.Area { return hesse })
+	require.NoError(t, err)
+
+	matches, err := places.Search(t.Context(), "am Main", nil)
+
+	require.NoError(t, err)
+	require.Len(t, matches, 1)
+	assert.Equal(t, "Frankfurt", matches[0].Name)
 }
 
 // everywhere is the area of a deployment that limits nothing.

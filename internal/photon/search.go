@@ -12,6 +12,10 @@ import (
 // SearchLimit is the most places one search answers.
 const SearchLimit = 6
 
+// confinedLimit is how many places a search confined to an area asks for: the
+// geocoder knows only the rectangle, so some answers are dropped here.
+const confinedLimit = 30
+
 // Kind is what sort of place a search answer is, in the few words the planner
 // draws an icon for.
 type Kind string
@@ -46,7 +50,8 @@ type Near struct {
 }
 
 // Search answers the places whose name or address matches query, nearest to
-// near first where it is given. No match is an empty answer, not a failure.
+// near first where it is given. Only places in the area are answered. No match
+// is an empty answer, not a failure.
 func (c *Client) Search(ctx context.Context, query string, near *Near) ([]Place, error) {
 	query = strings.TrimSpace(query)
 	if query == "" {
@@ -58,8 +63,18 @@ func (c *Client) Search(ctx context.Context, query string, near *Near) ([]Place,
 			math.Abs(near.Latitude) > 90 || math.Abs(near.Longitude) > 180 {
 			return nil, &Error{Category: FailureRefused}
 		}
-		values.Set("lat", strconv.FormatFloat(near.Latitude, 'f', -1, 64))
-		values.Set("lon", strconv.FormatFloat(near.Longitude, 'f', -1, 64))
+		values.Set("lat", degrees(near.Latitude))
+		values.Set("lon", degrees(near.Longitude))
+	}
+	area := c.within()
+	if area != nil {
+		if area.empty() {
+			return nil, nil
+		}
+		values.Set("limit", strconv.Itoa(confinedLimit))
+		values.Set("bbox", strings.Join([]string{
+			degrees(area.West), degrees(area.South), degrees(area.East), degrees(area.North),
+		}, ","))
 	}
 
 	body, status, err := c.get(ctx, "/api", values)
@@ -67,8 +82,10 @@ func (c *Client) Search(ctx context.Context, query string, near *Near) ([]Place,
 		return nil, err
 	}
 
-	return parseSearch(body, status)
+	return parseSearch(body, status, area)
 }
+
+func degrees(value float64) string { return strconv.FormatFloat(value, 'f', -1, 64) }
 
 type searchCollection struct {
 	Features []struct {
@@ -91,7 +108,7 @@ type searchProperties struct {
 	OSMValue string `json:"osm_value"`
 }
 
-func parseSearch(body []byte, status int) ([]Place, error) {
+func parseSearch(body []byte, status int, area *Within) ([]Place, error) {
 	var decoded searchCollection
 	if err := json.Unmarshal(body, &decoded); err != nil {
 		return nil, &Error{Category: FailureResponse, Status: status}
@@ -102,6 +119,9 @@ func parseSearch(body []byte, status int) ([]Place, error) {
 		point := feature.Geometry.Coordinates
 		if len(point) < 2 || math.Abs(point[1]) > 90 || math.Abs(point[0]) > 180 {
 			return nil, &Error{Category: FailureResponse, Status: status}
+		}
+		if !area.holds(point[1], point[0]) {
+			continue
 		}
 		// A search is answered by what was asked for, so a landmark reads by its
 		// own name before its address.
