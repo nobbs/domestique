@@ -186,6 +186,16 @@ func TestUnderFindsNoWorldWhereAnotherPositionFitsAboutAsWell(t *testing.T) {
 	assert.False(t, found, "the same shape twice in one world")
 }
 
+// The roads are coarse, so a ride keeps a few metres off them, but no more.
+func TestUnderAllowsForCoarseRoads(t *testing.T) {
+	t.Parallel()
+	roads := worldsOf(t, map[string][][]LonLat{"One": {drawn(LonLat{50, 20}, 400, snaking(0))}})
+	for off, want := range map[float64]bool{70: true, 100: false} {
+		_, found := roads.Under(drawn(LonLat{50, 20}, 1000, snaking(off)))
+		assert.Equal(t, want, found, "%.0f m off in its bends", off)
+	}
+}
+
 // MyWhoosh World and Endurance Climb share some ground.
 func TestUnderPrefersTheNearestOfTwoWorldsInPlace(t *testing.T) {
 	t.Parallel()

@@ -31,7 +31,7 @@ const (
 	// minFitMetres keeps a short ride, which fits some road anywhere, out.
 	minFitMetres = 4_000
 	// maxFitMetres is the median distance to a road a fit may have.
-	maxFitMetres = 16
+	maxFitMetres = 20
 	// minFitLead and minFitGapMetres are how many times and how many metres
 	// farther off the next best position has to be for a moved ride.
 	minFitLead      = 1.8
