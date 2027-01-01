@@ -1026,9 +1026,12 @@ that has stopped succeeding — is the task layer's, along with the switch for t
 whole channel and the suppression windows. See
 [the task layer specification](task-layer.md#alerts).
 
-Notification content contains only the run result, a safe failure category, and
-the run's opaque reference. It never contains a route title, source identity,
-Wahoo identity, credential, token, secret path, or upstream body.
+Notification content contains only the names of the task and of the alert, which
+stand for the run result and a safe failure category, the library, account or
+plan the run was over, and the run's opaque reference. A library is named by its
+provider, an account by its target and a plan by its number. It never contains a
+route title, a route's source identity, a plan's name, Wahoo identity,
+credential, token, secret path, or upstream body.
 
 ## Required tests
 

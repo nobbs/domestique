@@ -1,0 +1,61 @@
+{
+  "tasks": {
+    "sync:source": "Read from the source library",
+    "sync:target": "Write to Wahoo",
+    "sync:clear": "Delete all routes from Wahoo",
+    "sync:plan": "Send plans to Wahoo",
+    "activity:analyse": "Ride analysis",
+    "surface:index": "Surface index"
+  },
+  "reads": {
+    "veloplanner": "Read from VeloPlanner",
+    "komoot": "Read from Komoot"
+  },
+  "alerts": {
+    "sync:source": {
+      "succeeded": "Library read",
+      "recovered": "Library read again after a problem",
+      "state": "Database problem",
+      "source": "Library could not be read",
+      "empty_source": "Library came back empty",
+      "stale": "No successful read for too long"
+    },
+    "sync:target": {
+      "succeeded": "Wahoo up to date",
+      "recovered": "Wahoo up to date again after a problem",
+      "state": "Database problem",
+      "authorization": "Wahoo must be reconnected",
+      "destination": "Wahoo could not complete the write",
+      "course": "Route could not be converted",
+      "deletion_limit": "Held back by the deletion limit"
+    },
+    "sync:clear": {
+      "succeeded": "Routes deleted",
+      "recovered": "Routes deleted after a problem",
+      "state": "Database problem",
+      "authorization": "Wahoo must be reconnected",
+      "destination": "Wahoo could not complete the deletion"
+    },
+    "sync:plan": {
+      "succeeded": "Plan update done",
+      "recovered": "Plan update done on a later try",
+      "state": "Database problem",
+      "source": "Plans could not be read",
+      "authorization": "Wahoo must be reconnected",
+      "destination": "Wahoo could not complete the write",
+      "course": "Route could not be converted",
+      "deletion_limit": "Held back by the deletion limit"
+    },
+    "activity:analyse": {
+      "recovered": "Ride analysed",
+      "token": "Claude API key not accepted",
+      "allowance": "Claude API limit reached",
+      "executable": "Claude API not available",
+      "unusable": "Claude's answer was unusable",
+      "state": "Database problem"
+    },
+    "surface:index": {
+      "build": "Surface index could not be rebuilt"
+    }
+  }
+}

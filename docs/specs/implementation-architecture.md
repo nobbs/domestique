@@ -109,7 +109,7 @@ owns a distinct responsibility in this tree.
 | schedule | startup delay, hourly cadence, no-overlap guard, cancellation | sync decisions or notification content |
 | httpapi | routing, request parsing, JSON status and error mapping, per-target convergence derived from stored revisions, serving and writing the runtime settings, response security and cache headers, redirecting an unauthenticated page request and answering an unauthenticated API request | Wahoo or Auth0 exchange, sync logic, session issuance or storage, how a course is encoded, or how the UI is built |
 | readiness | the loopback readiness probe: whether local configuration and state are usable | any upstream call, identity, routing of the served surface, or authorisation state |
-| webui | the embedded browser bundle and serving it; the TypeScript application | HTTP routing, identity, or any knowledge of persistence |
+| webui | the embedded browser bundle and serving it; the TypeScript application; the alert names that application and the notifications share | HTTP routing, identity, or any knowledge of persistence |
 | elevation | the device-export elevation policy: which sample interval and which median window, applied through `measure` | source fetching, storage, FIT bytes |
 | surface | OSM surface and tracktype classification, snapping a route to the ways under it, naming the way under a point of a route, caching policy | SQL, HTTP routing, what the UI draws, where the ways come from |
 | osmindex | downloading regional OSM extracts, packing them into a cell-partitioned surface index, the rebuild schedule, serving the ways near a route and their names | classification rules, SQL of the state store, what a route is |

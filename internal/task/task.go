@@ -175,14 +175,24 @@ func (f RunnerFunc) Run(ctx context.Context, invocation Invocation) Result {
 // Notify is what the layer announces about one task. A task declares it once;
 // which of its alerts actually reach anyone is a separate question.
 type Notify struct {
-	// Title is what a message about this task is titled.
-	Title string
 	// Alerts are the reasons this task can be announced for, so an operator can
 	// rule on each separately rather than discovering one by being woken by it.
 	Alerts []Detail
 	// Suppress is how long one alert silences the next for the same reason,
 	// so a failing task doesn't repeat the same message every tick.
 	Suppress time.Duration
+}
+
+// Announcement is one alert as it goes out, in the layer's own stable words.
+type Announcement struct {
+	Task     string
+	Argument string
+	// Outcome is what the attempt came to. Empty when no single attempt is
+	// announced but how long the task has gone without succeeding.
+	Outcome Outcome
+	Alert   Detail
+	// Reference names the recorded attempt. It is random and safe to send.
+	Reference string
 }
 
 // Declaration is one alert a registered task can raise.
@@ -235,7 +245,7 @@ type Definition struct {
 	// Schedule is when the task runs unasked. Nil is a task only a trigger
 	// starts.
 	Schedule Schedule
-	// Notify is what an alert about this task says and how often it may say it.
+	// Notify is what this task is announced for and how often it may be.
 	// Nil is a task nothing is announced about.
 	Notify *Notify
 	// InitialDelay is how long the first scheduled run waits after start. It is

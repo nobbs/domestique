@@ -50,9 +50,9 @@ type Alerts interface {
 	Wanted(ctx context.Context, task string, alert Detail) (enabled, decided bool)
 }
 
-// Notifier delivers already-safe alert text.
+// Notifier puts an announcement into words and delivers it.
 type Notifier interface {
-	Send(ctx context.Context, title, message string) error
+	Notify(ctx context.Context, announcement *Announcement) error
 }
 
 // Manager owns every registered task: it runs them on their schedules, keeps
@@ -148,8 +148,8 @@ func (m *Manager) Register(definition *Definition) error {
 	}
 	// A window left at zero would either silence the task or say the same thing
 	// every tick, and neither is what leaving it out meant.
-	if definition.Notify != nil && (definition.Notify.Title == "" || definition.Notify.Suppress <= 0) {
-		return fmt.Errorf("task %q: an announced task needs a title and a suppression window", definition.Name)
+	if definition.Notify != nil && definition.Notify.Suppress <= 0 {
+		return fmt.Errorf("task %q: an announced task needs a suppression window", definition.Name)
 	}
 	// Uncapped doubling reaches days within a morning, which is a task that has
 	// stopped rather than one waiting longer.
@@ -676,7 +676,10 @@ func (m *Manager) record(
 
 		return
 	}
-	m.announce(ctx, entry, invocation, alert, alertMessage(invocation, result.Outcome, alert, reference), finishedAt)
+	m.announce(ctx, entry, &Announcement{
+		Task: invocation.Task, Argument: invocation.Argument,
+		Outcome: result.Outcome, Alert: alert, Reference: reference,
+	}, finishedAt)
 	m.checkStale(ctx, entry, invocation, result, reference, finishedAt)
 }
 
@@ -755,13 +758,15 @@ func (m *Manager) checkStale(
 	}
 	// Named without an outcome: what is being announced is how long the task has
 	// gone without succeeding, not what the attempt that noticed came to.
-	m.announce(ctx, entry, invocation, DetailStale, alertMessage(invocation, "", DetailStale, reference), now)
+	m.announce(ctx, entry, &Announcement{
+		Task: invocation.Task, Argument: invocation.Argument, Alert: DetailStale, Reference: reference,
+	}, now)
 }
 
 // clearAlert forgets that an alert went out, so the next one is not held back
 // by a window opened for an incident that is over.
 func (m *Manager) clearAlert(ctx context.Context, invocation Invocation, alert Detail) {
-	if err := m.store.RecordFailureNotification(ctx, alertCategory(invocation, alert), time.Time{}); err != nil {
+	if err := m.store.RecordFailureNotification(ctx, alertCategory(invocation.Task, invocation.Argument, alert), time.Time{}); err != nil {
 		slog.Warn("alert suppression not cleared",
 			"task", invocation.Task, "argument", invocation.Argument, "alert", alert, "error", err)
 	}
@@ -770,8 +775,8 @@ func (m *Manager) clearAlert(ctx context.Context, invocation Invocation, alert D
 // alertCategory names one task's suppression window for one alert, over one
 // argument, matching how backoff and staleness are tracked: a fault on one
 // target slot does not silence the same reason on another.
-func alertCategory(invocation Invocation, alert Detail) string {
-	return invocation.Task + ":" + invocation.Argument + ":" + string(alert)
+func alertCategory(task, argument string, alert Detail) string {
+	return task + ":" + argument + ":" + string(alert)
 }
 
 // announce sends one alert, no more often than the task's own suppression
@@ -780,30 +785,28 @@ func alertCategory(invocation Invocation, alert Detail) string {
 func (m *Manager) announce(
 	ctx context.Context,
 	entry *registered,
-	invocation Invocation,
-	alert Detail,
-	message string,
+	announcement *Announcement,
 	now time.Time,
 ) {
-	if alert == "" || !entry.definition.alerts() || !m.enabled() {
+	if announcement.Alert == "" || !entry.definition.alerts() || !m.enabled() {
 		return
 	}
-	m.reportUndeclared(entry, invocation.Task, alert)
-	if !m.wanted(ctx, invocation.Task, alert) {
+	m.reportUndeclared(entry, announcement.Task, announcement.Alert)
+	if !m.wanted(ctx, announcement.Task, announcement.Alert) {
 		return
 	}
-	category := alertCategory(invocation, alert)
+	category := alertCategory(announcement.Task, announcement.Argument, announcement.Alert)
 	lastSentAt, found, err := m.store.LastFailureNotification(ctx, category)
 	if err != nil || (found && now.Sub(lastSentAt) < entry.definition.Notify.Suppress) {
 		return
 	}
-	if err := m.notifier.Send(ctx, entry.definition.Notify.Title, message); err != nil {
+	if err := m.notifier.Notify(ctx, announcement); err != nil {
 		return
 	}
 	// Nothing is written down as sent until it has been, so a delivery that
 	// failed is tried again rather than silenced by its own suppression.
 	if err := m.store.RecordFailureNotification(ctx, category, now); err != nil {
-		slog.Warn("alert suppression not recorded", "task", invocation.Task, "error", err)
+		slog.Warn("alert suppression not recorded", "task", announcement.Task, "error", err)
 	}
 }
 
@@ -848,25 +851,6 @@ func (m *Manager) wanted(ctx context.Context, task string, alert Detail) bool {
 	}
 
 	return enabled
-}
-
-// alertMessage says which task is being announced, over what, and why. The
-// reason is left off when it only repeats the outcome, and the outcome is
-// left off when what is announced is not one attempt's.
-func alertMessage(invocation Invocation, outcome Outcome, alert Detail, reference string) string {
-	message := invocation.Task
-	if invocation.Argument != "" {
-		message += " " + invocation.Argument
-	}
-	if outcome == "" {
-		return message + " " + string(alert) + " run=" + reference
-	}
-	message += " " + string(outcome)
-	if alert != "" && string(alert) != string(outcome) {
-		message += ": " + string(alert)
-	}
-
-	return message + " run=" + reference
 }
 
 // admit takes a concurrency slot and the whole resource set together, returning

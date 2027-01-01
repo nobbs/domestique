@@ -49,9 +49,7 @@ const (
 // A failing library is worth hearing about the same morning; a failing weekly
 // rebuild is not worth hearing about more than once between builds.
 const (
-	syncAlertTitle        = "Domestique sync"
 	syncAlertSuppression  = 6 * time.Hour
-	indexAlertTitle       = "Domestique surface index"
 	indexAlertSuppression = 7 * 24 * time.Hour
 )
 
@@ -98,7 +96,6 @@ const (
 const (
 	activityAnalyseInterval     = time.Hour
 	activityAnalyseInitialDelay = time.Hour
-	analysisAlertTitle          = "Domestique ride analysis"
 	analysisAlertSuppression    = 6 * time.Hour
 )
 
@@ -266,7 +263,7 @@ func syncAlerts(failures ...syncservice.FailureCategory) *task.Notify {
 		alerts = append(alerts, task.Detail(failure))
 	}
 
-	return &task.Notify{Title: syncAlertTitle, Suppress: syncAlertSuppression, Alerts: alerts}
+	return &task.Notify{Suppress: syncAlertSuppression, Alerts: alerts}
 }
 
 // sourceAlerts are the library read's, the one sync task expected on a clock.
@@ -528,7 +525,6 @@ func activityAnalyseTask(
 			return []task.Resource{{Name: resourceActivities, Exclusive: true}}
 		},
 		Notify: &task.Notify{
-			Title:    analysisAlertTitle,
 			Suppress: analysisAlertSuppression,
 			Alerts: []task.Detail{
 				task.DetailRecovered,
@@ -822,7 +818,6 @@ func surfaceIndexTask(
 		Name:    taskSurfaceIndex,
 		Enabled: enabled(taskSurfaceIndex),
 		Notify: &task.Notify{
-			Title:    indexAlertTitle,
 			Suppress: indexAlertSuppression,
 			Alerts:   []task.Detail{detailBuild},
 		},
