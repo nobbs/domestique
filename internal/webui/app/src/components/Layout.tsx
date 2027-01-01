@@ -31,7 +31,9 @@ export interface LayoutProps {
    */
   dock?: React.ReactNode;
   /** The compact control that opens the narrow-screen workspace. */
-  drawerLabel?: string;
+  drawerLabel?: React.ReactNode;
+  /** Stretches the control across the foot instead of leaving it a pill in the corner. */
+  drawerWide?: boolean;
   /** The narrow-screen workspace's accessible name. */
   drawerTitle?: string;
   /** The wide-screen workspace's accessible name. */
@@ -46,6 +48,7 @@ export function Layout({
   children,
   dock,
   drawerLabel = "Browse routes",
+  drawerWide = false,
   drawerTitle = "Route library",
   workspaceLabel = "Route library controls",
   workspace = "overlay",
@@ -74,9 +77,13 @@ export function Layout({
           <div className="relative min-h-0 flex-1">
             <div className="absolute inset-0">{map}</div>
             {narrow ? (
-              <div className="absolute right-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30">
+              <div
+                className={`${drawerWide ? "left-3" : "max-w-[calc(100%-1.5rem)]"} absolute right-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30`}
+              >
                 <Drawer open={drawerOpen} onOpenChange={setDrawerOpen} showSwipeHandle>
-                  <DrawerTrigger className="rounded-lg bg-[var(--panel)] px-3 py-2 text-sm font-semibold shadow-[var(--shadow)]">
+                  <DrawerTrigger
+                    className={`${drawerWide ? "w-full text-left" : "max-w-full"} rounded-lg bg-[var(--panel)] px-3 py-2 text-sm font-semibold shadow-[var(--shadow)]`}
+                  >
                     {drawerLabel}
                   </DrawerTrigger>
                   <DrawerContent className="bg-[var(--panel)] text-[var(--ink)]">

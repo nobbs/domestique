@@ -356,7 +356,7 @@ export { expect };
 
 /** Opens the route's Drawer when the page is being viewed on a narrow screen. */
 export async function openWorkspace(page: Page): Promise<void> {
-  const browse = page.getByRole("button", { name: "Browse routes" });
+  const browse = page.locator("[data-slot=drawer-trigger]");
   if (await browse.isVisible()) {
     await browse.click();
   }
@@ -393,7 +393,7 @@ export async function openRoute(
 ): Promise<void> {
   await visitRoute(page, provider, sourceRouteId, stageOrder);
   const close = page.getByRole("button", { name: "Close the route" });
-  const browse = page.getByRole("button", { name: "Browse routes" });
+  const browse = page.locator("[data-slot=drawer-trigger]");
   await expect(close.or(browse)).toBeVisible();
   await openWorkspace(page);
   await expect(close).toBeVisible();

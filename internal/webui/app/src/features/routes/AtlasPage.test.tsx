@@ -166,6 +166,20 @@ describe("AtlasPage", () => {
     expect(screen.getByRole("region", { name: "Kaiserstuhl Loop" })).toBeInTheDocument();
   });
 
+  it("names the open route and its figures on the phone's control for its details", () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.includes("max-width"),
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    renderPage();
+
+    const control = screen.getByRole("button", { name: /^Kaiserstuhl Loop/ });
+    expect(control).toHaveTextContent(/km/);
+    expect(screen.queryByRole("button", { name: "Browse routes" })).toBeNull();
+  });
+
   it("gives the open route's rides a stop on the dock", async () => {
     renderPage({
       activities: [
