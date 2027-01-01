@@ -34,16 +34,23 @@ is sent, so a new one reaches you before you have heard of it. The switch for
 the whole channel is separate and is not a quieter setting: off, a failure goes
 unsent too.
 
-A message arrives titled for its task — `Domestique sync` — with a body naming
-the task, what it was over, and one stable category:
+A message arrives titled for its task, as the Alerts card on the admin page
+names it, with a body holding that card's name for the alert, the account or
+plan it was over, and the run:
 
 ```text
-sync:target failed: deletion_limit run=4f2a9c1d08ab
+Domestique: Write to Wahoo
+Held back by the deletion limit
+Account rider-a
+Run 4f2a9c1d08ab
 ```
 
-The run reference at the end is what to look up if you need the full record.
+The run reference at the end is what to look up if you need the full record. The
+categories below are what that record and `/v1/status` carry; the alert's name
+stands beside each.
 The first occurrence of a category is sent; matching ones are then suppressed
-for six hours, and the first following success arrives as `recovered`. Silencing
+for six hours, and the first following success arrives as `recovered`, such as
+“Wahoo up to date again after a problem”. Silencing
 the routine `succeeded` leaves `recovered` to come through, so a quiet
 deployment still tells you when an alert is over. **Silence is not health** —
 with `succeeded` switched off, silence is also what a healthy service sounds
@@ -59,15 +66,15 @@ It answers `503` with `state_unreadable` or `state_incomplete` when the process
 cannot do its job with what the host gave it. It makes no upstream call and
 stays ready while a target waits for its one-time authorisation.
 
-| Category | Task | What it means | Section |
-| --- | --- | --- | --- |
-| `authorization` | sync:target, sync:clear | A Wahoo account rejected this service's authorisation | [Reconnect a Wahoo account](#reconnect-a-wahoo-account) |
-| `empty_source` | sync:source | The library came back empty after previously holding routes | [A deletion was blocked](#a-deletion-was-blocked) |
-| `deletion_limit` | sync:target, sync:clear | More owned routes would go than the per-run maximum | [A deletion was blocked](#a-deletion-was-blocked) |
-| `source` | sync:source | The library did not arrive complete or valid | [The library is not being read](#the-library-is-not-being-read) |
-| `destination` | sync:target, sync:clear | A Wahoo operation did not complete | [A write to Wahoo did not complete](#a-write-to-wahoo-did-not-complete) |
-| `course` | sync:target, sync:clear | A route could not be encoded as a course | [A write to Wahoo did not complete](#a-write-to-wahoo-did-not-complete) |
-| `state` | sync:source, sync:target, sync:clear | Stored state could not be read or written safely | [State cannot be read](#state-cannot-be-read-or-has-been-lost) |
+| Category | Alert | Task | What it means | Section |
+| --- | --- | --- | --- | --- |
+| `authorization` | Wahoo must be reconnected | sync:target, sync:clear | A Wahoo account rejected this service's authorisation | [Reconnect a Wahoo account](#reconnect-a-wahoo-account) |
+| `empty_source` | Library came back empty | sync:source | The library came back empty after previously holding routes | [A deletion was blocked](#a-deletion-was-blocked) |
+| `deletion_limit` | Held back by the deletion limit | sync:target, sync:clear | More owned routes would go than the per-run maximum | [A deletion was blocked](#a-deletion-was-blocked) |
+| `source` | Library could not be read | sync:source | The library did not arrive complete or valid | [The library is not being read](#the-library-is-not-being-read) |
+| `destination` | Wahoo could not complete the write, or the deletion | sync:target, sync:clear | A Wahoo operation did not complete | [A write to Wahoo did not complete](#a-write-to-wahoo-did-not-complete) |
+| `course` | Route could not be converted | sync:target, sync:clear | A route could not be encoded as a course | [A write to Wahoo did not complete](#a-write-to-wahoo-did-not-complete) |
+| `state` | Database problem | sync:source, sync:target, sync:clear | Stored state could not be read or written safely | [State cannot be read](#state-cannot-be-read-or-has-been-lost) |
 
 Two of those are gates rather than faults. A **blocked** run is the service
 working correctly: nothing was written, nothing was removed, and the way past it

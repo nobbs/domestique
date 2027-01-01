@@ -21,10 +21,7 @@ func TestRegisterRefusesADefinitionItCannotRun(t *testing.T) {
 		"no runner": {Name: "a"},
 		"no delay":  {Name: "a", Run: succeeds(), Schedule: Every(func() time.Duration { return time.Hour })},
 		"no alert window": {
-			Name: "a", Run: succeeds(), Notify: &Notify{Title: "Domestique sync failed"},
-		},
-		"no alert title": {
-			Name: "a", Run: succeeds(), Notify: &Notify{Suppress: time.Hour},
+			Name: "a", Run: succeeds(), Notify: &Notify{Alerts: []Detail{"destination"}},
 		},
 	}
 	for name, definition := range tests {
@@ -915,26 +912,21 @@ func (a *fakeAlerts) Wanted(_ context.Context, _ string, alert Detail) (enabled,
 
 func alwaysOn() bool { return true }
 
-type sentAlert struct {
-	title   string
-	message string
-}
-
 type fakeNotifier struct {
 	err   error
-	sent  []sentAlert
+	sent  []Announcement
 	mutex sync.Mutex
 }
 
-func (n *fakeNotifier) Send(_ context.Context, title, message string) error {
+func (n *fakeNotifier) Notify(_ context.Context, announcement *Announcement) error {
 	n.mutex.Lock()
 	defer n.mutex.Unlock()
-	n.sent = append(n.sent, sentAlert{title: title, message: message})
+	n.sent = append(n.sent, *announcement)
 
 	return n.err
 }
 
-func (n *fakeNotifier) messages() []sentAlert {
+func (n *fakeNotifier) messages() []Announcement {
 	n.mutex.Lock()
 	defer n.mutex.Unlock()
 
@@ -1505,8 +1497,8 @@ func TestAFailingTaskIsAnnouncedOncePerWindow(t *testing.T) {
 	require.NoError(t, manager.Register(&Definition{
 		Name: "sync",
 		Notify: &Notify{
-			Title: "Domestique sync failed", Suppress: 6 * time.Hour,
-			Alerts: []Detail{"destination", "source"},
+			Suppress: 6 * time.Hour,
+			Alerts:   []Detail{"destination", "source"},
 		},
 		Run: RunnerFunc(func(context.Context, Invocation) Result {
 			return Result{Outcome: Failed, Detail: "destination"}
@@ -1525,8 +1517,7 @@ func TestAFailingTaskIsAnnouncedOncePerWindow(t *testing.T) {
 	sent := notifier.messages()
 	require.Len(t, sent, 2, "sent alerts")
 	for _, alert := range sent {
-		assert.Equal(t, "Domestique sync failed", alert.title, "alert title")
-		assert.Regexp(t, `^sync failed: destination run=[0-9a-f]{12}$`, alert.message, "alert message")
+		assertAnnounced(t, &Announcement{Task: "sync", Outcome: Failed, Alert: "destination"}, &alert)
 	}
 }
 
@@ -1538,8 +1529,8 @@ func TestTwoReasonsAreAnnouncedSeparately(t *testing.T) {
 	require.NoError(t, manager.Register(&Definition{
 		Name: "sync",
 		Notify: &Notify{
-			Title: "Domestique sync failed", Suppress: 6 * time.Hour,
-			Alerts: []Detail{"destination", "source"},
+			Suppress: 6 * time.Hour,
+			Alerts:   []Detail{"destination", "source"},
 		},
 		Run: RunnerFunc(func(context.Context, Invocation) Result {
 			return Result{Outcome: Failed, Detail: detail}
@@ -1563,8 +1554,8 @@ func TestTwoArgumentsFailingForTheSameReasonAreAnnouncedSeparately(t *testing.T)
 	require.NoError(t, manager.Register(&Definition{
 		Name: "sync:target",
 		Notify: &Notify{
-			Title: "Domestique target failed", Suppress: 6 * time.Hour,
-			Alerts: []Detail{"destination"},
+			Suppress: 6 * time.Hour,
+			Alerts:   []Detail{"destination"},
 		},
 		Run: RunnerFunc(func(context.Context, Invocation) Result {
 			return Result{Outcome: Failed, Detail: "destination"}
@@ -1590,7 +1581,7 @@ func TestASuccessClearsTheStaleWindowOnlyForItsOwnArgument(t *testing.T) {
 	}
 	require.NoError(t, manager.Register(&Definition{
 		Name:       "sync:target",
-		Notify:     &Notify{Title: "t", Suppress: time.Hour, Alerts: []Detail{DetailStale}},
+		Notify:     &Notify{Suppress: time.Hour, Alerts: []Detail{DetailStale}},
 		StaleAfter: func() time.Duration { return 24 * time.Hour },
 		Run:        succeeds(),
 	}), "Register()")
@@ -1612,8 +1603,8 @@ func TestAnAlertNamesTheArgumentItIsAbout(t *testing.T) {
 	require.NoError(t, manager.Register(&Definition{
 		Name: "sync:target",
 		Notify: &Notify{
-			Title: "Domestique sync failed", Suppress: time.Hour,
-			Alerts: []Detail{"destination"},
+			Suppress: time.Hour,
+			Alerts:   []Detail{"destination"},
 		},
 		Run: RunnerFunc(func(context.Context, Invocation) Result {
 			return Result{Outcome: Blocked, Detail: "deletion_limit"}
@@ -1625,9 +1616,9 @@ func TestAnAlertNamesTheArgumentItIsAbout(t *testing.T) {
 
 	sent := notifier.messages()
 	require.Len(t, sent, 1, "sent alerts")
-	assert.Equal(t, "Domestique sync failed", sent[0].title, "alert title")
-	assert.Regexp(t, `^sync:target rider-a blocked: deletion_limit run=[0-9a-f]{12}$`,
-		sent[0].message, "alert message")
+	assertAnnounced(t, &Announcement{
+		Task: "sync:target", Argument: "rider-a", Outcome: Blocked, Alert: "deletion_limit",
+	}, &sent[0])
 }
 
 func TestAnAlertThatCouldNotBeSentIsTriedAgain(t *testing.T) {
@@ -1638,8 +1629,8 @@ func TestAnAlertThatCouldNotBeSentIsTriedAgain(t *testing.T) {
 	require.NoError(t, manager.Register(&Definition{
 		Name: "sync",
 		Notify: &Notify{
-			Title: "Domestique sync failed", Suppress: 6 * time.Hour,
-			Alerts: []Detail{"destination", "source"},
+			Suppress: 6 * time.Hour,
+			Alerts:   []Detail{"destination", "source"},
 		},
 		Run: RunnerFunc(func(context.Context, Invocation) Result {
 			return Result{Outcome: Failed, Detail: "destination"}
@@ -1662,7 +1653,7 @@ func TestOnlyATaskThatDeclaredAlertsIsAnnouncedAbout(t *testing.T) {
 		"a refusal did no work": {
 			definition: Definition{
 				Name:   "a",
-				Notify: &Notify{Title: "t", Suppress: time.Hour},
+				Notify: &Notify{Suppress: time.Hour},
 				Run: RunnerFunc(func(context.Context, Invocation) Result {
 					return Result{Outcome: Skipped, Detail: DetailHeld}
 				}),
@@ -1671,14 +1662,14 @@ func TestOnlyATaskThatDeclaredAlertsIsAnnouncedAbout(t *testing.T) {
 		"a success nobody asked to hear about": {
 			definition: Definition{
 				Name:   "a",
-				Notify: &Notify{Title: "t", Suppress: time.Hour},
+				Notify: &Notify{Suppress: time.Hour},
 				Run:    succeeds(),
 			},
 		},
 		"a success that was declared": {
 			definition: Definition{
 				Name:   "a",
-				Notify: &Notify{Title: "t", Suppress: time.Hour, Alerts: []Detail{DetailSucceeded}},
+				Notify: &Notify{Suppress: time.Hour, Alerts: []Detail{DetailSucceeded}},
 				Run:    succeeds(),
 			},
 			want: 1,
@@ -1694,7 +1685,7 @@ func TestOnlyATaskThatDeclaredAlertsIsAnnouncedAbout(t *testing.T) {
 		"a fault that did declare them": {
 			definition: Definition{
 				Name:   "a",
-				Notify: &Notify{Title: "t", Suppress: time.Hour},
+				Notify: &Notify{Suppress: time.Hour},
 				Run: RunnerFunc(func(context.Context, Invocation) Result {
 					return Result{Outcome: Failed, Detail: "destination"}
 				}),
@@ -1725,8 +1716,8 @@ func TestNothingIsAnnouncedOrRecordedWhileTheChannelIsOff(t *testing.T) {
 	require.NoError(t, manager.Register(&Definition{
 		Name: "sync",
 		Notify: &Notify{
-			Title: "Domestique sync failed", Suppress: 6 * time.Hour,
-			Alerts: []Detail{"destination", "source"},
+			Suppress: 6 * time.Hour,
+			Alerts:   []Detail{"destination", "source"},
 		},
 		Run: RunnerFunc(func(context.Context, Invocation) Result {
 			return Result{Outcome: Failed, Detail: "destination"}
@@ -1748,8 +1739,8 @@ func TestAnAlertIsHeldBackWhenItsHistoryCannotBeRead(t *testing.T) {
 	require.NoError(t, manager.Register(&Definition{
 		Name: "sync",
 		Notify: &Notify{
-			Title: "Domestique sync failed", Suppress: time.Hour,
-			Alerts: []Detail{"destination"},
+			Suppress: time.Hour,
+			Alerts:   []Detail{"destination"},
 		},
 		Run: RunnerFunc(func(context.Context, Invocation) Result {
 			return Result{Outcome: Failed, Detail: "destination"}
@@ -1770,8 +1761,8 @@ func TestAnAlertStillGoesOutWhenItsSuppressionCannotBeRecorded(t *testing.T) {
 	require.NoError(t, manager.Register(&Definition{
 		Name: "sync",
 		Notify: &Notify{
-			Title: "Domestique sync failed", Suppress: time.Hour,
-			Alerts: []Detail{"destination"},
+			Suppress: time.Hour,
+			Alerts:   []Detail{"destination"},
 		},
 		Run: RunnerFunc(func(context.Context, Invocation) Result {
 			return Result{Outcome: Failed, Detail: "destination"}
@@ -1824,8 +1815,8 @@ func TestAnOperatorsDecisionDecidesWhetherAnAlertGoesOut(t *testing.T) {
 			require.NoError(t, manager.Register(&Definition{
 				Name: "sync",
 				Notify: &Notify{
-					Title: "Domestique sync failed", Suppress: time.Hour,
-					Alerts: []Detail{"destination"},
+					Suppress: time.Hour,
+					Alerts:   []Detail{"destination"},
 				},
 				Run: RunnerFunc(func(context.Context, Invocation) Result {
 					return Result{Outcome: Failed, Detail: "destination"}
@@ -1848,8 +1839,8 @@ func TestAnAlertSwitchedOffOpensNoWindow(t *testing.T) {
 	require.NoError(t, manager.Register(&Definition{
 		Name: "sync",
 		Notify: &Notify{
-			Title: "Domestique sync failed", Suppress: time.Hour,
-			Alerts: []Detail{"destination"},
+			Suppress: time.Hour,
+			Alerts:   []Detail{"destination"},
 		},
 		Run: RunnerFunc(func(context.Context, Invocation) Result {
 			return Result{Outcome: Failed, Detail: "destination"}
@@ -1869,8 +1860,8 @@ func TestAnUndeclaredAlertStillGoesOut(t *testing.T) {
 	require.NoError(t, manager.Register(&Definition{
 		Name: "sync",
 		Notify: &Notify{
-			Title: "Domestique sync failed", Suppress: time.Hour,
-			Alerts: []Detail{"source"},
+			Suppress: time.Hour,
+			Alerts:   []Detail{"source"},
 		},
 		Run: RunnerFunc(func(context.Context, Invocation) Result {
 			return Result{Outcome: Failed, Detail: "never_declared"}
@@ -1891,8 +1882,8 @@ func TestAnUndeclaredAlertIsReportedEvenWhenNobodyWantsIt(t *testing.T) {
 	require.NoError(t, manager.Register(&Definition{
 		Name: "sync",
 		Notify: &Notify{
-			Title: "Domestique sync failed", Suppress: time.Hour,
-			Alerts: []Detail{"source"},
+			Suppress: time.Hour,
+			Alerts:   []Detail{"source"},
 		},
 		Run: RunnerFunc(func(context.Context, Invocation) Result {
 			return Result{Outcome: Failed, Detail: "never_declared"}
@@ -1916,7 +1907,6 @@ func TestDeclarationsListEveryAlertInRegistrationOrder(t *testing.T) {
 		Name: "sync",
 		Run:  countingRunner(),
 		Notify: &Notify{
-			Title:    "Sync failed",
 			Alerts:   []Detail{"source", "destination"},
 			Suppress: time.Hour,
 		},
@@ -1925,7 +1915,7 @@ func TestDeclarationsListEveryAlertInRegistrationOrder(t *testing.T) {
 	require.NoError(t, manager.Register(&Definition{
 		Name:   "surface:index",
 		Run:    countingRunner(),
-		Notify: &Notify{Title: "Index failed", Alerts: []Detail{"build"}, Suppress: time.Hour},
+		Notify: &Notify{Alerts: []Detail{"build"}, Suppress: time.Hour},
 	}), "Register(surface:index)")
 
 	assert.Equal(t, []Declaration{
@@ -1943,7 +1933,6 @@ func TestASuccessAfterAFaultIsAnnouncedAsARecovery(t *testing.T) {
 	require.NoError(t, manager.Register(&Definition{
 		Name: "sync",
 		Notify: &Notify{
-			Title:    "t",
 			Suppress: time.Hour,
 			Alerts:   []Detail{DetailSucceeded, DetailRecovered, "destination"},
 		},
@@ -1962,9 +1951,9 @@ func TestASuccessAfterAFaultIsAnnouncedAsARecovery(t *testing.T) {
 
 	messages := notifier.messages()
 	require.Len(t, messages, 3, "sent alerts")
-	assert.Regexp(t, `^sync failed: destination run=[0-9a-f]{12}$`, messages[0].message, "the fault")
-	assert.Regexp(t, `^sync succeeded: recovered run=[0-9a-f]{12}$`, messages[1].message, "the recovery")
-	assert.Regexp(t, `^sync succeeded run=[0-9a-f]{12}$`, messages[2].message, "the routine success")
+	assertAnnounced(t, &Announcement{Task: "sync", Outcome: Failed, Alert: "destination"}, &messages[0])
+	assertAnnounced(t, &Announcement{Task: "sync", Outcome: Succeeded, Alert: DetailRecovered}, &messages[1])
+	assertAnnounced(t, &Announcement{Task: "sync", Outcome: Succeeded, Alert: DetailSucceeded}, &messages[2])
 }
 
 func TestSilencingRoutineSuccessesLeavesTheRecovery(t *testing.T) {
@@ -1975,7 +1964,7 @@ func TestSilencingRoutineSuccessesLeavesTheRecovery(t *testing.T) {
 	store.runs = []recordedRun{{task: "sync", outcome: string(Failed)}}
 	require.NoError(t, manager.Register(&Definition{
 		Name:   "sync",
-		Notify: &Notify{Title: "t", Suppress: time.Hour, Alerts: []Detail{DetailSucceeded, DetailRecovered}},
+		Notify: &Notify{Suppress: time.Hour, Alerts: []Detail{DetailSucceeded, DetailRecovered}},
 		Run:    succeeds(),
 	}), "Register()")
 
@@ -1986,7 +1975,7 @@ func TestSilencingRoutineSuccessesLeavesTheRecovery(t *testing.T) {
 
 	messages := notifier.messages()
 	require.Len(t, messages, 1, "the routine success was announced or the recovery was not")
-	assert.Regexp(t, `^sync succeeded: recovered run=[0-9a-f]{12}$`, messages[0].message, "the recovery")
+	assertAnnounced(t, &Announcement{Task: "sync", Outcome: Succeeded, Alert: DetailRecovered}, &messages[0])
 }
 
 func TestAnUnreadableHistoryAnnouncesTheSuccessAsARecovery(t *testing.T) {
@@ -1996,7 +1985,7 @@ func TestAnUnreadableHistoryAnnouncesTheSuccessAsARecovery(t *testing.T) {
 	store.outcomeErr = errors.New("state unavailable")
 	require.NoError(t, manager.Register(&Definition{
 		Name:   "sync",
-		Notify: &Notify{Title: "t", Suppress: time.Hour, Alerts: []Detail{DetailSucceeded, DetailRecovered}},
+		Notify: &Notify{Suppress: time.Hour, Alerts: []Detail{DetailSucceeded, DetailRecovered}},
 		Run:    succeeds(),
 	}), "Register()")
 
@@ -2005,7 +1994,7 @@ func TestAnUnreadableHistoryAnnouncesTheSuccessAsARecovery(t *testing.T) {
 
 	messages := notifier.messages()
 	require.Len(t, messages, 1, "sent alerts")
-	assert.Contains(t, messages[0].message, "recovered", "an unreadable history withheld the recovery")
+	assert.Equal(t, DetailRecovered, messages[0].Alert, "an unreadable history withheld the recovery")
 }
 
 func TestATaskThatHasNotSucceededInTooLongIsAnnouncedAsStale(t *testing.T) {
@@ -2017,7 +2006,7 @@ func TestATaskThatHasNotSucceededInTooLongIsAnnouncedAsStale(t *testing.T) {
 	store.succeededAt = map[invocationKey]time.Time{{task: "sync"}: now.Add(-25 * time.Hour)}
 	require.NoError(t, manager.Register(&Definition{
 		Name:       "sync",
-		Notify:     &Notify{Title: "t", Suppress: time.Hour, Alerts: []Detail{DetailStale, "destination"}},
+		Notify:     &Notify{Suppress: time.Hour, Alerts: []Detail{DetailStale, "destination"}},
 		StaleAfter: func() time.Duration { return 24 * time.Hour },
 		Run: RunnerFunc(func(context.Context, Invocation) Result {
 			return Result{Outcome: Failed, Detail: "destination"}
@@ -2029,8 +2018,8 @@ func TestATaskThatHasNotSucceededInTooLongIsAnnouncedAsStale(t *testing.T) {
 
 	messages := notifier.messages()
 	require.Len(t, messages, 2, "sent alerts")
-	assert.Regexp(t, `^sync failed: destination run=[0-9a-f]{12}$`, messages[0].message, "the fault")
-	assert.Regexp(t, `^sync stale run=[0-9a-f]{12}$`, messages[1].message, "the staleness")
+	assertAnnounced(t, &Announcement{Task: "sync", Outcome: Failed, Alert: "destination"}, &messages[0])
+	assertAnnounced(t, &Announcement{Task: "sync", Alert: DetailStale}, &messages[1])
 }
 
 func TestATaskWithinItsBoundIsNotAnnouncedAsStale(t *testing.T) {
@@ -2061,7 +2050,7 @@ func TestATaskWithinItsBoundIsNotAnnouncedAsStale(t *testing.T) {
 			bound := test.bound
 			require.NoError(t, manager.Register(&Definition{
 				Name:       "sync",
-				Notify:     &Notify{Title: "t", Suppress: time.Hour, Alerts: []Detail{DetailStale}},
+				Notify:     &Notify{Suppress: time.Hour, Alerts: []Detail{DetailStale}},
 				StaleAfter: func() time.Duration { return bound },
 				Run: RunnerFunc(func(context.Context, Invocation) Result {
 					return Result{Outcome: Failed, Detail: "destination"}
@@ -2071,7 +2060,7 @@ func TestATaskWithinItsBoundIsNotAnnouncedAsStale(t *testing.T) {
 			require.True(t, manager.Trigger(t.Context(), "sync", ""), "Trigger()")
 			manager.Wait()
 
-			assert.NotContains(t, sentAlerts(notifier), "stale", "the task was announced as stale")
+			assert.NotContains(t, sentAlerts(notifier), DetailStale, "the task was announced as stale")
 		})
 	}
 }
@@ -2083,7 +2072,7 @@ func TestASuccessClearsTheStaleWindow(t *testing.T) {
 	store.notifiedAt = map[string]time.Time{"sync::stale": time.Date(2026, time.August, 30, 8, 0, 0, 0, time.UTC)}
 	require.NoError(t, manager.Register(&Definition{
 		Name:       "sync",
-		Notify:     &Notify{Title: "t", Suppress: time.Hour, Alerts: []Detail{DetailStale}},
+		Notify:     &Notify{Suppress: time.Hour, Alerts: []Detail{DetailStale}},
 		StaleAfter: func() time.Duration { return 24 * time.Hour },
 		Run:        succeeds(),
 	}), "Register()")
@@ -2093,18 +2082,28 @@ func TestASuccessClearsTheStaleWindow(t *testing.T) {
 
 	_, held := store.notifiedAt["sync::stale"]
 	assert.False(t, held, "a success left the stale window open")
-	assert.NotContains(t, sentAlerts(notifier), "stale", "a success was announced as stale")
+	assert.NotContains(t, sentAlerts(notifier), DetailStale, "a success was announced as stale")
 }
 
-// sentAlerts is every message that went out, joined, for the assertions that
-// care only whether one reason was among them.
-func sentAlerts(notifier *fakeNotifier) string {
-	sent := ""
-	for _, message := range notifier.messages() {
-		sent += message.message + "\n"
+// sentAlerts is the reason of every announcement that went out.
+func sentAlerts(notifier *fakeNotifier) []Detail {
+	sent := []Detail{}
+	for _, announcement := range notifier.messages() {
+		sent = append(sent, announcement.Alert)
 	}
 
 	return sent
+}
+
+// assertAnnounced compares an announcement with what is expected, whose
+// reference is random and so only checked for its shape.
+func assertAnnounced(t *testing.T, want, got *Announcement) {
+	t.Helper()
+
+	assert.Regexp(t, `^[0-9a-f]{12}$`, got.Reference, "run reference")
+	expected := *want
+	expected.Reference = got.Reference
+	assert.Equal(t, expected, *got, "announcement")
 }
 
 func TestATaskThatDeclaredOnlyItsFaultsAnnouncesNoSuccess(t *testing.T) {
@@ -2116,7 +2115,7 @@ func TestATaskThatDeclaredOnlyItsFaultsAnnouncesNoSuccess(t *testing.T) {
 	}
 	require.NoError(t, manager.Register(&Definition{
 		Name:   "surface:index",
-		Notify: &Notify{Title: "t", Suppress: time.Hour, Alerts: []Detail{"build"}},
+		Notify: &Notify{Suppress: time.Hour, Alerts: []Detail{"build"}},
 		// A bound with nothing declared against it says nothing either.
 		StaleAfter: func() time.Duration { return time.Hour },
 		Run:        succeeds(),

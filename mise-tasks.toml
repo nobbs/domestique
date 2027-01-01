@@ -71,7 +71,7 @@ run = ["atlas migrate validate --dir file://internal/sqlite/migrations", "./dev/
 [test]
 description = "Run the Go tests and write their JUnit report"
 wait_for = ["api-generate", "sql-generate"]
-sources = ["**/*.go", "go.mod", "go.sum", "**/testdata/**", "internal/webui/app/dist/**"]
+sources = ["**/*.go", "go.mod", "go.sum", "**/testdata/**", "internal/webui/app/dist/**", "internal/webui/app/src/lib/alertNames.json"]
 outputs = { auto = true }
 run = "CGO_ENABLED=0 gotestsum --format standard-quiet --junitfile .test-results/go.xml -- -shuffle=on -timeout=10m ./..."
 
@@ -82,7 +82,7 @@ run = "CGO_ENABLED=0 gotestsum --format standard-quiet --junitfile .test-results
 # CI fills its build cache with TEST_RUN='^$', which compiles every test and runs none.
 [test-race]
 description = "Run the Go tests under the race detector"
-sources = ["**/*.go", "go.mod", "go.sum", "**/testdata/**", "internal/webui/app/dist/**"]
+sources = ["**/*.go", "go.mod", "go.sum", "**/testdata/**", "internal/webui/app/dist/**", "internal/webui/app/src/lib/alertNames.json"]
 outputs = { auto = true }
 wait_for = ["test", "coverage-go"]
 run = """
