@@ -4,6 +4,11 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* A phone on its side; `lib/mediaQuery.ts` holds the same value. */
+@custom-variant sideways {
+  @media (max-height: 30rem) and (min-width: 40rem) { @slot; }
+}
+
 
 @layer base {
   button:not(:disabled), [role="button"]:not(:disabled) { cursor: pointer; }
@@ -342,10 +347,13 @@ body { margin: 0; background: var(--base); color: var(--ink); font-family: var(-
   body { background: var(--letterbox); }
 }
 
+/* What the camera takes off the map's left, which is none where a column stands there. */
+:root { --map-safe-left: env(safe-area-inset-left, 0px); }
+
 /* MapLibre owns the canvas and its control corners. */
 .route-map, .maplibregl-map { width: 100%; height: 100%; }
 .route-map { position: relative; background: var(--ground); }
-.maplibregl-ctrl-bottom-left { display: flex; flex-direction: column; align-items: start; gap: 8px; padding: 24px; padding: 24px 24px calc(24px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left)); }
+.maplibregl-ctrl-bottom-left { display: flex; flex-direction: column; align-items: start; gap: 8px; padding: 24px; padding: 24px 24px calc(24px + env(safe-area-inset-bottom)) calc(24px + var(--map-safe-left)); }
 .maplibregl-ctrl-bottom-left .maplibregl-ctrl { margin: 0; box-shadow: var(--shadow); }
 .maplibregl-ctrl-bottom-left .maplibregl-ctrl-scale { position: relative; display: flex; align-items: center; min-height: 0; padding: 0 2px 2px; border: 0; border-bottom: 2px solid currentColor; border-radius: 0; background: repeating-linear-gradient(to right, currentColor 0 1px, transparent 1px 25%) left bottom / 100% 4px no-repeat; box-shadow: none; color: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
 .maplibregl-ctrl-bottom-left .maplibregl-ctrl-scale::before, .maplibregl-ctrl-bottom-left .maplibregl-ctrl-scale::after { position: absolute; bottom: -2px; width: 2px; height: 8px; background: currentColor; content: ""; }
@@ -385,14 +393,19 @@ body { margin: 0; background: var(--base); color: var(--ink); font-family: var(-
   [data-veil] { fill: Canvas; }
 }
 
-@media (max-width: 52rem) {
-  .maplibregl-ctrl-bottom-left { top: 0; bottom: auto; padding: calc(16px + env(safe-area-inset-top)) 16px 16px calc(16px + env(safe-area-inset-left)); }
+@media (max-width: 52rem), (max-height: 30rem) {
+  .maplibregl-ctrl-bottom-left { top: 0; bottom: auto; padding: calc(16px + env(safe-area-inset-top)) 16px 16px calc(16px + var(--map-safe-left)); }
   .map-controls { top: calc(16px + env(safe-area-inset-top)); right: calc(16px + env(safe-area-inset-right)); }
   .planner-map .maplibregl-ctrl-bottom-left { top: 48px; }
   .planner-map[data-place-search] .maplibregl-ctrl-bottom-left { top: 96px; }
   .planner-map .map-controls { top: 12px; right: calc(12px + env(safe-area-inset-right)); }
   .planner-map[data-place-search] .map-controls { top: 60px; }
   .route-map > .map-credits { right: calc(16px + env(safe-area-inset-right)); bottom: calc(64px + env(safe-area-inset-bottom)); }
+}
+
+/* No bar stands at the foot there for the credits to clear. */
+@media (max-height: 30rem) and (min-width: 40rem) {
+  .route-map > .map-credits { bottom: calc(16px + env(safe-area-inset-bottom)); }
 }
 
 /*

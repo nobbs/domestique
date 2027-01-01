@@ -1,3 +1,4 @@
+import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
 import { type ComponentProps, type Ref, useState } from "react";
 import {
   Drawer,
@@ -6,7 +7,7 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from "@/components/ui/drawer";
-import { useNarrowViewport } from "../lib/mediaQuery";
+import { useNarrowViewport, useSidewaysPhone } from "../lib/mediaQuery";
 import { ImpersonationBanner } from "./ImpersonationBanner";
 import { MenuBar } from "./MenuBar";
 
@@ -26,8 +27,9 @@ export interface LayoutProps {
    * instead; a page that frames bounds there passes `MapViewport` a
    * `fitRevision` that changes with the strip's height.
    *
-   * Below the breakpoint there is no map to stand on — the panels are a Drawer
-   * — so it goes in the Drawer with everything else.
+   * Below the breakpoint there is no map to stand on — the panels are a Drawer,
+   * or a column beside the map on a phone held sideways — so it goes in there
+   * with everything else.
    */
   dock?: React.ReactNode;
   /** The compact control that opens the narrow-screen workspace. */
@@ -70,6 +72,8 @@ export function Layout({
     onDrawerOpenChange?.(open);
   };
   const narrow = useNarrowViewport();
+  const sideways = useSidewaysPhone();
+  const [columnOpen, setColumnOpen] = useState(true);
   return (
     /*
      * A column, not a stack: the bar takes its own height off the top and the
@@ -80,7 +84,7 @@ export function Layout({
       <MenuBar />
       <ImpersonationBanner />
       <main className="relative isolate flex min-h-0 flex-1 overflow-hidden">
-        {workspace === "sidebar" && !narrow ? (
+        {workspace === "sidebar" && !narrow && !sideways ? (
           <aside
             className="flex w-[24rem] shrink-0 flex-col overflow-y-auto border-[var(--rule)] border-r bg-[var(--panel)]"
             aria-label={workspaceLabel}
@@ -88,14 +92,28 @@ export function Layout({
             {children}
           </aside>
         ) : null}
-        <div className="flex min-w-0 flex-1 flex-col">
+        {sideways && columnOpen ? (
+          // It reaches under the camera, so what it holds starts clear of that.
+          <aside
+            className="w-[calc(min(21rem,46vw)+env(safe-area-inset-left))] shrink-0 overflow-y-auto overscroll-contain border-[var(--rule)] border-r bg-[var(--base)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
+            aria-label={workspaceLabel}
+          >
+            <div className={workspace === "sidebar" ? undefined : "p-2"}>
+              {children}
+              {dock}
+            </div>
+          </aside>
+        ) : null}
+        <div
+          className={`flex min-w-0 flex-1 flex-col ${sideways && columnOpen ? "[--map-safe-left:0px]" : ""}`}
+        >
           <div className="relative min-h-0 flex-1">
             <div className="absolute inset-0">{map}</div>
             {/* One overlay for both layouts: `useOverlayInsets` watches what stands in it. */}
             <div
               className={`shell__overlay pointer-events-none absolute inset-0 ${narrow ? "z-30" : "z-20"}`}
             >
-              {narrow ? (
+              {sideways ? null : narrow ? (
                 <div
                   className={`${drawerWide ? "left-[calc(0.75rem+env(safe-area-inset-left))]" : "max-w-[calc(100%-1.5rem)]"} pointer-events-auto absolute right-[calc(0.75rem+env(safe-area-inset-right))] bottom-[calc(0.75rem+env(safe-area-inset-bottom))]`}
                 >
@@ -153,8 +171,25 @@ export function Layout({
                 </>
               )}
             </div>
+            {sideways ? (
+              // Off the overlay, whose every child the camera is held clear of.
+              <button
+                ref={drawerTriggerRef}
+                type="button"
+                aria-expanded={columnOpen}
+                aria-label={columnOpen ? "Hide the panel" : "Show the panel"}
+                onClick={() => setColumnOpen(!columnOpen)}
+                className="absolute top-1/2 left-[var(--map-safe-left)] z-20 grid h-14 w-7 -translate-y-1/2 place-items-center rounded-r-xl bg-[var(--panel)] text-[var(--ink-2)] shadow-[var(--shadow)] after:absolute after:-inset-y-2 after:-right-3 after:left-0 hover:text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
+              >
+                {columnOpen ? (
+                  <IconChevronLeft size={18} stroke={2} aria-hidden="true" />
+                ) : (
+                  <IconChevronRight size={18} stroke={2} aria-hidden="true" />
+                )}
+              </button>
+            ) : null}
           </div>
-          {dock === undefined || workspace !== "sidebar" || narrow ? null : dock}
+          {dock === undefined || workspace !== "sidebar" || narrow || sideways ? null : dock}
         </div>
       </main>
     </div>

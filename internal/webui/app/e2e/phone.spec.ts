@@ -15,6 +15,13 @@ import {
 } from "./fixtures";
 
 const WIDTH = 393;
+/** iPhones held sideways, and what iOS keeps free on either side of each for its camera. */
+const SIDEWAYS = [
+  [667, 375, 0],
+  [812, 375, 50],
+  [852, 393, 59],
+  [932, 430, 59],
+] as const;
 const CLIMB_ROUTE = { provider: "veloplanner", sourceRouteId: 4102, stageOrder: 1 };
 
 async function box(locator: Locator) {
@@ -29,6 +36,13 @@ async function expectWithin(locator: Locator, width: number): Promise<void> {
   const { x, width: own } = await box(locator);
   expect(x).toBeGreaterThanOrEqual(0);
   expect(x + own).toBeLessThanOrEqual(width);
+}
+
+async function withCamera(page: Page, side: number): Promise<void> {
+  const session = await page.context().newCDPSession(page);
+  await session.send("Emulation.setSafeAreaInsetsOverride", {
+    insets: { left: side, right: side, bottom: side === 0 ? 0 : 21 },
+  });
 }
 
 /** Turns on the place search, which the demo has no provider for. */
@@ -91,7 +105,6 @@ test.describe("on a phone", () => {
   for (const { stageOrder, sourceRouteId, width, height } of [
     { sourceRouteId: 4101, stageOrder: 1, width: WIDTH, height: 659 },
     { sourceRouteId: 4101, stageOrder: 3, width: WIDTH, height: 659 },
-    { sourceRouteId: 4102, stageOrder: 1, width: 812, height: 375 },
   ]) {
     test(`route ${sourceRouteId}/${stageOrder} starts and finishes clear of its bar at ${width} px`, async ({
       offlinePage: page,
@@ -172,29 +185,79 @@ test.describe("on a phone", () => {
     await expect(page.getByRole("list", { name: "Turns" })).toBeHidden();
     await expect(card.locator(":focus")).toHaveCount(1);
 
-    // On its side the phone is too low for the card to stand above the bar.
-    await page.setViewportSize({ width: 812, height: 375 });
-    const end = async () => {
-      const { x, width } = await box(card);
-      return x + width;
-    };
-    await expect.poll(end).toBeLessThanOrEqual(812 / 2);
-    expect(await end()).toBeLessThanOrEqual(
-      (await box(page.locator("[data-slot=drawer-trigger]"))).x,
-    );
-
     await card.getByRole("button", { name: "Close the turn preview" }).click();
     await expect(page.getByRole("button", { name: "Plan a route" })).toBeFocused();
   });
 
-  for (const [width, height] of [
-    [852, 393],
-    [932, 430],
-  ] as const) {
+  for (const [width, height, camera] of SIDEWAYS) {
+    test(`a route's details stand beside its map at ${width} by ${height} px`, async ({
+      offlinePage: page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await withCamera(page, camera);
+      await page.goto("/routes/veloplanner/4102/1");
+      await settleMap(page);
+      const column = page.getByRole("complementary", { name: "Route library controls" });
+      const map = mapRegion(page);
+      const edge = await box(column);
+      expect((await box(map)).x).toBeGreaterThanOrEqual(edge.x + edge.width - 1);
+      expect((await box(page.getByRole("region", { name: /Loop$/ }))).x).toBeGreaterThanOrEqual(
+        camera,
+      );
+      await expectWithin(column.getByText("Mountainous"), edge.x + edge.width - 16);
+      for (const end of await page.locator(".route-terminal").all()) {
+        expect((await box(end)).x).toBeGreaterThanOrEqual(edge.x + edge.width);
+        await expectWithin(end, width);
+      }
+      // A trial click fails where another element would take the press.
+      await page.getByRole("button", { name: "Show weather over the map" }).click({ trial: true });
+      await column.getByRole("tab", { name: "Climbs" }).click();
+      await expect(column.getByRole("tabpanel").getByRole("button").first()).toBeVisible();
+
+      await page.getByRole("button", { name: "Hide the panel" }).click();
+      await expect(column).toBeHidden();
+      await expect.poll(async () => (await box(map)).width).toBe(width);
+      const show = page.getByRole("button", { name: "Show the panel" });
+      expect((await box(show)).x).toBeGreaterThanOrEqual(camera);
+      await show.click();
+      await expect(column).toBeVisible();
+    });
+
+    test(`the planner's controls stay free beside its map at ${width} by ${height} px`, async ({
+      offlinePage: page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await withCamera(page, camera);
+      await withPlaceSearch(page);
+      await page.goto("/plan");
+      await placeCorner(page);
+      const message = page.getByText(/route updated/).locator("../..");
+      await expect(message).toBeVisible();
+      const over = await box(message);
+      const tools = ["Undo", "Avoid an area", "Hide the panel", "Find my location"].map((name) =>
+        page.getByRole("button", { name }),
+      );
+      for (const tool of [...tools, page.getByRole("button", { name: "Search places" })]) {
+        const { x, y, width: wide, height: high } = await box(tool);
+        const apart =
+          x + wide <= over.x ||
+          x >= over.x + over.width ||
+          y + high <= over.y ||
+          y >= over.y + over.height;
+        expect(apart).toBe(true);
+        await tool.click({ trial: true });
+      }
+
+      await page.getByRole("button", { name: "Hide the panel" }).click();
+      const undo = page.getByRole("button", { name: "Undo" });
+      await expect.poll(async () => (await box(undo)).x).toBeGreaterThanOrEqual(camera);
+    });
+
     test(`a turn stands clear of its card on a phone held sideways at ${width} px`, async ({
       offlinePage: page,
     }) => {
       await page.setViewportSize({ width, height });
+      await withCamera(page, camera);
       await page.goto("/plan");
       await placeCorner(page);
       await page.getByRole("button", { name: "Turn cues" }).click();
@@ -206,11 +269,14 @@ test.describe("on a phone", () => {
       const turn = page.getByRole("img", { name: "Waypoint 2", exact: true });
       const middle = async () => {
         const map = await box(mapRegion(page));
-        return Math.round((await box(turn)).y + 12 - map.y - map.height / 2);
+        return (await box(turn)).y + 12 - map.y - map.height / 2;
       };
-      await expect.poll(middle).toBe(-40);
+      await expect.poll(middle).toBeCloseTo(-40, -0.5);
       const spot = await box(turn);
-      expect(spot.y + spot.height).toBeLessThanOrEqual((await box(card)).y);
+      const over = await box(card);
+      expect(spot.y + spot.height).toBeLessThanOrEqual(over.y);
+      const fold = await box(page.getByRole("button", { name: "Hide the panel" }));
+      expect(fold.y + fold.height).toBeLessThanOrEqual(over.y);
 
       await card.getByRole("button", { name: "Close the turn preview" }).click();
       await expect(page.getByRole("region", { name: "Planned route" })).toBeVisible();

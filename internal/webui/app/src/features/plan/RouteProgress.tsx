@@ -107,7 +107,7 @@ export function RouteProgressBar({
   const detail = done ? changeText(progress.change) : "";
 
   return (
-    <div className="-translate-x-1/2 pointer-events-none absolute top-16 left-1/2 z-30 flex w-max max-w-[calc(100%-1.5rem)] items-center gap-2 rounded-full bg-[var(--panel)] py-1.5 pr-4 pl-3 shadow-[var(--shadow)] max-md:top-auto max-md:bottom-20">
+    <div className="-translate-x-1/2 pointer-events-none absolute top-16 left-1/2 z-30 flex w-max max-w-[calc(100%-1.5rem)] items-center gap-2 rounded-full bg-[var(--panel)] py-1.5 pr-4 pl-3 shadow-[var(--shadow)] max-md:top-auto max-md:bottom-20 sideways:top-auto sideways:bottom-[calc(0.75rem+env(safe-area-inset-bottom))]">
       <span aria-hidden="true" className="contents">
         {done ? (
           <IconCheck size={14} stroke={2.5} className="shrink-0 text-[var(--good)]" />

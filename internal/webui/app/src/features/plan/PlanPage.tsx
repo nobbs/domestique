@@ -549,7 +549,7 @@ function PlannerHistoryControls({
     <div
       className={cn(
         "pointer-events-auto absolute top-3 left-3 z-10 flex items-center gap-2",
-        narrow && "left-[calc(0.75rem+env(safe-area-inset-left))] flex-wrap",
+        narrow && "left-[calc(0.75rem+var(--map-safe-left))] flex-wrap",
         // The bar's empty space lies over the map's own controls. A disabled button
         // still takes its press, or the map under it would place a waypoint.
         narrow &&
@@ -1749,8 +1749,11 @@ export function PlanPage() {
                     ? "right-[calc(0.75rem+env(safe-area-inset-right))] bottom-[calc(4rem+env(safe-area-inset-bottom))]"
                     : "-translate-x-1/2 top-16 left-1/2 w-[26rem] max-w-[calc(100%-7.5rem)]",
                 // Beside the foot bar on a phone, and short of the map's controls in a slim window.
-                low && (narrow ? "max-w-[calc(100%-10rem)]" : "left-3 max-w-[calc(100%-1.5rem)]"),
-                narrow && "left-[calc(0.75rem+env(safe-area-inset-left))]",
+                low &&
+                  (narrow
+                    ? "max-w-[calc(100%-10rem)] sideways:max-w-[calc(100%-1.5rem-var(--map-safe-left)-env(safe-area-inset-right))]"
+                    : "left-3 max-w-[calc(100%-1.5rem)]"),
+                narrow && "left-[calc(0.75rem+var(--map-safe-left))]",
               )}
             >
               <TurnCard

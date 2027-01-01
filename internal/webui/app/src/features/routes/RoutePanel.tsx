@@ -53,6 +53,7 @@ import {
 } from "../../lib/format";
 import type { Highlight } from "../../lib/highlight";
 import { useAdmin } from "../../lib/identity";
+import { useNarrowViewport } from "../../lib/mediaQuery";
 import { bandEntries, surfaceEntries } from "../../lib/mix";
 import type { BandShare, GradientSummary } from "../../lib/profile";
 import type { SurfaceSummary } from "../../lib/surface";
@@ -91,7 +92,7 @@ function Entry({
   value?: React.ReactNode;
 }) {
   return (
-    <div className="grid gap-0.5 border-[var(--rule)] border-b py-2.5 first:pt-0 last:border-b-0 last:pb-0">
+    <div className="grid grid-cols-1 gap-0.5 border-[var(--rule)] border-b py-2.5 first:pt-0 last:border-b-0 last:pb-0">
       <div className="flex items-center justify-between gap-3">
         <span className="min-w-0 truncate font-medium">{title}</span>
         {chip}
@@ -189,6 +190,8 @@ export function RoutePanel({
   const surfaces = surfaceEntries(surface).sort((left, right) => right.metres - left.metres);
   const admin = useAdmin();
   const config = useQuery(webUIConfigQuery());
+  // The drawer scrolls, so the card stands at its full height in it.
+  const narrow = useNarrowViewport();
 
   return (
     <section
@@ -197,7 +200,7 @@ export function RoutePanel({
       // card took its width from whichever row was widest, so a long title
       // stretched the panel and left every rule below it stopping short of
       // the edge. Open, the width is the card's and the header lives in it.
-      className={`max-h-[calc(100dvh-9rem)] max-w-full overflow-y-auto rounded-xl bg-[var(--panel)] shadow-[var(--shadow)] w-[24rem]`}
+      className={`${narrow ? "" : "max-h-[calc(100dvh-9rem)] overflow-y-auto"} max-w-full rounded-xl bg-[var(--panel)] shadow-[var(--shadow)] w-[24rem]`}
     >
       {/*
        * The route's name as the panel's heading, drawn nowhere: the pill
@@ -311,7 +314,7 @@ export function RoutePanel({
           </span>
         </div>
       ) : (
-        <div className="grid w-full gap-3 px-3 pt-2 pb-3">
+        <div className="grid w-full grid-cols-1 gap-3 px-3 pt-2 pb-3">
           <div>
             {/*
              * Predicted, not measured: the chip says "moving time", carries
@@ -380,7 +383,7 @@ export function RoutePanel({
            * it is loose — sits a couple of pixels apart rather than a
            * heading apart.
            */}
-          <div className="grid gap-0.5">
+          <div className="grid grid-cols-1 gap-0.5">
             <MixRow
               classesLabel="Gradient bands"
               entries={bandEntries(bands, route.distanceMetres)}
