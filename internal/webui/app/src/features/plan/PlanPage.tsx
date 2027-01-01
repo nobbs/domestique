@@ -67,7 +67,7 @@ import {
   gradientSharesBySign,
   rangeBounds,
 } from "../../lib/profile";
-import { insideRegions } from "../../lib/regions";
+import { insideRegions, regionsBox } from "../../lib/regions";
 import { boxAround, LOCATION_ZOOM, useStartupLocation } from "../../lib/startupLocation";
 import { type SurfaceSummary, summariseSurface } from "../../lib/surface";
 import { resolvesDark, useThemeChoice } from "../../lib/theme";
@@ -925,6 +925,8 @@ export function PlanPage() {
   // its own framing, and the request is not made until a blank one is shown.
   const position = useStartupLocation(planId === null && copySeed === null);
   const locationBox = useMemo(() => (position ? boxAround(position) : null), [position]);
+  const regionBox = useMemo(() => (borders ? regionsBox(borders) : null), [borders]);
+  const blankBox = useRef<BoundingBox | null>(null);
 
   useEffect(() => {
     loaded.current = null;
@@ -1214,7 +1216,12 @@ export function PlanPage() {
   // A position that arrives once the rider has started placing waypoints is too
   // late to frame: the camera is theirs by then.
   const blank = planId === null && copySeed === null && state.waypoints.length === 0;
-  const viewportBounds = framed ?? (blank ? locationBox : null);
+  // The regions stand in for a position that is slow or refused. Once the map has
+  // been moved, neither arriving late takes it back.
+  if (!cameraTaken.current) {
+    blankBox.current = locationBox ?? regionBox;
+  }
+  const viewportBounds = framed ?? (blank ? blankBox.current : null);
   const profile = useMemo(() => buildProfile(line), [line]);
   // The strip changes height when it folds and when a profile first fills it, and
   // the map re-frames after either while it still holds the opening framing.

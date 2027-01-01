@@ -14,7 +14,8 @@
  * name fits makes every class the same size, at which point the bar is no
  * longer a proportion. So the bar is left exactly proportional and the tags are
  * placed along it, pushed apart only where they would collide, with a leader
- * drawn to the segment each one names.
+ * drawn to the segment each one names. Where the tags together are wider than
+ * the bar there is nowhere left to push them, and a colour key takes their place.
  *
  * Labelled with lengths rather than shares. The bar already *is* the share, so
  * printing it beside it says one thing twice; a distance says a second thing.
@@ -66,6 +67,11 @@ function barLength(metres: number, longest: number): string {
   }
 
   return `${(metres / 1_000).toFixed(longest < 100_000 ? 1 : 0)} km`;
+}
+
+/** Both quantities, whichever one is drawn: the figure on screen is a choice about space. */
+function spoken(entry: MixEntry, longest: number): string {
+  return `${entry.label}, ${entry.description}, ${barLength(entry.metres, longest)}, ${formatShare(entry.share)} of the route`;
 }
 
 /**
@@ -163,6 +169,57 @@ export function MixRow({
     );
   }
 
+  // Too many classes to name each under its own segment: a colour key instead.
+  if (entries.length * (TAG_WIDTH + TAG_GAP) - TAG_GAP > extent) {
+    return (
+      <div ref={ref} className={`flex gap-1.5 ${above ? "flex-col-reverse" : "flex-col"}`}>
+        <div
+          className={`flex overflow-hidden ${above ? "rounded-t-sm" : "rounded-b-sm"}`}
+          style={{ height: BAR_HEIGHT }}
+          aria-hidden="true"
+        >
+          {entries.map((entry) => (
+            <span
+              key={entry.label}
+              style={{
+                flexGrow: entry.share,
+                flexBasis: 0,
+                background: entry.colour,
+                opacity: highlight === null || sameHighlight(highlight, entry.highlight) ? 1 : 0.2,
+              }}
+            />
+          ))}
+        </div>
+        <ul aria-label={classesLabel} className="grid grid-cols-3 gap-x-2 gap-y-0.5">
+          {entries.map((entry) => (
+            <li key={entry.label}>
+              <HighlightToggle
+                highlight={entry.highlight}
+                current={highlight}
+                onChange={onHighlightChange}
+                label={spoken(entry, longest)}
+                title={entry.description}
+                className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left leading-tight hover:bg-[var(--base)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)] aria-pressed:bg-[color-mix(in_srgb,var(--accent)_16%,transparent)]"
+              >
+                <span
+                  className="size-2 shrink-0 rounded-[2px]"
+                  style={{ background: entry.colour }}
+                  aria-hidden="true"
+                />
+                <span className="grid min-w-0">
+                  <span className="truncate text-[10px] text-[var(--ink-2)]">{entry.label}</span>
+                  <span className="truncate text-[11px] font-semibold tabular-nums">
+                    {barLength(entry.metres, longest)}
+                  </span>
+                </span>
+              </HighlightToggle>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
+
   return (
     <div ref={ref} className="relative" style={{ height: BAR_HEIGHT + LEADER_HEIGHT + TAG_HEIGHT }}>
       <div
@@ -234,9 +291,7 @@ export function MixRow({
               highlight={entry.highlight}
               current={highlight}
               onChange={onHighlightChange}
-              // Both quantities spoken whichever one is drawn: the figure on
-              // screen is a choice about space, not about what the class is.
-              label={`${entry.label}, ${entry.description}, ${barLength(entry.metres, longest)}, ${formatShare(entry.share)} of the route`}
+              label={spoken(entry, longest)}
               title={entry.description}
               className="grid size-full content-center rounded px-0.5 text-center leading-tight hover:bg-[var(--base)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)] aria-pressed:bg-[color-mix(in_srgb,var(--accent)_16%,transparent)]"
             >

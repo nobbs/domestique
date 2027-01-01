@@ -15,6 +15,9 @@ export interface PageTab {
 /**
  * A page's sections as segmented tabs, each at `base/key`. A missing or unknown
  * segment lands on the first tab, keeping the query string it arrived with.
+ *
+ * On a phone only the open tab shows its name, so that all of them fit: the
+ * others are their icon, and keep their name for assistive technology.
  */
 export function PageTabs({
   label,
@@ -55,7 +58,9 @@ export function PageTabs({
               )}
             >
               {tab.icon}
-              <SegmentLabel>{tab.label}</SegmentLabel>
+              <span className={cn(tab.icon && tab !== current && "max-sm:sr-only")}>
+                <SegmentLabel>{tab.label}</SegmentLabel>
+              </span>
             </Tabs.Tab>
           ))}
         </Tabs.List>

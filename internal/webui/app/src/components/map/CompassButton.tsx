@@ -112,8 +112,11 @@ export function CompassButton() {
       icon={<CompassIcon bearing={pose.bearing} pitch={pose.pitch} />}
       // Pitch comes along: the same drag that rotates also tilts, and a reader
       // asking for north up is asking for the map they started with.
-      onClick={() =>
-        map?.easeTo({ bearing: 0, pitch: 0, duration: reducedMotion ? 0 : RESET_DURATION_MS })
+      onClick={(event) =>
+        map?.easeTo(
+          { bearing: 0, pitch: 0, duration: reducedMotion ? 0 : RESET_DURATION_MS },
+          { originalEvent: event.nativeEvent },
+        )
       }
       disabled={!map}
       aria-label="Reset the view to north"

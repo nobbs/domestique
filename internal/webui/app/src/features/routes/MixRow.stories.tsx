@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import type { Highlight } from "../../lib/highlight";
 import type { MixEntry } from "../../lib/mix";
-import { bandEntries, surfaceEntries } from "../../lib/mix";
+import { bandEntries, surfaceEntries, surfaceLabel, surfaceVariable } from "../../lib/mix";
 import { bands, route, surface } from "../../storybook/fixtures";
 import { MixRow } from "./MixRow";
 
@@ -109,6 +109,32 @@ export const SubKilometreClass: Story = {
           colour: "var(--surface-ground)",
         },
       ]}
+    />
+  ),
+};
+
+/** Six classes, one more than can be tagged along the bar: the surface row becomes a colour key. */
+export const ColourKey: Story = {
+  render: () => (
+    <Pair
+      gradient={bandEntries(bands, route.distanceMetres)}
+      surfaceMix={(
+        [
+          ["asphalt", 0.52],
+          ["gravel", 0.2],
+          ["compacted", 0.12],
+          ["paving", 0.08],
+          ["ground", 0.05],
+          ["unknown", 0.03],
+        ] as const
+      ).map(([kind, share]) => ({
+        highlight: { type: "surface", kind },
+        label: surfaceLabel(kind),
+        description: surfaceLabel(kind),
+        share,
+        metres: share * 50_000,
+        colour: surfaceVariable(kind),
+      }))}
     />
   ),
 };
