@@ -1,10 +1,11 @@
 /** The route-library map assembled from reusable MapWidget layers. */
 
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { ScaleControl } from "react-map-gl/maplibre";
 import type { Basemap, BoundingBox } from "../../api/types";
 import { BasemapPicker } from "../../components/map/BasemapPicker";
 import { CartographyProvider } from "../../components/map/CartographyContext";
+import { GridTroublePill } from "../../components/map/GridTroublePill";
 import { MapControls } from "../../components/map/MapControls";
 import { MapViewport } from "../../components/map/MapViewport";
 import { MapWidget } from "../../components/map/MapWidget";
@@ -64,6 +65,7 @@ export function LibraryMap({
 }: LibraryMapProps) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [weatherPickerOpen, setWeatherPickerOpen] = useState(false);
+  const weatherButton = useRef<HTMLButtonElement>(null);
   const [overlays, setOverlays] = useState<ReadonlySet<MeasureKey>>(new Set());
   const [hoursAhead, setHoursAhead] = useState(0);
   const toggleOverlay = (key: MeasureKey, on: boolean) =>
@@ -91,6 +93,7 @@ export function LibraryMap({
           controls ? (
             <>
               <ScaleControl position="bottom-left" unit="metric" />
+              <GridTroublePill returnFocus={weatherButton} {...(insets ? { insets } : {})} />
               <MapControls>
                 {onBasemapChange ? (
                   <BasemapPicker
@@ -109,6 +112,7 @@ export function LibraryMap({
                   onHoursAheadChange={setHoursAhead}
                   expanded={weatherPickerOpen}
                   onExpandedChange={setWeatherPickerOpen}
+                  triggerRef={weatherButton}
                 />
               </MapControls>
             </>
