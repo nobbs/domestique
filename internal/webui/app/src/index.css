@@ -388,6 +388,10 @@ body { margin: 0; background: var(--base); color: var(--ink); font-family: var(-
 @media (max-width: 52rem) {
   .maplibregl-ctrl-bottom-left { top: 0; bottom: auto; padding: calc(16px + env(safe-area-inset-top)) 16px 16px calc(16px + env(safe-area-inset-left)); }
   .map-controls { top: calc(16px + env(safe-area-inset-top)); right: calc(16px + env(safe-area-inset-right)); }
+  .planner-map .maplibregl-ctrl-bottom-left { top: 48px; }
+  .planner-map[data-place-search] .maplibregl-ctrl-bottom-left { top: 96px; }
+  .planner-map .map-controls { top: 12px; right: 12px; }
+  .planner-map[data-place-search] .map-controls { top: 60px; }
   .route-map > .map-credits { right: calc(16px + env(safe-area-inset-right)); bottom: calc(64px + env(safe-area-inset-bottom)); }
 }
 

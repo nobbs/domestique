@@ -525,10 +525,26 @@ function PlannerHistoryControls({
   state,
   dispatch,
   locked,
+  wide,
   children,
-}: Pick<PlannerSidebarProps, "state" | "dispatch"> & { locked: boolean; children?: ReactNode }) {
+}: Pick<PlannerSidebarProps, "state" | "dispatch"> & {
+  locked: boolean;
+  /** Whether a phone's bar reaches across the map, which the place search needs. */
+  wide: boolean;
+  children?: ReactNode;
+}) {
+  const narrow = useNarrowViewport();
+
   return (
-    <div className="pointer-events-auto absolute top-3 left-3 z-10 flex items-center gap-2">
+    <div
+      className={cn(
+        "pointer-events-auto absolute top-3 left-3 z-10 flex items-center gap-2",
+        narrow && "flex-wrap",
+        // The bar's empty space lies over the map's own controls. A disabled button
+        // still takes its press, or the map under it would place a waypoint.
+        narrow && wide && "pointer-events-none right-3 [&>*]:pointer-events-auto!",
+      )}
+    >
       <ButtonGroup
         aria-label="Planner history"
         orientation="horizontal"
@@ -657,9 +673,11 @@ function PlannerDock({
         : null,
     [line, preview],
   );
+  // A phone's drawer scrolls, so it shows both stops and needs neither tabs nor a fold.
+  const narrow = useNarrowViewport();
   // A plan whose ground is unclassified falls back to its profile, including
   // one that was classified until its waypoints moved off the mapped region.
-  const showing = surface === null ? "profile" : stop;
+  const showing = surface === null || narrow ? "profile" : stop;
 
   return (
     <section
@@ -675,38 +693,44 @@ function PlannerDock({
           ) : (
             <span className="font-medium text-sm">Elevation</span>
           )}
-          <div className="flex items-center gap-2">
-            {surface === null ? null : (
-              <SegmentedTrack active={showing}>
-                <Tabs.List className="contents">
-                  {STOPS.map((item) => (
-                    <Tabs.Tab
-                      key={item.key}
-                      value={item.key}
-                      data-segment={item.key}
-                      className={segmentClass("sm")}
-                    >
-                      {item.icon}
-                      <SegmentLabel>{item.label}</SegmentLabel>
-                    </Tabs.Tab>
-                  ))}
-                </Tabs.List>
-              </SegmentedTrack>
-            )}
-            <Button
-              variant="ghost"
-              icon={
-                open ? <IconLayoutBottombarCollapse stroke={1.6} /> : <IconMountain stroke={1.6} />
-              }
-              aria-expanded={open}
-              aria-label={open ? "Hide the route detail" : "Show the route detail"}
-              onClick={() => onOpenChange(!open)}
-            >
-              {open ? "Hide" : "Show"}
-            </Button>
-          </div>
+          {narrow ? null : (
+            <div className="flex items-center gap-2">
+              {surface === null ? null : (
+                <SegmentedTrack active={showing}>
+                  <Tabs.List className="contents">
+                    {STOPS.map((item) => (
+                      <Tabs.Tab
+                        key={item.key}
+                        value={item.key}
+                        data-segment={item.key}
+                        className={segmentClass("sm")}
+                      >
+                        {item.icon}
+                        <SegmentLabel>{item.label}</SegmentLabel>
+                      </Tabs.Tab>
+                    ))}
+                  </Tabs.List>
+                </SegmentedTrack>
+              )}
+              <Button
+                variant="ghost"
+                icon={
+                  open ? (
+                    <IconLayoutBottombarCollapse stroke={1.6} />
+                  ) : (
+                    <IconMountain stroke={1.6} />
+                  )
+                }
+                aria-expanded={open}
+                aria-label={open ? "Hide the route detail" : "Show the route detail"}
+                onClick={() => onOpenChange(!open)}
+              >
+                {open ? "Hide" : "Show"}
+              </Button>
+            </div>
+          )}
         </div>
-        {open ? (
+        {open || narrow ? (
           <div className={cn("transition-opacity", stale && "opacity-40")}>
             <Tabs.Panel value="profile">
               <ElevationProfile
@@ -716,7 +740,13 @@ function PlannerDock({
                 onActiveChange={onActiveChange}
               />
             </Tabs.Panel>
-            {surface === null ? null : (
+            {surface !== null && narrow ? (
+              <div className="mt-2 border-[var(--rule)] border-t pt-2">
+                <p className="font-medium text-sm">Ground</p>
+                <GroundStop surface={surface} line={line} walkedMetres={pushingMetres(preview)} />
+              </div>
+            ) : null}
+            {surface === null || narrow ? null : (
               <Tabs.Panel value="ground">
                 <GroundStop surface={surface} line={line} walkedMetres={pushingMetres(preview)} />
               </Tabs.Panel>
@@ -1321,7 +1351,10 @@ export function PlanPage() {
       workspaceLabel="Route planner controls"
       workspace="sidebar"
       map={
-        <div className="relative size-full">
+        <div
+          className="planner-map relative size-full"
+          data-place-search={config.data?.placeNames ? true : undefined}
+        >
           {basemap ? (
             <CartographyProvider dark={basemap.dark}>
               <MapWidget
@@ -1330,7 +1363,12 @@ export function PlanPage() {
                 furniture={
                   <>
                     <ScaleControl position="bottom-left" unit="metric" />
-                    <PlannerHistoryControls state={state} dispatch={edit} locked={locked}>
+                    <PlannerHistoryControls
+                      state={state}
+                      dispatch={edit}
+                      locked={locked}
+                      wide={config.data?.placeNames === true}
+                    >
                       <Button
                         variant="panel"
                         icon={<IconBan stroke={1.8} />}
