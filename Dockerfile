@@ -33,7 +33,7 @@ COPY internal/webui/app/ ./
 RUN pnpm run build
 
 # The -dev variant carries the toolchain and coreutils.
-FROM --platform=$BUILDPLATFORM dhi.io/golang:1.27.5-dev@sha256:0086fc9b82bbd5bc909684fbda23dbdbd7240afbd31ad81a64f6ed8d325968ed AS build
+FROM --platform=$BUILDPLATFORM dhi.io/golang:1.27.5-dev@sha256:fd55930bc912d95b622025d9b92fd194423fd4dcd41fe19c76cf23d1b8510313 AS build
 
 ARG TARGETARCH
 ARG TARGETOS

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ComponentProps, type Ref, useState } from "react";
 import {
   Drawer,
   DrawerContent,
@@ -34,6 +34,12 @@ export interface LayoutProps {
   drawerLabel?: React.ReactNode;
   /** Stretches the control across the foot instead of leaving it a pill in the corner. */
   drawerWide?: boolean;
+  /** Whether the narrow-screen workspace is open, for a page that closes it to show its map. */
+  drawerOpen?: boolean;
+  onDrawerOpenChange?: (open: boolean) => void;
+  /** What takes focus when the Drawer closes, where that is not the control that opened it. */
+  drawerFinalFocus?: ComponentProps<typeof DrawerContent>["finalFocus"];
+  drawerTriggerRef?: Ref<HTMLButtonElement>;
   /** The narrow-screen workspace's accessible name. */
   drawerTitle?: string;
   /** The wide-screen workspace's accessible name. */
@@ -49,11 +55,20 @@ export function Layout({
   dock,
   drawerLabel = "Browse routes",
   drawerWide = false,
+  drawerOpen: givenOpen,
+  onDrawerOpenChange,
+  drawerFinalFocus,
+  drawerTriggerRef,
   drawerTitle = "Route library",
   workspaceLabel = "Route library controls",
   workspace = "overlay",
 }: LayoutProps) {
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const drawerOpen = givenOpen ?? ownOpen;
+  const setDrawerOpen = (open: boolean) => {
+    setOwnOpen(open);
+    onDrawerOpenChange?.(open);
+  };
   const narrow = useNarrowViewport();
   return (
     /*
@@ -86,11 +101,15 @@ export function Layout({
                 >
                   <Drawer open={drawerOpen} onOpenChange={setDrawerOpen} showSwipeHandle>
                     <DrawerTrigger
+                      ref={drawerTriggerRef}
                       className={`${drawerWide ? "w-full text-left" : "max-w-full"} rounded-lg bg-[var(--panel)] px-3 py-2 text-sm font-semibold shadow-[var(--shadow)]`}
                     >
                       {drawerLabel}
                     </DrawerTrigger>
-                    <DrawerContent className="bg-[var(--panel)] text-[var(--ink)]">
+                    <DrawerContent
+                      finalFocus={drawerFinalFocus}
+                      className="bg-[var(--panel)] text-[var(--ink)]"
+                    >
                       <DrawerHeader className="sr-only">
                         <DrawerTitle>{drawerTitle}</DrawerTitle>
                       </DrawerHeader>

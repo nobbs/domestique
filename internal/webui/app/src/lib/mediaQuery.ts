@@ -21,6 +21,9 @@ const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
  */
 const NARROW = "(max-width: 52rem)";
 
+/** Wider than high, and too low for a map above a planner's elevation strip. */
+const LOW = "(max-height: 40rem) and (orientation: landscape)";
+
 /**
  * A pointer that cannot be put down precisely: a finger rather than a cursor.
  *
@@ -81,6 +84,11 @@ export function usePrefersReducedMotion(): boolean {
  */
 export function useNarrowViewport(): boolean {
   return useMediaQuery(NARROW);
+}
+
+/** Whether the page is as low as a phone held sideways, whatever its width. */
+export function useLowViewport(): boolean {
+  return useMediaQuery(LOW);
 }
 
 /**

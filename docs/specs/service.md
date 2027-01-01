@@ -1109,7 +1109,11 @@ browser origin described above, and answer 403 without it.
   serve. `POST /v1/plans` creates a draft, routing the waypoints server-side
   first. Both carry `cues`, whether the plan's course carries the routing
   engine's turn instructions as cue points, off when absent; a plan read says
-  whether it does and how many turns the engine gave for the line. A waypoint
+  whether it does and how many turns the engine gave for the line. A plan read
+  and a preview both answer `turns`, those instructions placed and worded by the
+  function that writes them into the course, whether or not `cues` is on: a
+  stored plan's are the ones its course holds, a preview's the ones a save of
+  it would store. A waypoint
   may be marked `straight`, making the leg that arrives at it a straight line
   the engine draws rather than routes (never the first waypoint's), and a plan
   may carry up to 20 `avoid` circles of 10 m to 5 km the engine keeps the route

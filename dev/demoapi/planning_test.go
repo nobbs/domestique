@@ -77,6 +77,12 @@ func TestStraightRouterJoinsTheWaypointsWithoutANetwork(t *testing.T) {
 		assert.NotNil(t, point.Elevation)
 	}
 	assert.Positive(t, created.AscentMetres)
+	require.Len(t, created.Turns, 1, "the ends are no turns")
+	assert.Equal(t, route.TurnSharpRight, created.Turns[0].Turn)
+	points := courseCuePoints(created.Geometry, created.Turns)
+	require.Len(t, points, 1)
+	assert.Equal(t, "Sharp right onto Mill Lane", points[0].Text)
+	assert.Equal(t, straightLegSteps, points[0].Index, "the turn sits on its waypoint")
 }
 
 func TestStraightRouterStopsForACancelledRequest(t *testing.T) {

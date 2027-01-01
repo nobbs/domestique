@@ -341,6 +341,18 @@ func (e cueEncoder) Encode(ctx context.Context, stage route.Route) ([]byte, erro
 	return e.fit.EncodeWithCues(ctx, stage, stored.Turns) //nolint:wrapcheck // the encoder already names what failed
 }
 
+// courseCuePoints answers the plan endpoints with the very points the encoder
+// writes into a course.
+func courseCuePoints(geometry []route.Point, cues []route.Cue) []httpapi.CuePoint {
+	points := fit.CoursePoints(geometry, cues)
+	converted := make([]httpapi.CuePoint, len(points))
+	for index, point := range points {
+		converted[index] = httpapi.CuePoint{Turn: point.Turn, Text: point.Text, Index: point.Index, Metres: point.Metres}
+	}
+
+	return converted
+}
+
 // planDeliveries adapts the sync service's report on one plan's copies to
 // what the HTTP boundary reads.
 type planDeliveries struct {

@@ -255,6 +255,7 @@ func newHandler(
 			Tasks:             newDemoTasks(demoReseeder.trigger),
 			BuildRevision:     "demo",
 			Plans:             plans,
+			CuePoints:         courseCuePoints,
 			SurfaceClassifier: demoSurfaceClassifier{},
 			RegionBorders:     borders,
 			Sessions:          sessions,
