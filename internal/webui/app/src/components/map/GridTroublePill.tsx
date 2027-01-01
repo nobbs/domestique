@@ -58,13 +58,14 @@ export function GridTroublePill({
   const place = {
     "--pill-shift": `${(insets.left - insets.right) / 2}px`,
     "--pill-top": `max(4rem, ${insets.top + 12}px)`,
+    "--pill-foot": `max(5rem, ${insets.bottom + 12}px)`,
   } as CSSProperties;
 
   // `font-sans` restated: the map's container sets a font of its own.
   return (
     <div
       style={place}
-      className="-translate-x-1/2 pointer-events-auto absolute top-(--pill-top) left-[calc(50%+var(--pill-shift))] z-30 flex items-center gap-2 rounded-full bg-[var(--panel)] px-3 py-1.5 font-sans shadow-[var(--shadow)] has-[button]:pr-1.5 max-md:top-auto max-md:bottom-20"
+      className="-translate-x-1/2 pointer-events-auto absolute top-(--pill-top) left-[calc(50%+var(--pill-shift))] z-30 flex items-center gap-2 rounded-full bg-[var(--panel)] px-3 py-1.5 font-sans shadow-[var(--shadow)] has-[button]:pr-1.5 max-md:top-auto max-md:bottom-(--pill-foot)"
     >
       <p role="alert" className="whitespace-nowrap py-1.5 font-medium text-[var(--hold)] text-xs">
         {trouble === "offline"

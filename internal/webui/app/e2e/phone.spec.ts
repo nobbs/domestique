@@ -40,6 +40,17 @@ async function withPlaceSearch(page: Page): Promise<void> {
   await page.route("**/v1/places/**", (route) => route.fulfill({ status: 404, json: {} }));
 }
 
+/** Neither end of the route may stand under the bar that names it. */
+async function expectEndsClearOfBar(page: Page): Promise<void> {
+  const bar = await box(page.locator("[data-slot=drawer-trigger]"));
+  const ends = page.locator(".route-terminal");
+  await expect(ends.first()).toBeVisible();
+  for (const end of await ends.all()) {
+    const { y, height } = await box(end);
+    expect(y + height).toBeLessThanOrEqual(bar.y);
+  }
+}
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: WIDTH, height: 659 }, hasTouch: true });
 
@@ -64,12 +75,46 @@ test.describe("on a phone", () => {
     }
   });
 
+  for (const { stageOrder, sourceRouteId, width, height } of [
+    { sourceRouteId: 4101, stageOrder: 1, width: WIDTH, height: 659 },
+    { sourceRouteId: 4101, stageOrder: 3, width: WIDTH, height: 659 },
+    { sourceRouteId: 4102, stageOrder: 1, width: 812, height: 375 },
+  ]) {
+    test(`route ${sourceRouteId}/${stageOrder} starts and finishes clear of its bar at ${width} px`, async ({
+      offlinePage: page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto(`/routes/veloplanner/${sourceRouteId}/${stageOrder}`);
+      await settleMap(page);
+      await expectEndsClearOfBar(page);
+    });
+  }
+
   test("search shows a route's whole name", async ({ offlinePage: page }) => {
     await page.goto("/routes/veloplanner/4102/1");
     await paletteSearch(page);
     const name = page.getByText("Synthetic Rhine Traverse — Run to the border", { exact: true });
     await expect(name).toBeVisible();
     expect(await name.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+
+    await name.evaluate((node) => node.replaceChildren("x".repeat(80)));
+    await expectWithin(page.getByText("x".repeat(80)), WIDTH);
+  });
+
+  test("the weather message stands clear of the route's bar", async ({ offlinePage: page }) => {
+    const { provider, sourceRouteId, stageOrder } = CLIMB_ROUTE;
+    await page.route("**/v1/weather-grid/**", (route) => route.fulfill({ status: 500 }));
+    await page.goto(`/routes/${provider}/${sourceRouteId}/${stageOrder}`);
+    await settleMap(page);
+    await page.getByRole("button", { name: "Show weather over the map" }).click();
+    await page.getByRole("checkbox", { name: "Temperature" }).check();
+    await page.keyboard.press("Escape");
+
+    const message = await box(page.getByText("Weather could not be loaded").locator(".."));
+    const bar = await box(page.locator("[data-slot=drawer-trigger]"));
+    expect(message.x).toBeGreaterThanOrEqual(0);
+    expect(message.x + message.width).toBeLessThanOrEqual(WIDTH);
+    expect(message.y + message.height).toBeLessThanOrEqual(bar.y - 8);
   });
 
   test("the planner's place search leaves the map's controls free", async ({
@@ -110,3 +155,19 @@ test("the climbs table fits its dock on a laptop", async ({ offlinePage: page })
     .evaluateAll((cells) => cells.filter((cell) => cell.scrollWidth > cell.clientWidth).length);
   expect(clipped).toBe(0);
 });
+
+for (const width of [834, 960]) {
+  test(`the climbs table leaves the chart's buttons free at ${width} px`, async ({
+    offlinePage: page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const { provider, sourceRouteId, stageOrder } = CLIMB_ROUTE;
+    await openRoute(page, provider, sourceRouteId, stageOrder);
+    const dock = page.getByRole("region", { name: "Route detail" });
+
+    // A trial click fails where the chart would take the press.
+    await dock.getByRole("button", { name: /climbs/i }).click({ trial: true });
+    await dock.getByRole("button", { name: "More about this" }).click({ trial: true });
+    await expectWithin(dock.getByText("Starts", { exact: true }), (await box(dock)).x + width);
+  });
+}

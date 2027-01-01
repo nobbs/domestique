@@ -457,7 +457,7 @@ export function SearchPalette({ themeChoice }: { themeChoice: ThemeChoice }) {
                           onClick={() => pick(index)}
                           className={`grid cursor-pointer gap-0.5 rounded-[9px] px-3 py-2.5 tabular-nums ${isActive ? "bg-[var(--muted)]" : ""}`}
                         >
-                          <span className="font-medium text-[15px] leading-snug">
+                          <span className="font-medium text-[15px] leading-snug [overflow-wrap:anywhere]">
                             {entry.title}
                             {entry.draftId === null ? null : (
                               <Badge variant="secondary" className="ml-2">

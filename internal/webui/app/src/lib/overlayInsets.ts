@@ -14,7 +14,6 @@
  */
 
 import { useEffect, useState } from "react";
-import { useNarrowViewport } from "./mediaQuery";
 
 /** Pixels of the map's own frame that are not visible, on each side. */
 export interface Insets {
@@ -42,8 +41,7 @@ const OVERLAY_SELECTOR = ".shell__overlay";
 /**
  * Never more of the frame than this may be given away to the panels over it.
  *
- * A panel can cover most of the pane — the search column on a phone reaches the
- * top of the screen — and a camera asked to fit a route into the slot left over
+ * A panel can cover most of the pane, and a camera asked to fit a route into the slot left over
  * would answer by flying to the far end of the zoom range. Past this share the
  * route is better shown partly covered than not shown at all.
  */
@@ -191,20 +189,8 @@ function same(one: Insets, other: Insets): boolean {
  */
 export function useOverlayInsets(): Insets {
   const [insets, setInsets] = useState<Insets>(NO_INSETS);
-  /*
-   * Only at the wide layout. Below the breakpoint the panels dock across the
-   * foot of the pane and take most of it — which is the design, not an
-   * accident — and holding the camera out from under a column that grows as the
-   * reader types would fly it on every keystroke.
-   */
-  const narrow = useNarrowViewport();
 
   useEffect(() => {
-    if (narrow) {
-      setInsets(NO_INSETS);
-
-      return;
-    }
     if (typeof ResizeObserver === "undefined" || typeof MutationObserver === "undefined") {
       return;
     }
@@ -260,7 +246,7 @@ export function useOverlayInsets(): Insets {
     }
 
     return () => detach();
-  }, [narrow]);
+  }, []);
 
   return insets;
 }
