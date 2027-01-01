@@ -42,6 +42,7 @@ import type {
   BoundingBox,
   Plan,
   PlanRoutePreview,
+  PlanTurn,
   PlanWindow,
   Position,
   SnappedPlace,
@@ -118,6 +119,7 @@ import {
 } from "./RouteProgress";
 import { provisionalLegs, RouteTransition, routedLegs, samePlace } from "./RouteTransition";
 import { TraceFinished, type TracePause, TraceStatus } from "./TraceStatus";
+import { TurnCamera, TurnCard, TurnsOnMap } from "./TurnPreview";
 
 function positions(preview: PlanRoutePreview | null): Position[] {
   return (preview?.geometry.coordinates ?? []).flatMap(([longitude, latitude, elevation]) => {
@@ -188,6 +190,14 @@ interface PreviewError {
   message: string;
   outside: boolean;
 }
+
+/** Where a shown turn stands from the map's centre, in pixels, clear of its card. */
+const TURN_OFFSET: Record<"narrow" | "wide", [number, number]> = {
+  narrow: [0, -40],
+  wide: [0, 80],
+};
+
+const NO_TURNS: readonly PlanTurn[] = [];
 
 /** How long a trace waits between routing rounds. */
 const TRACE_ROUND_MS = 1000;
@@ -807,6 +817,11 @@ export function PlanPage() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [activeMetres, setActiveMetres] = useState<number | null>(null);
   const [dockOpen, setDockOpen] = useState(true);
+  const [turnsOpen, setTurnsOpen] = useState(false);
+  const [selectedTurn, setSelectedTurn] = useState<number | null>(null);
+  // Counts the turns left again, each of which frames the whole plan.
+  const [turnsLeft, setTurnsLeft] = useState(0);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [avoidArmed, setAvoidArmed] = useState(false);
   const [focusId, setFocusId] = useState<number | null>(null);
   const [hiddenRun, setHiddenRun] = useState<HiddenRun | null>(null);
@@ -896,6 +911,9 @@ export function PlanPage() {
     if (trace.current && next !== state) {
       endTrace();
     }
+    if (!next.cues) {
+      closeTurn();
+    }
     if (next.waypoints !== state.waypoints || next.avoid !== state.avoid) {
       cameraTaken.current = true;
     }
@@ -906,6 +924,8 @@ export function PlanPage() {
       next.profile !== state.profile
     ) {
       setTraceSummary(null);
+      // The turn at that place in the list may be another one now.
+      setSelectedTurn(null);
     }
     dispatch(action);
   };
@@ -964,6 +984,8 @@ export function PlanPage() {
     setActiveMetres(null);
     setFocusId(null);
     setHiddenRun(null);
+    setTurnsOpen(false);
+    setSelectedTurn(null);
     setRoutedFor(null);
     setMorphing(false);
   }, [copySeed, planId, handedError]);
@@ -1090,6 +1112,11 @@ export function PlanPage() {
   }, [tracePause]);
 
   const line = useMemo(() => positions(preview), [preview]);
+  // A plan still routed as it was saved shows its stored turns, which are the ones in its course.
+  const turns =
+    (loadedPlan && sameRouting(state, loadedPlan) ? loadedPlan.turns : preview?.turns) ?? NO_TURNS;
+  const turnsShown = turnsOpen && state.cues && turns.length > 0;
+  const shownTurn = turnsShown && selectedTurn !== null ? turns[selectedTurn] : undefined;
   // Once per routed line, not per redraw: the layer remounts on every settle.
   const strayed = useMemo(
     () => (copiedRoute ? deviationStretches(copiedRoute, line) : []),
@@ -1319,6 +1346,21 @@ export function PlanPage() {
     });
     setFocusId(state.nextWaypointID);
   };
+  const turnCardOpen = shownTurn !== undefined && !tracing;
+  const selectTurn = (index: number) => {
+    setSelectedTurn(index);
+    setActiveMetres(turns[index]?.distanceMetres ?? null);
+    cameraTaken.current = true;
+    setDrawerOpen(false);
+  };
+  const closeTurn = () => {
+    if (shownTurn) {
+      setSelectedTurn(null);
+      setActiveMetres(null);
+      setTurnsLeft((left) => left + 1);
+    }
+  };
+  useEscapeKey(turnCardOpen, closeTurn);
   const progress = useRouteProgress(outdated && !tracing, change);
   const stale = progress?.phase === "updating";
   const saving = create.isPending || replace.isPending;
@@ -1355,6 +1397,8 @@ export function PlanPage() {
     <Layout
       drawerLabel="Plan a route"
       drawerTitle="Route planner"
+      drawerOpen={drawerOpen}
+      onDrawerOpenChange={setDrawerOpen}
       workspaceLabel="Route planner controls"
       workspace="sidebar"
       map={
@@ -1423,13 +1467,16 @@ export function PlanPage() {
                   </>
                 }
                 cursor={
-                  locked || (state.waypoints.length === MAX_PLAN_WAYPOINTS && !avoidArmed)
+                  locked ||
+                  (turnCardOpen && !avoidArmed) ||
+                  (state.waypoints.length === MAX_PLAN_WAYPOINTS && !avoidArmed)
                     ? ""
                     : "crosshair"
                 }
                 onMouseDown={(event) => {
                   if (
                     locked ||
+                    turnCardOpen ||
                     avoidArmed ||
                     state.waypoints.length >= MAX_PLAN_WAYPOINTS ||
                     event.originalEvent.button !== 0 ||
@@ -1460,7 +1507,8 @@ export function PlanPage() {
                 }}
                 onClick={(event) => {
                   setPressed(null);
-                  if (locked || onMarker(event.originalEvent)) {
+                  // With a turn's card open, a press on the map is a look around.
+                  if (locked || (turnCardOpen && !avoidArmed) || onMarker(event.originalEvent)) {
                     return;
                   }
                   const point = unwrapped({
@@ -1513,7 +1561,8 @@ export function PlanPage() {
                     }
                     profile={profile}
                     activeProfile={profile}
-                    activeMetres={activeMetres}
+                    // The chosen turn has its own mark there, which the position's would cover.
+                    activeMetres={activeMetres === shownTurn?.distanceMetres ? null : activeMetres}
                     onActiveChange={setActiveMetres}
                     showTerminals={false}
                   />
@@ -1540,6 +1589,15 @@ export function PlanPage() {
                     routedFor={routedFor}
                   />
                 ) : null}
+                {turnsShown && settled ? (
+                  <TurnsOnMap line={line} turns={turns} shown={shownTurn} />
+                ) : null}
+                <TurnCamera
+                  line={line}
+                  turn={settled ? shownTurn : undefined}
+                  left={turnsLeft}
+                  offset={narrow ? TURN_OFFSET.narrow : TURN_OFFSET.wide}
+                />
                 <AvoidAreasLayer
                   areas={shownAvoid.map((area) =>
                     area.id === resizing?.id
@@ -1667,6 +1725,23 @@ export function PlanPage() {
               </MapWidget>
             </CartographyProvider>
           ) : null}
+          {turnCardOpen && selectedTurn !== null ? (
+            <div
+              className={cn(
+                "absolute z-20",
+                narrow
+                  ? "right-3 bottom-[calc(4rem+env(safe-area-inset-bottom))] left-3"
+                  : "-translate-x-1/2 top-3 left-1/2 w-[26rem]",
+              )}
+            >
+              <TurnCard
+                turns={turns}
+                index={selectedTurn}
+                onSelect={selectTurn}
+                onClose={closeTurn}
+              />
+            </div>
+          ) : null}
           {tracing ? (
             <TraceStatus
               phase={tracePhase}
@@ -1730,7 +1805,14 @@ export function PlanPage() {
         focusId={focusId}
         routedFor={routedFor}
         stale={stale}
-        {...(loadedPlan?.turnCount === undefined ? {} : { turnCount: loadedPlan.turnCount })}
+        turns={turns}
+        turnsOpen={turnsShown}
+        onTurnsOpenChange={(open) => {
+          closeTurn();
+          setTurnsOpen(open);
+        }}
+        selectedTurn={selectedTurn}
+        onSelectTurn={selectTurn}
         onSave={(published) => void save(published)}
         onDelete={() => void deletePlan()}
         onHighlight={setHiddenRun}

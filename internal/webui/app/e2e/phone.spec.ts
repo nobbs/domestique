@@ -92,6 +92,32 @@ test.describe("on a phone", () => {
     await page.getByRole("button", { name: "Plan a route" }).click();
     await expectWithin(page.getByRole("status", { name: "Planned route summary" }), WIDTH);
   });
+
+  test("a turn pressed in the planner's list is shown on the map", async ({
+    offlinePage: page,
+  }) => {
+    await page.goto("/plan");
+    await settleMap(page);
+    const map = await box(mapRegion(page));
+    for (const [x, y] of [
+      [0.3, 0.6],
+      [0.6, 0.6],
+      [0.6, 0.4],
+    ] as const) {
+      await page.mouse.click(map.x + map.width * x, map.y + map.height * y);
+    }
+    await page.getByRole("button", { name: "Plan a route" }).click();
+    await page.getByRole("button", { name: "Turn cues" }).click();
+    await page.getByRole("button", { name: "Turns · 1" }).click();
+    await page.getByRole("list", { name: "Turns" }).getByRole("button").click();
+
+    const card = page.getByRole("region", { name: "Turn preview" });
+    await expect(card).toContainText("onto Mill Lane");
+    await expectWithin(card, WIDTH);
+    // Fails where the drawer still covers it.
+    await card.getByRole("button", { name: "Close the turn preview" }).click({ trial: true });
+    await expect(page.getByRole("list", { name: "Turns" })).toBeHidden();
+  });
 });
 
 test("the climbs table fits its dock on a laptop", async ({ offlinePage: page }) => {

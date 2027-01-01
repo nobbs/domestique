@@ -34,6 +34,9 @@ export interface LayoutProps {
   drawerLabel?: React.ReactNode;
   /** Stretches the control across the foot instead of leaving it a pill in the corner. */
   drawerWide?: boolean;
+  /** Whether the narrow-screen workspace is open, for a page that closes it to show its map. */
+  drawerOpen?: boolean;
+  onDrawerOpenChange?: (open: boolean) => void;
   /** The narrow-screen workspace's accessible name. */
   drawerTitle?: string;
   /** The wide-screen workspace's accessible name. */
@@ -49,11 +52,18 @@ export function Layout({
   dock,
   drawerLabel = "Browse routes",
   drawerWide = false,
+  drawerOpen: givenOpen,
+  onDrawerOpenChange,
   drawerTitle = "Route library",
   workspaceLabel = "Route library controls",
   workspace = "overlay",
 }: LayoutProps) {
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const drawerOpen = givenOpen ?? ownOpen;
+  const setDrawerOpen = (open: boolean) => {
+    setOwnOpen(open);
+    onDrawerOpenChange?.(open);
+  };
   const narrow = useNarrowViewport();
   return (
     /*

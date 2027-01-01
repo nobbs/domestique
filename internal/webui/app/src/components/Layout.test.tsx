@@ -67,6 +67,24 @@ describe("Layout", () => {
     expect(pane?.nextElementSibling).toBe(screen.getByText("Dock"));
   });
 
+  it("lets the page open and close the mobile workspace", () => {
+    vi.mocked(useNarrowViewport).mockReturnValue(true);
+    const onDrawerOpenChange = vi.fn();
+    const page = (open: boolean) => (
+      <Layout drawerOpen={open} onDrawerOpenChange={onDrawerOpenChange}>
+        <button type="button">Route control</button>
+      </Layout>
+    );
+    const { rerender } = render(page(false));
+
+    screen.getByRole("button", { name: "Browse routes" }).click();
+    expect(onDrawerOpenChange).toHaveBeenCalledWith(true);
+    expect(screen.queryByRole("button", { name: "Route control" })).toBeNull();
+
+    rerender(page(true));
+    expect(screen.getByRole("button", { name: "Route control" })).toBeInTheDocument();
+  });
+
   it("opens the mobile workspace as a dismissible, labelled Drawer", async () => {
     const user = userEvent.setup();
     show(true);

@@ -16,7 +16,7 @@ import {
 } from "@tabler/icons-react";
 import { type ComponentProps, type Dispatch, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
-import type { PlanProfile, PlanRoutePreview } from "../../api/types";
+import type { PlanProfile, PlanRoutePreview, PlanTurn } from "../../api/types";
 import { Button, ButtonLink } from "../../components/Button";
 import { Segmented } from "../../components/Segmented";
 import {
@@ -42,6 +42,7 @@ import { cn } from "../../lib/utils";
 import { PlanDeliveryTrigger } from "./PlanDelivery";
 import { usePlaceName } from "./placeName";
 import type { OutsideNotice, PlannerAvoid, PlannerState, plannerReducer } from "./planner";
+import { TurnList } from "./TurnPreview";
 
 const PROFILES = [
   { key: "trekking", label: "Trekking" },
@@ -423,8 +424,13 @@ export interface PlannerSidebarProps {
   saveError: string | null;
   /** Set while the plan leaves the enabled regions. */
   outside?: OutsideNotice | null;
-  /** How many turn instructions the routing engine gave the loaded/saved plan's line. */
-  turnCount?: number;
+  /** The turn instructions of the line shown, as the plan's course would carry them. */
+  turns?: readonly PlanTurn[];
+  /** Whether they are listed in place of the waypoints. */
+  turnsOpen?: boolean;
+  onTurnsOpenChange?: (open: boolean) => void;
+  selectedTurn?: number | null;
+  onSelectTurn?: (index: number) => void;
   /** The waypoint last touched or hovered on the map. */
   focusId?: number | null;
   /** The waypoints `preview` was routed for; a row it no longer describes shows no distance. */
@@ -450,7 +456,11 @@ export function PlannerSidebar({
   deleteError = null,
   saveError,
   outside = null,
-  turnCount,
+  turns = [],
+  turnsOpen = false,
+  onTurnsOpenChange = () => {},
+  selectedTurn = null,
+  onSelectTurn = () => {},
   focusId = null,
   routedFor,
   stale = false,
@@ -638,9 +648,25 @@ export function PlannerSidebar({
               onClick={() => dispatch({ type: "setCues", cues: !state.cues })}
             >
               Turn cues
-              {state.cues && turnCount !== undefined ? ` · ${turnCount}` : ""}
             </Pill>
           </div>
+          {state.cues && turns.length > 0 ? (
+            <div className="pb-3">
+              <Segmented
+                label="Plan list"
+                size="sm"
+                items={[
+                  { key: "waypoints", label: "Waypoints" },
+                  { key: "turns", label: `Turns · ${turns.length}` },
+                ]}
+                value={turnsOpen ? "turns" : "waypoints"}
+                onChange={(next) => onTurnsOpenChange(next === "turns")}
+              />
+            </div>
+          ) : null}
+          {turnsOpen ? (
+            <TurnList turns={turns} selected={selectedTurn} stale={stale} onSelect={onSelectTurn} />
+          ) : null}
           {count === 0 ? (
             <p className="py-6 text-center text-[var(--ink-2)] text-sm">
               Click the map to start the route.
@@ -649,7 +675,7 @@ export function PlannerSidebar({
           <ol
             aria-label="Waypoints"
             data-dragging={visualOrder === null ? undefined : true}
-            className="flex flex-col pb-2 empty:hidden"
+            className={cn("flex flex-col pb-2 empty:hidden", turnsOpen && "hidden")}
           >
             {segments(count, shown).map((segment, position, all) => {
               if (segment.kind === "gap") {

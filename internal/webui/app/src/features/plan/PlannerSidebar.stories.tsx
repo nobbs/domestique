@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { getGetPlanDeliveryQueryKey } from "../../api/generated";
-import type { PlanRoutePreview } from "../../api/types";
+import type { PlanRoutePreview, PlanTurn } from "../../api/types";
 import { StoryProviders } from "../../storybook/fixtures";
 import { seedQuery } from "../../test/seedQuery";
 import { PlannerSidebar } from "./PlannerSidebar";
@@ -56,6 +56,18 @@ function waypoints(count: number, straight: number[] = []): PlannerWaypoint[] {
   }));
 }
 
+const turns: PlanTurn[] = [
+  { turn: "left", text: "Left onto Mill Lane", distanceMetres: 420 },
+  { turn: "straight", text: "Straight on", distanceMetres: 980 },
+  { turn: "roundabout", text: "Roundabout exit 2 onto Station Road", distanceMetres: 3_150 },
+  { turn: "u_turn", text: "U-turn", distanceMetres: 5_600 },
+  {
+    turn: "keep_right",
+    text: "Keep right onto Old Coach Road to Upper Exa...",
+    distanceMetres: 12_400,
+  },
+].map((turn) => ({ ...turn, longitude: 8, latitude: 49 }) as PlanTurn);
+
 function preview(count: number): PlanRoutePreview {
   return {
     geometry: { type: "LineString", coordinates: [] },
@@ -84,8 +96,13 @@ export const Draft: Story = {
     preview: preview(4),
     planId: 4,
     changed: true,
-    turnCount: 12,
+    turns,
   },
+};
+
+/** The turns in place of the waypoints, one of them shown on the map. */
+export const TurnsListed: Story = {
+  args: { ...Draft.args, turnsOpen: true, selectedTurn: 2 },
 };
 
 export const LongListFolded: Story = {
