@@ -119,6 +119,28 @@ describe("a route's query key", () => {
     expect(track?.estimatedPowerWatts).toEqual([null, 214.5]);
   });
 
+  it("carries the names of the series a ride holds through to the page", () => {
+    const { select } = activityTrackQuery("7");
+    const track = select?.({
+      status: 200,
+      headers: new Headers(),
+      data: {
+        type: "Feature",
+        bbox: [8.4, 49, 8.5, 49.1],
+        geometry: {
+          type: "LineString",
+          coordinates: [
+            [8.4, 49],
+            [8.5, 49.1],
+          ],
+        },
+        properties: { state: "stored", availableSeries: ["heartRate", "power"] },
+      },
+    });
+
+    expect(track?.availableSeries).toEqual(["heartRate", "power"]);
+  });
+
   // A bicycle with its own meter is served no estimate at all, which must stay
   // absent rather than arriving as an empty series the chip would draw.
   it("leaves the estimate absent for a ride served none", () => {

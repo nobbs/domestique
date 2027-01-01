@@ -42,7 +42,7 @@ import { RideAnalysis } from "./RideAnalysis";
 import { RideClimbs } from "./RideClimbs";
 import { RideConditions, stepStarts } from "./RideConditions";
 import { RideFigures } from "./RideFigures";
-import { type RideSeriesKey, SeriesChips, useRideSeries } from "./RideSeries";
+import { offeredSeries, type RideSeriesKey, SeriesChips, useRideSeries } from "./RideSeries";
 import { TrainingLoad } from "./TrainingLoad";
 import { useActivities } from "./useActivities";
 
@@ -117,9 +117,12 @@ export function ActivityPage() {
   const [mapExpanded, setMapExpanded] = useState(false);
   useEscapeKey(mapExpanded, () => setMapExpanded(false));
   const [shown, setShown] = useState<ReadonlySet<RideSeriesKey>>(() => new Set());
+  const offered = useMemo(() => offeredSeries(track.data), [track.data]);
+  // What was turned on outlives a move to another ride, which may not hold it.
+  const wanted = useMemo(() => new Set(offered.filter((key) => shown.has(key))), [offered, shown]);
   const { drawn, states } = useRideSeries(
     id,
-    shown,
+    wanted,
     coordinates,
     shownProfile,
     track.data?.estimatedPowerWatts,
@@ -253,6 +256,7 @@ export function ActivityPage() {
                 />
                 <RideConditions steps={weather} starts={starts} totalMetres={stripMetres} />
                 <SeriesChips
+                  offered={offered}
                   states={states}
                   drawn={drawn}
                   activeIndex={activeIndex}

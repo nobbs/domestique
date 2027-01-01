@@ -13,11 +13,21 @@ const OFF: Record<RideSeriesKey, SeriesState> = {
   aheadOfPrediction: "off",
 };
 
+/** What a ride with every outdoor sensor and a matched route holds. */
+const OFFERED: RideSeriesKey[] = [
+  "heartRate",
+  "cadence",
+  "speed",
+  "temperature",
+  "power",
+  "aheadOfPrediction",
+];
+
 const meta = {
   title: "Features/Activity/Series Chips",
   component: SeriesChips,
   tags: ["autodocs"],
-  args: { states: OFF, drawn: [], activeIndex: null, onToggle: () => {} },
+  args: { offered: OFFERED, states: OFF, drawn: [], activeIndex: null, onToggle: () => {} },
   decorators: [
     (Story) => (
       <div className="max-w-3xl bg-[var(--panel)] p-6">
@@ -31,15 +41,26 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** How a ride page opens: nothing drawn, and nothing fetched to draw it. */
-export const Resting: Story = { args: { states: OFF } };
+export const Resting: Story = {};
+
+/** A virtual ride, which records less: a series it lacks has no chip. */
+export const FewerSeries: Story = {
+  args: { offered: ["heartRate", "cadence", "speed", "power"] },
+};
 
 /**
- * Two series drawn with the cursor somewhere on the ride, a third still
- * arriving, and a power meter the bicycle never carried.
+ * Two series drawn, a third still arriving, and one the service could not be
+ * asked for.
  */
 export const Reading: Story = {
   args: {
-    states: { ...OFF, heartRate: "drawn", cadence: "drawn", speed: "loading", power: "absent" },
+    states: {
+      ...OFF,
+      heartRate: "drawn",
+      cadence: "drawn",
+      speed: "loading",
+      power: "unavailable",
+    },
     drawn: [
       {
         key: "heartRate",

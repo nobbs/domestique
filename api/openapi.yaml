@@ -5587,6 +5587,16 @@ components:
               - number
               - "null"
             format: double
+        availableSeries:
+          description: >-
+            The series the series endpoint would serve for this ride, so a
+            reader can offer those alone without asking for each. Names only,
+            never a reading. Present, and empty where there are none, for every
+            ride served a line; omitted for one that is not. A series whose
+            availability could not be worked out is named.
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivitySeriesName'
     ActivitySeriesName:
       description: >-
         A series of a ride's samples. Every one but `speed` and

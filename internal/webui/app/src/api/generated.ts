@@ -640,32 +640,6 @@ export interface ActivityTrackRoads {
   lines: number[][][];
 }
 
-export interface ActivityTrackProperties {
-  /** indoor names a ride recorded over no ground. It carries a line only where a virtual platform recorded one, whose coordinates are that world's and must never be drawn over a basemap. */
-  state: ActivityTrackPropertiesState;
-  /** The altitude at each coordinate, indexed 1:1 with them; null where that sample recorded none. Omitted, never all null, when no positioned sample recorded an altitude. */
-  altitudeMetres?: (number | null)[];
-  /** What this ride was actually ridden through, one row per step of it, asked of the weather provider once after the ride's samples were stored. Absent for a ride nobody has asked about yet and for one the provider had nothing to say about. */
-  weather?: RideWeatherStep[];
-  /** The virtual world an indoor ride was ridden in, present only for a ride whose world this service knows the map of. Such a ride keeps `state: indoor` — it was ridden over no ground — but carries its line, which is drawn over the world's own artwork and never over a basemap. */
-  world?: ActivityTrackWorld;
-  /** The roads of the world a MyWhoosh ride was ridden in, drawn beneath its line in place of a map. Present only where the line itself fits one world whose roads this service holds. */
-  roads?: ActivityTrackRoads;
-  /** Power this service worked out from the track itself, for a bicycle carrying no meter, indexed 1:1 with the coordinates; null where no estimate was made. Deliberately not `powerWatts`: it is an estimate from a physics model over position, altitude and time, never a measurement, and nothing may present it as one. Omitted entirely for a ride that carries real power, one with no usable track, and one whose rider has not entered both their own mass and their bicycle's mass. */
-  estimatedPowerWatts?: (number | null)[];
-}
-
-export interface ActivityTrack {
-  type: "Feature";
-  /**
-   * @minItems 4
-   * @maxItems 4
-   */
-  bbox?: number[];
-  geometry: ActivityTrackLineString | null;
-  properties: ActivityTrackProperties;
-}
-
 /**
  * A series of a ride's samples. Every one but `speed` and `aheadOfPrediction` is read from the samples as recorded; `speed` prefers the device's own reading and, for a sample carrying none, falls back to the distance covered between it and the sample before. `aheadOfPrediction` is seconds ahead of the matched route's predicted moving time at the place along the route the ride had reached, positive when faster, measured by the ride's moving time from where it joined the route; null before its first reading and after its last, one every hundred metres along the route. Not found for a ride with no forward route match, no odometer, or whose route has no prediction for its current line.
  */
@@ -680,6 +654,34 @@ export const ActivitySeriesName = {
   targetPower: "targetPower",
   aheadOfPrediction: "aheadOfPrediction",
 } as const;
+
+export interface ActivityTrackProperties {
+  /** indoor names a ride recorded over no ground. It carries a line only where a virtual platform recorded one, whose coordinates are that world's and must never be drawn over a basemap. */
+  state: ActivityTrackPropertiesState;
+  /** The altitude at each coordinate, indexed 1:1 with them; null where that sample recorded none. Omitted, never all null, when no positioned sample recorded an altitude. */
+  altitudeMetres?: (number | null)[];
+  /** What this ride was actually ridden through, one row per step of it, asked of the weather provider once after the ride's samples were stored. Absent for a ride nobody has asked about yet and for one the provider had nothing to say about. */
+  weather?: RideWeatherStep[];
+  /** The virtual world an indoor ride was ridden in, present only for a ride whose world this service knows the map of. Such a ride keeps `state: indoor` — it was ridden over no ground — but carries its line, which is drawn over the world's own artwork and never over a basemap. */
+  world?: ActivityTrackWorld;
+  /** The roads of the world a MyWhoosh ride was ridden in, drawn beneath its line in place of a map. Present only where the line itself fits one world whose roads this service holds. */
+  roads?: ActivityTrackRoads;
+  /** Power this service worked out from the track itself, for a bicycle carrying no meter, indexed 1:1 with the coordinates; null where no estimate was made. Deliberately not `powerWatts`: it is an estimate from a physics model over position, altitude and time, never a measurement, and nothing may present it as one. Omitted entirely for a ride that carries real power, one with no usable track, and one whose rider has not entered both their own mass and their bicycle's mass. */
+  estimatedPowerWatts?: (number | null)[];
+  /** The series the series endpoint would serve for this ride, so a reader can offer those alone without asking for each. Names only, never a reading. Present, and empty where there are none, for every ride served a line; omitted for one that is not. A series whose availability could not be worked out is named. */
+  availableSeries?: ActivitySeriesName[];
+}
+
+export interface ActivityTrack {
+  type: "Feature";
+  /**
+   * @minItems 4
+   * @maxItems 4
+   */
+  bbox?: number[];
+  geometry: ActivityTrackLineString | null;
+  properties: ActivityTrackProperties;
+}
 
 export interface ActivitySeries {
   series: ActivitySeriesName;

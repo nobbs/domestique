@@ -23,6 +23,7 @@ import {
 } from "../../api/queries";
 import type {
   Activity,
+  ActivitySeriesName,
   ActivitySplit,
   ActivityTrack,
   Route as LibraryRoute,
@@ -98,6 +99,8 @@ const RIDE: Activity = {
   provider: "wahoo",
 };
 
+const SENSORS: ActivitySeriesName[] = ["heartRate", "cadence", "power", "aheadOfPrediction"];
+
 /** A track as the query hands it over, with or without altitudes. */
 function track(withAltitude = true): ActivityTrack {
   const positions: Position[] = withAltitude
@@ -112,7 +115,12 @@ function track(withAltitude = true): ActivityTrack {
         [8.6, 49.2],
       ];
 
-  return { bbox: [8.4, 49, 8.6, 49.2], coordinates: positions, state: "stored" };
+  return {
+    bbox: [8.4, 49, 8.6, 49.2],
+    coordinates: positions,
+    state: "stored",
+    availableSeries: SENSORS,
+  };
 }
 
 /** A track whose barometer had not settled for the first two samples. */
@@ -439,6 +447,15 @@ describe("one ride's page", () => {
     expect(Math.max(...readings)).toBeGreaterThan(0);
   });
 
+  it("offers no chip for a series the ride does not hold", () => {
+    show({ ...track(), availableSeries: ["heartRate"] });
+
+    expect(screen.getByRole("button", { name: "Heart rate" })).toBeInTheDocument();
+    for (const name of [/^Power/, /Target power/, /Temperature/, /Estimated power/]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    }
+  });
+
   it("puts the series away again when its chip is pressed a second time", async () => {
     show(track(), RIDE.id, [120, 148, 130]);
 
@@ -449,8 +466,8 @@ describe("one ride's page", () => {
     expect(drawn.series).toEqual([]);
   });
 
-  // The endpoint answers 404 for a series the ride never carried, and that is
-  // the only failure that may read as "not recorded".
+  // A series the track named and the endpoint then answers 404 for: the only
+  // failure that may read as "not recorded".
   it("says a series the ride never recorded is not there", async () => {
     vi.stubGlobal(
       "fetch",
