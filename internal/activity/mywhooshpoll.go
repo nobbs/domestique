@@ -210,42 +210,37 @@ func (p *MyWhooshPoller) read(ctx context.Context, targetID string, account *myW
 	return result, nil
 }
 
-// storeNew stores every listed ride the target does not hold, stopping at the
-// first page that held nothing new.
+// storeNew stores every listed ride the target does not hold, oldest first. A
+// recent ride without a file is left for a later poll.
 func (p *MyWhooshPoller) storeNew(ctx context.Context, targetID string, account *myWhooshAccount) (stored int, err error) {
-	ids, err := p.store.KnownActivityIDs(ctx, targetID, ProviderMyWhoosh)
-	if err != nil {
-		return 0, errRideState
-	}
-	known := identities(ids, nil)
-	for number := 1; number <= MyWhooshPagesPerPoll; number++ {
-		var page MyWhooshPage
-		if err := account.do(ctx, func(session rider.MyWhooshSession) (err error) {
-			page, err = p.source.ListActivities(ctx, session, number, MyWhooshListingPageSize)
+	fresh, err := p.rides.unstored(ctx, targetID, MyWhooshPagesPerPoll,
+		func(ctx context.Context, number int) ([]Listing, bool, error) {
+			var page MyWhooshPage
+			if listErr := account.do(ctx, func(session rider.MyWhooshSession) (err error) {
+				page, err = p.source.ListActivities(ctx, session, number+1, MyWhooshListingPageSize)
 
-			return err //nolint:wrapcheck // Classified by ProblemOf.
-		}); err != nil {
+				return err //nolint:wrapcheck // Classified by ProblemOf.
+			}); listErr != nil {
+				return nil, false, listErr
+			}
+			listings := make([]Listing, 0, len(page.Rides))
+			for index := range page.Rides {
+				ride := &page.Rides[index]
+				if ride.HasFile || p.now().Sub(ride.Listing.Starts) >= myWhooshFileWait {
+					listings = append(listings, ride.Listing)
+				}
+			}
+
+			return listings, page.Last, nil
+		})
+	if err != nil {
+		return 0, err
+	}
+	for _, listing := range fresh {
+		if err := p.rides.keep(ctx, targetID, listing); err != nil {
 			return stored, err
 		}
-		fresh := 0
-		for index := range page.Rides {
-			listing := page.Rides[index].Listing
-			if _, seen := known[listing.ID]; seen || listing.Summary == nil {
-				continue
-			}
-			fresh++
-			if !page.Rides[index].HasFile && p.now().Sub(listing.Starts) < myWhooshFileWait {
-				continue
-			}
-			if p.rides.keep(ctx, targetID, listing) != nil {
-				return stored, errRideState
-			}
-			stored++
-			known[listing.ID] = struct{}{}
-		}
-		if page.Last || (len(page.Rides) > 0 && fresh == 0) {
-			break
-		}
+		stored++
 	}
 
 	return stored, nil

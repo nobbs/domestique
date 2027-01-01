@@ -158,11 +158,8 @@ func (c *Client) SignIn(ctx context.Context, deviceID string, email, password []
 	if err != nil {
 		return Session{}, err
 	}
-	var answer grantAnswer
-	if err := c.doJSON(request, &answer); err != nil {
-		return Session{}, err
-	}
-	if err := answer.refusal(); err != nil {
+	answer, err := c.grant(request)
+	if err != nil {
 		return Session{}, err
 	}
 	if answer.AccessToken == "" || answer.WhooshID == "" {
@@ -183,12 +180,13 @@ func (c *Client) Refresh(ctx context.Context, session Session) (Session, error) 
 	if err != nil {
 		return Session{}, err
 	}
-	var answer grantAnswer
-	if err := c.doJSON(request, &answer); err != nil {
-		return Session{}, err
-	}
-	if answer.Success != nil && !*answer.Success {
+	answer, err := c.grant(request)
+	// Whatever a refresh was refused for, only a sign-in can say what to do.
+	if errors.Is(err, ErrSessionBusy) || errors.Is(err, ErrDeviceApproval) {
 		return Session{}, fmt.Errorf("%w: refresh", ErrUnauthorized)
+	}
+	if err != nil {
+		return Session{}, err
 	}
 	if answer.AccessToken == "" {
 		return Session{}, fmt.Errorf("%w: refresh carried no session", ErrUnexpected)
@@ -218,12 +216,36 @@ type grantAnswer struct {
 	LoginType int `json:"LoginType"`
 }
 
-// refusal names why a sign-in was refused, nil when it was not. The message is
-// only matched, never carried into an error.
-func (a *grantAnswer) refusal() error {
-	if a.Success == nil || *a.Success {
-		return nil
+// grant sends a sign-in or refresh. A refusal may come under any HTTP status, so
+// the body is read first; a client error it does not explain is a refusal too,
+// since repeating it unchanged would only send the password again.
+func (c *Client) grant(request *http.Request) (*grantAnswer, error) {
+	status, body, err := c.read(request)
+	if err != nil {
+		return nil, err
 	}
+	var answer grantAnswer
+	decodeErr := json.Unmarshal(body, &answer)
+	refused := answer.Success != nil && !*answer.Success
+	switch {
+	case status == http.StatusOK && decodeErr != nil:
+		return nil, fmt.Errorf("%w: response had another shape", ErrUnexpected)
+	case status == http.StatusOK && !refused:
+		return &answer, nil
+	}
+	reason := answer.refusal()
+	isClientError := status >= http.StatusBadRequest && status < http.StatusInternalServerError &&
+		status != http.StatusTooManyRequests
+	if status == http.StatusOK || isClientError || !errors.Is(reason, ErrUnauthorized) {
+		return nil, fmt.Errorf("%w: HTTP %d", reason, status)
+	}
+
+	return nil, classifyStatus(status)
+}
+
+// refusal names why a sign-in was refused. The message is only matched, never
+// carried into an error.
+func (a *grantAnswer) refusal() error {
 	message := strings.ToLower(a.Message)
 	switch {
 	case a.LoginType == loginTypeBusy || strings.Contains(message, "already logged in"):
@@ -231,7 +253,7 @@ func (a *grantAnswer) refusal() error {
 	case a.LoginType == loginTypeApproval || strings.Contains(message, "device trust"):
 		return ErrDeviceApproval
 	default:
-		return fmt.Errorf("%w: sign-in", ErrUnauthorized)
+		return ErrUnauthorized
 	}
 }
 
@@ -347,28 +369,41 @@ func (c *Client) call(ctx context.Context, path string, body any, session Sessio
 	return nil
 }
 
-func (c *Client) doJSON(request *http.Request, output any) (err error) {
-	response, err := c.do(request)
+func (c *Client) doJSON(request *http.Request, output any) error {
+	status, body, err := c.read(request)
 	if err != nil {
 		return err
 	}
-	defer func() { err = errors.Join(err, response.Body.Close()) }()
-
-	if response.StatusCode != http.StatusOK {
-		return classifyStatus(response.StatusCode)
-	}
-	body, readErr := io.ReadAll(io.LimitReader(response.Body, maximumBodyBytes+1))
-	if readErr != nil {
-		return errors.New("mywhoosh: response could not be read")
-	}
-	if len(body) > maximumBodyBytes {
-		return fmt.Errorf("%w: response exceeded the size limit", ErrUnexpected)
+	if status != http.StatusOK {
+		return classifyStatus(status)
 	}
 	if err := json.Unmarshal(body, output); err != nil {
 		return fmt.Errorf("%w: response had another shape", ErrUnexpected)
 	}
 
 	return nil
+}
+
+// read sends a request and reads its bounded answer, whatever its status.
+func (c *Client) read(request *http.Request) (status int, body []byte, err error) {
+	response, err := c.do(request)
+	if err != nil {
+		return 0, nil, err
+	}
+	defer func() { err = errors.Join(err, response.Body.Close()) }()
+
+	body, readErr := io.ReadAll(io.LimitReader(response.Body, maximumBodyBytes+1))
+	switch {
+	case response.StatusCode != http.StatusOK && (readErr != nil || len(body) > maximumBodyBytes):
+		// The status alone still says enough.
+		return response.StatusCode, nil, nil
+	case readErr != nil:
+		return 0, nil, errors.New("mywhoosh: response could not be read")
+	case len(body) > maximumBodyBytes:
+		return 0, nil, fmt.Errorf("%w: response exceeded the size limit", ErrUnexpected)
+	}
+
+	return response.StatusCode, body, nil
 }
 
 // do sends a request. A *url.Error carries the URL, signature included, so only

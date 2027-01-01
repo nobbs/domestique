@@ -367,7 +367,8 @@ passes follow it.
 
 `zwift:poll` reads the same rows from a rider's own Zwift account, under the
 same exclusivity: it stores the indoor rides that account recorded and removes
-the head unit's copy of each, which is the one place a poll removes an activity
+the head unit's copy of each once it holds the platform's own samples, which is
+the one place a poll removes an activity
 ([service.md](service.md)). A rider who has entered no Zwift credentials is
 skipped rather than failed — most riders have none, and there is nothing there
 to read — and a refused sign-in is reported as an authorization failure without

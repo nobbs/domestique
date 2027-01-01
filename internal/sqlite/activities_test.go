@@ -1329,6 +1329,44 @@ func TestIndoorRideStartsHoldsMyWhooshRides(t *testing.T) {
 	assert.Equal(t, []time.Time{activityNow()}, starts)
 }
 
+// One ride is listed once: the head unit's recording until the platform's own
+// samples are stored, and it stays if they never can be.
+func TestAnIndoorRideStandsBackWhileOnlyItsCopyHasSamples(t *testing.T) {
+	t.Parallel()
+	store := openTestStore(t, testKey(1))
+	require.NoError(t, store.EnsureTargetOwner(t.Context(), "rider-a"), "EnsureTargetOwner()")
+	require.NoError(t, storeZwiftActivity(t, store, "rider-a", 7, activityNow().Add(30*time.Second)), "StoreActivity()")
+	listed := func() (ids []int64) {
+		stored, err := store.ActivitiesBetween(
+			t.Context(), "rider-a", activityNow().Add(-time.Hour), activityNow().Add(time.Hour), 10)
+		require.NoError(t, err, "ActivitiesBetween()")
+		for index := range stored {
+			ids = append(ids, stored[index].ID)
+		}
+
+		return ids
+	}
+	assert.Equal(t, []int64{7}, listed(), "without a copy it is listed at once")
+	pending, err := store.ActivitiesAwaitingRecords(
+		t.Context(), "rider-a", activity.ProviderZwift, activity.RecordsVersion, 1)
+	require.NoError(t, err, "ActivitiesAwaitingRecords()")
+	require.Len(t, pending, 1)
+	assert.Equal(t, activityNow().Add(30*time.Second), pending[0].StartedAt, "where its copy is looked for")
+
+	require.NoError(t, storeIndoorWahooActivity(t, store, "rider-a", 1), "StoreActivity()")
+	assert.Equal(t, []int64{1}, listed())
+
+	require.NoError(t, store.MarkActivityUnreadable(t.Context(), "rider-a", 7), "MarkActivityUnreadable()")
+	assert.Equal(t, []int64{1}, listed())
+	starts, err := store.IndoorRideStarts(t.Context(), "rider-a")
+	require.NoError(t, err, "IndoorRideStarts()")
+	assert.Empty(t, starts, "the Wahoo poll would pass over the only readable recording")
+
+	require.NoError(t, store.StoreActivityRecords(t.Context(), "rider-a", 7, activity.FIT{}, activity.RecordsVersion),
+		"StoreActivityRecords()")
+	assert.Equal(t, []int64{7, 1}, listed(), "a ride with samples is always listed")
+}
+
 func TestHoldsRefusedRideFindsOnlyARecentRefusal(t *testing.T) {
 	t.Parallel()
 	store := openTestStore(t, testKey(1))

@@ -8,6 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/muktihari/fit/profile/filedef"
+	"github.com/muktihari/fit/profile/mesgdef"
+	"github.com/muktihari/fit/profile/typedef"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -29,6 +32,8 @@ type fakeZwiftSource struct {
 	// would carry; an id absent from it is a document that named nothing.
 	workouts      map[int64]Workout
 	workoutsAsked []int64
+	// listErrFrom is the first page listErr answers.
+	listErrFrom int
 	// ftpWatts and ftpOK are what FunctionalThresholdPowerWatts reports; unset by
 	// default, the way an account with no positive Zwift FTP reads.
 	ftpWatts float64
@@ -45,10 +50,10 @@ func (s *fakeZwiftSource) SignIn(_ context.Context, email, password []byte) (Zwi
 }
 
 func (s *fakeZwiftSource) ListActivities(_ context.Context, start, limit int) ([]Listing, int, error) {
-	if s.listErr != nil {
+	page := start / limit
+	if s.listErr != nil && page >= s.listErrFrom {
 		return nil, 0, s.listErr
 	}
-	page := start / limit
 	if page >= len(s.pages) {
 		return nil, 0, nil
 	}
@@ -172,7 +177,7 @@ func (s *fakeZwiftStore) StoreActivity(
 	}
 	s.stored = append(s.stored, storedActivity{listing: listing, summary: summary, now: now})
 	s.known = append(s.known, listing.ID)
-	s.pending = append(s.pending, PendingActivity{ID: listing.ID, Summary: summary})
+	s.pending = append(s.pending, PendingActivity{ID: listing.ID, StartedAt: listing.Starts, Summary: summary})
 
 	return nil
 }
@@ -479,8 +484,8 @@ func TestZwiftPollMarksAnUndecodableFileAndCarriesOn(t *testing.T) {
 
 	assert.Equal(t, Polled, result.Outcome)
 	assert.Equal(t, 2, result.RecordsUnreadable, "both files were unreadable")
-	assert.Equal(t, []int64{1, 2}, store.unreadable, "the rides marked unreadable")
-	assert.Equal(t, []int64{1, 2}, source.downloaded, "the second file was still asked for")
+	assert.ElementsMatch(t, []int64{1, 2}, store.unreadable, "the rides marked unreadable")
+	assert.ElementsMatch(t, []int64{1, 2}, source.downloaded, "the second file was still asked for")
 }
 
 // A download refused for the connection's sake stops the poll: the next one
@@ -512,6 +517,59 @@ func TestZwiftPollRemovesTheTrainerCopyOfARideItStores(t *testing.T) {
 	require.Equal(t, Polled, result.Outcome)
 	assert.Equal(t, []time.Time{at(0)}, store.deleted, "the start the copy was looked for at")
 	require.Len(t, store.stored, 1, "the Zwift ride was stored")
+}
+
+// Until the platform's own file is read, the head unit's recording is the only one.
+func TestZwiftPollKeepsTheTrainerCopyWithoutAReadableFile(t *testing.T) {
+	t.Parallel()
+	file := &filedef.Activity{}
+	file.FileId.SetType(typedef.FileActivity)
+	file.Sessions = append(file.Sessions, mesgdef.NewSession(nil).SetTimestamp(pollNow()))
+	sampleless := encode(t, file)
+	for name, source := range map[string]*fakeZwiftSource{
+		"undecodable":     {fit: []byte("not a fit file")},
+		"refused":         {downloadErr: errUnreadable},
+		"names no file":   {downloadErr: ErrNoActivityFile},
+		"failed download": {downloadErr: errUpstream},
+		"no samples":      {fit: sampleless},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			store := newFakeZwiftStore()
+			source.pages = [][]Listing{{zwiftListing(1, at(0))}}
+			newTestZwiftPoller(t, source, store).Poll(t.Context(), "rider-a")
+			require.Len(t, store.stored, 1)
+			assert.Empty(t, store.deleted, "the head unit's copy went")
+			assert.Empty(t, store.records)
+		})
+	}
+}
+
+// Rides a cut-short run left behind must still be found: a poll stops at the
+// first ride it already holds.
+func TestZwiftPollLeavesNoGapWhenItIsCutShort(t *testing.T) {
+	t.Parallel()
+	pages := [][]Listing{{zwiftListing(3, at(0)), zwiftListing(2, at(-60))}, {zwiftListing(1, at(-90))}}
+	for name, cut := range map[string]struct {
+		breaks func(*fakeZwiftSource)
+		stored int
+	}{
+		"listing": {breaks: func(s *fakeZwiftSource) { s.listErr, s.listErrFrom = errUpstream, 1 }},
+		"ride":    {breaks: func(s *fakeZwiftSource) { s.workoutErr = errUpstream }, stored: 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			store := newFakeZwiftStore()
+			source := &fakeZwiftSource{fit: testFIT(t), pages: pages}
+			cut.breaks(source)
+			assert.Equal(t, FailureUpstream, newTestZwiftPoller(t, source, store).Poll(t.Context(), "rider-a").Failure)
+			assert.Len(t, store.stored, cut.stored)
+
+			source.listErr, source.workoutErr = nil, nil
+			assert.Equal(t, Polled, newTestZwiftPoller(t, source, store).Poll(t.Context(), "rider-a").Outcome)
+			assert.ElementsMatch(t, []int64{1, 2, 3}, store.known)
+		})
+	}
 }
 
 func TestZwiftPollReportsUnreadableState(t *testing.T) {

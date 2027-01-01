@@ -9,8 +9,8 @@ import (
 )
 
 // ZwiftPagesPerPoll bounds how far back into a rider's history one poll reads.
-// The listing is newest first and a poll stops at the first page holding
-// nothing new, so this only bounds the first read of a long history.
+// The listing is newest first and a poll stops at the first page holding a ride
+// already stored, so this only bounds the first read of a long history.
 const ZwiftPagesPerPoll = 5
 
 // ZwiftListingPageSize is how many activities one listing request asks for.
@@ -161,41 +161,25 @@ func (p *ZwiftPoller) Poll(ctx context.Context, targetID string) Result {
 	return result
 }
 
-// storeNew stores every listed ride the target does not hold, page by page from
-// the newest, stopping at the first page that held nothing new.
+// storeNew stores every listed ride the target does not hold, oldest first.
 func (p *ZwiftPoller) storeNew(ctx context.Context, targetID string, reader ZwiftReader) (stored int, failure Failure) {
-	ids, err := p.store.KnownActivityIDs(ctx, targetID, ProviderZwift)
-	if err != nil {
+	fresh, err := p.rides.unstored(ctx, targetID, ZwiftPagesPerPoll,
+		func(ctx context.Context, page int) ([]Listing, bool, error) {
+			listings, held, listErr := reader.ListActivities(ctx, page*ZwiftListingPageSize, ZwiftListingPageSize)
+
+			return listings, held == 0, listErr //nolint:wrapcheck // Classified by classify.
+		})
+	switch {
+	case errors.Is(err, errRideState):
 		return 0, FailureState
+	case err != nil:
+		return 0, p.classify(targetID, err)
 	}
-	known := identities(ids, nil)
-	for page := range ZwiftPagesPerPoll {
-		listings, held, listErr := reader.ListActivities(ctx, page*ZwiftListingPageSize, ZwiftListingPageSize)
-		if listErr != nil {
-			return stored, p.classify(targetID, listErr)
+	for _, listing := range fresh {
+		if failure := p.storeOne(ctx, targetID, listing, reader); failure != FailureNone {
+			return stored, failure
 		}
-		if held == 0 {
-			return stored, FailureNone
-		}
-		fresh := 0
-		for _, listing := range listings {
-			if _, seen := known[listing.ID]; seen || listing.Summary == nil {
-				continue
-			}
-			fresh++
-			if storeErr := p.storeOne(ctx, targetID, listing, reader); storeErr != FailureNone {
-				return stored, storeErr
-			}
-			stored++
-			// A ride the account adds mid-poll shifts the offsets, so a page may
-			// repeat one already stored this run.
-			known[listing.ID] = struct{}{}
-		}
-		// A page of nothing but runs narrows to no listing at all and says
-		// nothing about the rides behind it; only a page of known rides does.
-		if len(listings) > 0 && fresh == 0 {
-			return stored, FailureNone
-		}
+		stored++
 	}
 
 	return stored, FailureNone

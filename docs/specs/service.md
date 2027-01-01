@@ -1632,10 +1632,13 @@ between read the account's list again.
 
 A trainer ride recorded in Zwift or MyWhoosh is usually recorded a second time by the
 Wahoo-linked head unit. The two are one ride, and the platform's file is the one
-kept: it carries the power channel the trainer measured. A Zwift or MyWhoosh ride stored
-within a minute of a Wahoo ride's start removes that Wahoo ride and everything
-derived from it, and a later Wahoo poll passes over a listing whose start
-coincides with a stored ride of either rather than storing it again — before the
+kept: it carries the power channel the trainer measured. Once that file has been
+downloaded and decoded and holds samples, and not before, the Wahoo ride that
+started within a minute of it is removed with everything derived from it. Until
+then, and for good when the file cannot be read, the Wahoo ride stays and is the
+one the diary lists. A later Wahoo poll passes over a listing whose start
+coincides with a stored ride of either whose file is not unreadable, rather than
+storing it again — before the
 summary request, so the copy costs no Wahoo quota. This is the one place a poll
 removes an activity, and it removes the copy rather than the ride. A rider who
 deletes that ride later is given the Wahoo copy back by the next poll,
@@ -1697,6 +1700,11 @@ rider a ride belongs to does not change whose key answers: this is one
 deployment's operator paying for its riders, so the key is a static secret
 and not a rider credential.
 
+Both platforms list newest first. A poll reads back to the first page holding a
+ride already stored, five pages at most, and stores what is new oldest first,
+only once that whole stretch has been read. A poll cut short therefore leaves no
+gap behind a stored ride, and the next one carries on where it ended.
+
 The Zwift adapter stores the rider's own ride and nothing else. The activity
 document names other riders — who rode alongside, who gave a ride-on, a
 subgroup's results — and none of it is read into memory, persisted, logged or
@@ -1725,7 +1733,10 @@ it is the last resort:
   use and kept until the account is removed: MyWhoosh has the rider approve each
   device by email, and an account holds only a few.
 - After a refused sign-in, or one that waits for that approval, nothing is asked
-  until the rider saves or asks for another check.
+  until the rider saves or asks for another check. The reason is read from the
+  answer whatever its HTTP status, and a client error without one, except 429,
+  counts as refused: which codes MyWhoosh uses is not documented, and a refusal
+  taken for an outage would send the password again with every poll.
 
 What each check came to is kept for the account page as one of six words:
 `connected`, `refused`, `approval`, `busy` for another device being signed in,

@@ -21,9 +21,11 @@ var (
 
 // fakeMyWhooshSource accepts one access token at a time and records each call.
 type fakeMyWhooshSource struct {
-	signInErr   error
-	refreshErr  error
-	listErr     error
+	signInErr  error
+	refreshErr error
+	listErr    error
+	// pageErr answers every page after the first.
+	pageErr     error
 	downloadErr error
 	onSignIn    func()
 	// accepted is the access token listings and downloads accept.
@@ -73,6 +75,9 @@ func (s *fakeMyWhooshSource) ListActivities(
 	}
 	if session.AccessToken != s.accepted {
 		return MyWhooshPage{}, errUnauthorized
+	}
+	if s.pageErr != nil && page > 1 {
+		return MyWhooshPage{}, s.pageErr
 	}
 	if page > max(len(s.pages), 1) {
 		return MyWhooshPage{}, errChanged
@@ -311,9 +316,25 @@ func TestMyWhooshPollWaitsForAFile(t *testing.T) {
 	}
 	assert.Equal(t, Result{Outcome: Polled, Stored: 1, RecordsUnreadable: 1}, pollMyWhoosh(t, source, store))
 	assert.Equal(t, []int64{2}, store.unreadable, "only the ride a day old is stored without its file")
+	assert.Empty(t, store.deleted, "the head unit's copy is all there is of it")
 
 	source.pages, source.downloadErr, source.fit = [][]MyWhooshRide{{myWhooshRide(1, at(-60), true)}}, nil, testFIT(t)
 	assert.Equal(t, Result{Outcome: Polled, Stored: 1, RecordsStored: 1}, pollMyWhoosh(t, source, store))
+}
+
+func TestMyWhooshPollFinishesAnInterruptedFirstImport(t *testing.T) {
+	t.Parallel()
+	store := newMyWhooshStore()
+	source := &fakeMyWhooshSource{
+		issues: "one", accepted: "one", fit: testFIT(t), pageErr: errUpstream,
+		pages: [][]MyWhooshRide{
+			{myWhooshRide(3, at(-60), true), myWhooshRide(2, at(-900), true)}, {myWhooshRide(1, at(-9000), true)},
+		},
+	}
+	assert.Equal(t, FailureUpstream, pollMyWhoosh(t, source, store).Failure)
+
+	source.pageErr = nil
+	assert.Equal(t, Result{Outcome: Polled, Stored: 3, RecordsStored: 3}, pollMyWhoosh(t, source, store))
 }
 
 func TestMyWhooshPollTellsAMissingFileFromAFailedDownload(t *testing.T) {

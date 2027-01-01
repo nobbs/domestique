@@ -292,7 +292,7 @@ func (q *Queries) InsertActivityListing(ctx context.Context, arg InsertActivityL
 }
 
 const listActivitiesAwaitingRecords = `-- name: ListActivitiesAwaitingRecords :many
-SELECT workout_id, raw_summary_json
+SELECT workout_id, raw_summary_json, started_at_unix
 FROM activities
 WHERE target_slot = ?1
   AND provider = ?2
@@ -312,6 +312,7 @@ type ListActivitiesAwaitingRecordsParams struct {
 type ListActivitiesAwaitingRecordsRow struct {
 	WorkoutID      int64
 	RawSummaryJson []byte
+	StartedAtUnix  int64
 }
 
 func (q *Queries) ListActivitiesAwaitingRecords(ctx context.Context, arg ListActivitiesAwaitingRecordsParams) ([]ListActivitiesAwaitingRecordsRow, error) {
@@ -328,7 +329,7 @@ func (q *Queries) ListActivitiesAwaitingRecords(ctx context.Context, arg ListAct
 	items := []ListActivitiesAwaitingRecordsRow{}
 	for rows.Next() {
 		var i ListActivitiesAwaitingRecordsRow
-		if err := rows.Scan(&i.WorkoutID, &i.RawSummaryJson); err != nil {
+		if err := rows.Scan(&i.WorkoutID, &i.RawSummaryJson, &i.StartedAtUnix); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -346,9 +347,14 @@ const listActivitiesBetween = `-- name: ListActivitiesBetween :many
 SELECT workout_id, workout_type_id, workout_type_location_id, started_at_unix,
   distance_metres, moving_seconds, elapsed_seconds, ascent_metres, provider,
   workout_name, workout_hash, workout_completion
-FROM activities
-WHERE target_slot = ?1 AND started_at_unix >= ?2 AND started_at_unix < ?3
-ORDER BY started_at_unix DESC
+FROM activities AS ride
+WHERE ride.target_slot = ?1 AND ride.started_at_unix >= ?2 AND ride.started_at_unix < ?3
+  AND (ride.provider = 'wahoo' OR ride.records_state = 'stored' OR NOT EXISTS (
+    SELECT 1 FROM activities AS copy
+    WHERE copy.target_slot = ride.target_slot AND copy.provider = 'wahoo'
+      AND copy.started_at_unix BETWEEN ride.started_at_unix - 60 AND ride.started_at_unix + 60
+  ))
+ORDER BY ride.started_at_unix DESC
 LIMIT ?4
 `
 
@@ -374,6 +380,8 @@ type ListActivitiesBetweenRow struct {
 	WorkoutCompletion     sql.NullFloat64
 }
 
+// A Zwift or MyWhoosh ride whose samples are not stored stands back while the
+// head unit's copy of it is, within a minute of its start: they are one ride.
 func (q *Queries) ListActivitiesBetween(ctx context.Context, arg ListActivitiesBetweenParams) ([]ListActivitiesBetweenRow, error) {
 	rows, err := q.db.QueryContext(ctx, listActivitiesBetween,
 		arg.TargetSlot,
@@ -939,12 +947,13 @@ func (q *Queries) ListActivityTrack(ctx context.Context, arg ListActivityTrackPa
 
 const listIndoorRideStarts = `-- name: ListIndoorRideStarts :many
 SELECT started_at_unix FROM activities
-WHERE target_slot = ? AND provider IN ('zwift', 'mywhoosh')
+WHERE target_slot = ? AND provider IN ('zwift', 'mywhoosh') AND records_state <> 'unreadable'
 ORDER BY started_at_unix
 `
 
 // Zwift and MyWhoosh rides alone: a Wahoo listing starting within a minute of one
-// of these is the head unit's copy of that same indoor ride.
+// of these is the head unit's copy of that same indoor ride. One whose file could
+// not be read is left out, so the copy stays or comes back.
 func (q *Queries) ListIndoorRideStarts(ctx context.Context, targetSlot string) ([]int64, error) {
 	rows, err := q.db.QueryContext(ctx, listIndoorRideStarts, targetSlot)
 	if err != nil {

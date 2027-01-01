@@ -141,6 +141,51 @@ func TestSignInNamesWhyItWasRefused(t *testing.T) {
 	assert.ErrorContains(t, err, "are required", "a sign-in without a device id")
 }
 
+// The codes MyWhoosh refuses a sign-in with are not known, and one taken for an
+// outage would send the password again with every poll.
+func TestSignInIsRefusedUnderAnyStatus(t *testing.T) {
+	t.Parallel()
+	const busy, approval, refused = `{"LoginType":4}`, `{"Success":false,"Message":"Device trust"}`, `{"Success":false}`
+	type answer struct {
+		want   error
+		body   string
+		status int
+	}
+	tests := map[string]answer{
+		"busy 409":     {status: http.StatusConflict, body: busy, want: ErrSessionBusy},
+		"busy 500":     {status: http.StatusInternalServerError, body: busy, want: ErrSessionBusy},
+		"approval 403": {status: http.StatusForbidden, body: approval, want: ErrDeviceApproval},
+		"approval 423": {status: http.StatusLocked, body: approval, want: ErrDeviceApproval},
+	}
+	for _, status := range []int{400, 401, 403, 404, 409, 422, 423} {
+		tests[fmt.Sprint("refused ", status)] = answer{status: status, body: refused, want: ErrUnauthorized}
+		tests[fmt.Sprint("unexplained ", status)] = answer{status: status, body: `<html>`, want: ErrUnauthorized}
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			client, _ := testClient(t, func(writer http.ResponseWriter, _ *http.Request) {
+				writer.WriteHeader(test.status)
+				write(writer, test.body)
+			})
+			_, err := client.SignIn(t.Context(), testDevice, []byte("rider@example.test"), []byte("hunter2"))
+			require.ErrorIs(t, err, test.want)
+
+			_, err = client.Refresh(t.Context(), testSession())
+			assert.ErrorIs(t, err, ErrUnauthorized, "a refused refresh leads to a sign-in, whatever its reason")
+		})
+	}
+	for _, status := range []int{http.StatusTooManyRequests, http.StatusInternalServerError, http.StatusBadGateway} {
+		client, _ := testClient(t, func(writer http.ResponseWriter, _ *http.Request) {
+			writer.WriteHeader(status)
+			write(writer, refused)
+		})
+		_, err := client.SignIn(t.Context(), testDevice, []byte("rider@example.test"), []byte("hunter2"))
+		require.ErrorContains(t, err, fmt.Sprint(status))
+		assert.NotErrorIs(t, err, ErrUnauthorized, "overload says nothing about the password")
+	}
+}
+
 func TestRefreshRenewsWithoutAPassword(t *testing.T) {
 	t.Parallel()
 	client, _ := testClient(t, func(writer http.ResponseWriter, request *http.Request) {
