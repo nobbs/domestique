@@ -40,6 +40,19 @@ async function withPlaceSearch(page: Page): Promise<void> {
   await page.route("**/v1/places/**", (route) => route.fulfill({ status: 404, json: {} }));
 }
 
+/** Three waypoints, so the plan turns once, at the second. */
+async function placeCorner(page: Page): Promise<void> {
+  await settleMap(page);
+  const map = await box(mapRegion(page));
+  for (const [x, y] of [
+    [0.3, 0.6],
+    [0.6, 0.6],
+    [0.6, 0.4],
+  ] as const) {
+    await page.mouse.click(map.x + map.width * x, map.y + map.height * y);
+  }
+}
+
 /** Neither end of the route may stand under the bar that names it. */
 async function expectEndsClearOfBar(page: Page): Promise<void> {
   const bar = await box(page.locator("[data-slot=drawer-trigger]"));
@@ -142,15 +155,7 @@ test.describe("on a phone", () => {
     offlinePage: page,
   }) => {
     await page.goto("/plan");
-    await settleMap(page);
-    const map = await box(mapRegion(page));
-    for (const [x, y] of [
-      [0.3, 0.6],
-      [0.6, 0.6],
-      [0.6, 0.4],
-    ] as const) {
-      await page.mouse.click(map.x + map.width * x, map.y + map.height * y);
-    }
+    await placeCorner(page);
     await page.getByRole("button", { name: "Plan a route" }).click();
     await page.getByRole("button", { name: "Turn cues" }).click();
     await page.getByRole("button", { name: "Turns · 1" }).click();
@@ -165,15 +170,53 @@ test.describe("on a phone", () => {
     // Fails where the drawer still covers it.
     await card.getByRole("button", { name: "Close the turn preview" }).click({ trial: true });
     await expect(page.getByRole("list", { name: "Turns" })).toBeHidden();
+    await expect(card.locator(":focus")).toHaveCount(1);
 
     // On its side the phone is too low for the card to stand above the bar.
     await page.setViewportSize({ width: 812, height: 375 });
-    const turned = await box(card);
-    expect(turned.x + turned.width).toBeLessThanOrEqual(812 / 2);
-    expect(turned.x + turned.width).toBeLessThanOrEqual(
+    const end = async () => {
+      const { x, width } = await box(card);
+      return x + width;
+    };
+    await expect.poll(end).toBeLessThanOrEqual(812 / 2);
+    expect(await end()).toBeLessThanOrEqual(
       (await box(page.locator("[data-slot=drawer-trigger]"))).x,
     );
+
+    await card.getByRole("button", { name: "Close the turn preview" }).click();
+    await expect(page.getByRole("button", { name: "Plan a route" })).toBeFocused();
   });
+
+  for (const [width, height] of [
+    [852, 393],
+    [932, 430],
+  ] as const) {
+    test(`a turn stands clear of its card on a phone held sideways at ${width} px`, async ({
+      offlinePage: page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto("/plan");
+      await placeCorner(page);
+      await page.getByRole("button", { name: "Turn cues" }).click();
+      await page.getByRole("button", { name: "Turns · 1" }).click();
+      const row = page.getByRole("list", { name: "Turns" }).getByRole("button");
+      await row.click();
+
+      const card = page.getByRole("region", { name: "Turn preview" });
+      const turn = page.getByRole("img", { name: "Waypoint 2", exact: true });
+      const middle = async () => {
+        const map = await box(mapRegion(page));
+        return Math.round((await box(turn)).y + 12 - map.y - map.height / 2);
+      };
+      await expect.poll(middle).toBe(-40);
+      const spot = await box(turn);
+      expect(spot.y + spot.height).toBeLessThanOrEqual((await box(card)).y);
+
+      await card.getByRole("button", { name: "Close the turn preview" }).click();
+      await expect(page.getByRole("region", { name: "Planned route" })).toBeVisible();
+      await expect(row).toBeFocused();
+    });
+  }
 });
 
 test("the climbs table fits its dock on a laptop", async ({ offlinePage: page }) => {

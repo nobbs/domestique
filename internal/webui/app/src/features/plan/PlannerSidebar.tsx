@@ -430,7 +430,9 @@ export interface PlannerSidebarProps {
   turnsOpen?: boolean;
   onTurnsOpenChange?: (open: boolean) => void;
   selectedTurn?: number | null;
-  onSelectTurn?: (index: number) => void;
+  /** Whether they belong to an older route than the plan's. */
+  turnsStale?: boolean;
+  onSelectTurn?: (index: number, row: HTMLElement) => void;
   /** The waypoint last touched or hovered on the map. */
   focusId?: number | null;
   /** The waypoints `preview` was routed for; a row it no longer describes shows no distance. */
@@ -460,6 +462,7 @@ export function PlannerSidebar({
   turnsOpen = false,
   onTurnsOpenChange = () => {},
   selectedTurn = null,
+  turnsStale = false,
   onSelectTurn = () => {},
   focusId = null,
   routedFor,
@@ -665,7 +668,12 @@ export function PlannerSidebar({
             </div>
           ) : null}
           {turnsOpen ? (
-            <TurnList turns={turns} selected={selectedTurn} stale={stale} onSelect={onSelectTurn} />
+            <TurnList
+              turns={turns}
+              selected={selectedTurn}
+              stale={turnsStale}
+              onSelect={onSelectTurn}
+            />
           ) : null}
           {count === 0 ? (
             <p className="py-6 text-center text-[var(--ink-2)] text-sm">

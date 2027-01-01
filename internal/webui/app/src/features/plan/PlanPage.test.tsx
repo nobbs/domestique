@@ -16,7 +16,12 @@ const openedPlan = vi.hoisted(() => ({ value: {} }));
 const mapPoint = vi.hoisted(() => ({ value: { longitude: 8, latitude: 49 } }));
 const narrowViewport = vi.hoisted(() => ({ value: false }));
 const routeOverlay = vi.hoisted(() => vi.fn());
-const camera = vi.hoisted(() => ({ easeTo: vi.fn(), fitBounds: vi.fn() }));
+const camera = vi.hoisted(() => ({
+  easeTo: vi.fn(),
+  fitBounds: vi.fn(),
+  resize: vi.fn(),
+  getContainer: () => ({ clientWidth: 800, clientHeight: 600 }),
+}));
 // Keyed by "longitude,latitude" as last rendered, so a test can drive a
 // marker's drag without a real pointer gesture on a mocked map.
 const markerDragHandlers = vi.hoisted(
@@ -2714,7 +2719,7 @@ describe("the turn preview", () => {
   };
   const rerouted = [turn("Left onto Station Road", 500, 8.007)];
 
-  async function openPlan(cues = true) {
+  async function openPlan(cues = true, turns = storedPlan.turns) {
     preview.mockImplementation(
       (_variables: unknown, callbacks: { onSuccess: (value: unknown) => void }) =>
         callbacks.onSuccess({
@@ -2726,7 +2731,7 @@ describe("the turn preview", () => {
           },
         }),
     );
-    openedPlan.value = { data: { data: { ...storedPlan, cues } } };
+    openedPlan.value = { data: { data: { ...storedPlan, cues, turns } } };
     renderPage("/plan/4");
     await act(async () => {});
     act(() => vi.advanceTimersByTime(300));
@@ -2794,6 +2799,81 @@ describe("the turn preview", () => {
     expect(screen.getByRole("button", { name: "Undo" })).toBeEnabled();
   });
 
+  it("keeps the card of a route's only turn open without a slider to move", async () => {
+    await openPlan(true, [turn("Left onto Mill Lane", 730, 8.01)]);
+    openTurns();
+    fireEvent.click(screen.getByRole("button", { name: /Mill Lane/ }));
+    const card = screen.getByRole("region", { name: "Turn preview" });
+    expect(within(card).queryByRole("slider")).not.toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(card).not.toBeInTheDocument();
+    expect(camera.fitBounds).toHaveBeenCalledOnce();
+  });
+
+  it("numbers the slider as the card does", async () => {
+    await openPlan();
+    openTurns();
+    fireEvent.click(screen.getByRole("button", { name: /Mill Lane/ }));
+    const slider = screen.getByRole("slider", { name: "Turn" });
+    expect(slider).toHaveValue("1");
+
+    fireEvent.change(slider, { target: { value: "2" } });
+    expect(slider).toHaveValue("2");
+    expect(screen.getByRole("region", { name: "Turn preview" })).toHaveTextContent(
+      "Left onto High Street",
+    );
+  });
+
+  it("gives the keyboard back to the turn's row when the card closes", async () => {
+    await openPlan();
+    openTurns();
+    const row = screen.getByRole("button", { name: /Mill Lane/ });
+    fireEvent.click(row);
+    const close = screen.getByRole("button", { name: "Close the turn preview" });
+    close.focus();
+    fireEvent.click(close);
+    expect(row).toHaveFocus();
+  });
+
+  it("holds the route's messages back while a card is open", async () => {
+    await openPlan();
+    openTurns();
+    fireEvent.click(screen.getByRole("button", { name: "Reverse" }));
+    act(() => vi.advanceTimersByTime(300));
+    expect(screen.getByText(/route updated/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Station Road/ }));
+    expect(screen.getByRole("region", { name: "Turn preview" })).toBeInTheDocument();
+    expect(screen.queryByText(/route updated/)).not.toBeInTheDocument();
+  });
+
+  it("opens no turn of a route being calculated again", async () => {
+    await openPlan();
+    openTurns();
+    fireEvent.click(screen.getByRole("button", { name: "Reverse" }));
+    fireEvent.click(screen.getAllByRole("button", { name: /Lane|Street|Road/ })[0] as HTMLElement);
+    expect(screen.queryByRole("region", { name: "Turn preview" })).not.toBeInTheDocument();
+  });
+
+  it("gives up the strip for the card on a low, wide screen", async () => {
+    const restore = window.matchMedia;
+    window.matchMedia = (query: string) =>
+      ({ ...restore(query), matches: query.includes("max-height") }) as MediaQueryList;
+    try {
+      await openPlan();
+      openTurns();
+      const strip = () => screen.queryByRole("region", { name: "Planned route" });
+      expect(strip()).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: /Mill Lane/ }));
+      expect(strip()).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Close the turn preview" }));
+      expect(strip()).toBeInTheDocument();
+    } finally {
+      window.matchMedia = restore;
+    }
+  });
+
   it("closes the card when the route changes or the cues are switched off", async () => {
     await openPlan();
     openTurns();
@@ -2801,7 +2881,7 @@ describe("the turn preview", () => {
     fireEvent.click(screen.getByRole("button", { name: /Mill Lane/ }));
     fireEvent.click(screen.getByRole("button", { name: "Reverse" }));
     expect(card()).not.toBeInTheDocument();
-    expect(camera.fitBounds).not.toHaveBeenCalled();
+    expect(camera.fitBounds).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
 
     fireEvent.click(screen.getByRole("button", { name: /Mill Lane/ }));
@@ -2809,6 +2889,6 @@ describe("the turn preview", () => {
     fireEvent.click(screen.getByRole("button", { name: "Turn cues" }));
     expect(card()).not.toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Turns" })).not.toBeInTheDocument();
-    expect(camera.fitBounds).toHaveBeenCalledOnce();
+    expect(camera.fitBounds).toHaveBeenCalledTimes(2);
   });
 });

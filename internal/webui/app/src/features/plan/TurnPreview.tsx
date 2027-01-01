@@ -18,13 +18,14 @@ import {
   IconX,
   type TablerIcon,
 } from "@tabler/icons-react";
-import { useEffect, useMemo, useRef } from "react";
+import { type Ref, useEffect, useMemo, useRef } from "react";
 import { Layer, Marker, Source, useMap } from "react-map-gl/maplibre";
 import type { PlanTurn, Position } from "../../api/types";
 import { Button } from "../../components/Button";
 import { Slider } from "../../components/Slider";
 import { formatDistance } from "../../lib/format";
 import { usePrefersReducedMotion } from "../../lib/mediaQuery";
+import { framePadding, NO_INSETS } from "../../lib/overlayInsets";
 import { rangeBounds } from "../../lib/profile";
 import { useThemeColour } from "../../lib/themeColour";
 import { cn } from "../../lib/utils";
@@ -69,9 +70,9 @@ export function TurnList({
 }: {
   turns: readonly PlanTurn[];
   selected: number | null;
-  /** Whether they belong to an older route than the one being calculated. */
+  /** Whether they belong to an older route than the plan's, which leaves none to show. */
   stale?: boolean;
-  onSelect: (index: number) => void;
+  onSelect: (index: number, row: HTMLButtonElement) => void;
 }) {
   const current = useRef<HTMLButtonElement>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the row to scroll to is the newly selected one.
@@ -82,7 +83,7 @@ export function TurnList({
   return (
     <ol
       aria-label="Turns"
-      className={cn("flex flex-col pb-2 transition-opacity", stale && "opacity-40")}
+      className={cn("flex flex-col pb-2 transition-opacity", stale && "opacity-40 delay-200")}
     >
       {turns.map((turn, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: a turn is its place in the ride.
@@ -91,7 +92,9 @@ export function TurnList({
             ref={index === selected ? current : undefined}
             type="button"
             aria-pressed={index === selected}
-            onClick={() => onSelect(index)}
+            // Not `disabled`, which would drop the focus of the press before.
+            aria-disabled={stale}
+            onClick={stale ? undefined : (event) => onSelect(index, event.currentTarget)}
             className={cn(
               "flex min-h-11 w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left text-sm",
               index === selected
@@ -119,11 +122,13 @@ export function TurnCard({
   index,
   onSelect,
   onClose,
+  ref,
 }: {
   turns: readonly PlanTurn[];
   index: number;
   onSelect: (index: number) => void;
   onClose: () => void;
+  ref?: Ref<HTMLElement>;
 }) {
   const turn = turns[index];
   if (!turn) {
@@ -133,8 +138,10 @@ export function TurnCard({
 
   return (
     <section
+      ref={ref}
+      tabIndex={-1}
       aria-label="Turn preview"
-      className="flex flex-col gap-2 rounded-2xl bg-[var(--panel)] p-3 shadow-[var(--shadow)] ring-1 ring-[var(--rule)] ring-inset"
+      className="flex outline-none flex-col gap-2 rounded-2xl bg-[var(--panel)] p-3 shadow-[var(--shadow)] ring-1 ring-[var(--rule)] ring-inset"
     >
       <div className="flex items-center gap-3">
         <span className="grid size-14 shrink-0 place-items-center rounded-xl bg-[var(--accent)] text-white">
@@ -157,32 +164,36 @@ export function TurnCard({
           onClick={onClose}
         />
       </div>
-      <div className="flex items-center gap-2">
-        <Button
-          variant="outline"
-          icon={<IconChevronLeft stroke={2} />}
-          aria-label="Previous turn"
-          disabled={index === 0}
-          onClick={() => onSelect(index - 1)}
-        />
-        <Slider
-          aria-label="Turn"
-          min={0}
-          max={Math.max(1, turns.length - 1)}
-          value={index}
-          onValueChange={(value) => onSelect(Array.isArray(value) ? (value[0] ?? 0) : value)}
-        />
-        <span className="shrink-0 text-[var(--ink-2)] text-xs tabular-nums">
-          {index + 1} / {turns.length}
-        </span>
-        <Button
-          variant="outline"
-          icon={<IconChevronRight stroke={2} />}
-          aria-label="Next turn"
-          disabled={index === turns.length - 1}
-          onClick={() => onSelect(index + 1)}
-        />
-      </div>
+      {turns.length > 1 ? (
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            icon={<IconChevronLeft stroke={2} />}
+            aria-label="Previous turn"
+            disabled={index === 0}
+            onClick={() => onSelect(index - 1)}
+          />
+          <Slider
+            aria-label="Turn"
+            min={1}
+            max={turns.length}
+            value={index + 1}
+            onValueChange={(value) =>
+              onSelect((Array.isArray(value) ? (value[0] ?? 1) : value) - 1)
+            }
+          />
+          <span className="shrink-0 text-[var(--ink-2)] text-xs tabular-nums">
+            {index + 1} / {turns.length}
+          </span>
+          <Button
+            variant="outline"
+            icon={<IconChevronRight stroke={2} />}
+            aria-label="Next turn"
+            disabled={index === turns.length - 1}
+            onClick={() => onSelect(index + 1)}
+          />
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -227,9 +238,12 @@ export function TurnCamera({
     framed.current = left;
     const bounds = rangeBounds(line, { startIndex: 0, endIndex: line.length - 1 });
     if (bounds) {
+      const { clientWidth, clientHeight } = map.getContainer();
+      // The strip under the map may have come back with this very render.
+      map.resize();
       map.fitBounds([bounds[0], bounds[1], bounds[2], bounds[3]], {
         bearing: 0,
-        padding: 56,
+        padding: framePadding(56, NO_INSETS, clientWidth, clientHeight),
         duration,
         linear: true,
       });
