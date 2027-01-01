@@ -699,9 +699,12 @@ The read-only JSON surface is small:
   no world, so the line itself is laid over each of them, first where that world
   is and then moved without being turned, because some rides are recorded
   hundreds of kilometres from the rest of theirs. Roads are served where the
-  ride is at least 4 km long and half of it runs within 16 m of a road; one that
-  had to be moved must also fit its world 1.8 times better than any other. A ride
-  that fits none carries no roads. The roads are a small table kept in this
+  ride is at least 4 km long and half of it runs within 16 m of a road. A ride
+  that had to be moved must also touch at least 50 different squares of 100 m,
+  because laps of a short road fit some road in most worlds, and its median
+  distance to the roads must be 1.8 times and 10 m smaller than at any other
+  position, in another world or more than 300 m away in its own. A ride that fits
+  none carries no roads, because wrong ones would be worse. The roads are a small table kept in this
   repository, copied from the Bilifit project under its licence, and coarse: about
   one point every 300 m.
 - `GET /v1/zwift/worlds/{worldId}/map` returns one Zwift world's published map

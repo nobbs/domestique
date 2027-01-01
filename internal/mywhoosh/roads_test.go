@@ -1,7 +1,9 @@
 package mywhoosh
 
 import (
+	"encoding/json"
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -43,6 +45,17 @@ func rideAlong(t *testing.T, roads *Roads, world string, east, north float64) []
 	t.Fatalf("no world %q", world)
 
 	return nil
+}
+
+// drawn is a made-up line of count positions, at a number of metres from origin.
+func drawn(origin LonLat, count int, at func(share float64) point) []LonLat {
+	line := make([]LonLat, count)
+	for step := range line {
+		p := at(float64(step) / float64(count-1))
+		line[step] = LonLat{origin[0] + p.x/degreeOfLongitude(origin[1]), origin[1] + p.y/metresPerDegree}
+	}
+
+	return line
 }
 
 // medianToRoads is how far the ride runs from the roads found under it.
@@ -89,16 +102,7 @@ func TestUnderFindsNoWorldForARideThatFitsNone(t *testing.T) {
 	require.NoError(t, err)
 
 	centre := LonLat{30, 10}
-	line := func(at func(share float64) point) (ride []LonLat) {
-		for step := range 1000 {
-			p := at(float64(step) / 999)
-			ride = append(ride, LonLat{
-				centre[0] + p.x/degreeOfLongitude(centre[1]), centre[1] + p.y/metresPerDegree,
-			})
-		}
-
-		return ride
-	}
+	line := func(at func(share float64) point) []LonLat { return drawn(centre, 1000, at) }
 	for name, ride := range map[string][]LonLat{
 		"nothing": nil,
 		"a stop":  {centre, centre},
@@ -114,6 +118,88 @@ func TestUnderFindsNoWorldForARideThatFitsNone(t *testing.T) {
 	} {
 		_, found := roads.Under(ride)
 		assert.False(t, found, name)
+	}
+}
+
+// Laps make a ride long without giving it a shape to know a world by.
+func TestUnderFindsNoWorldForLapsOfAShortRoad(t *testing.T) {
+	t.Parallel()
+	roads, err := NewRoads()
+	require.NoError(t, err)
+
+	for _, leg := range []float64{1000, 1500, 2000, 3000} {
+		for turn := range 24 {
+			sin, cos := math.Sincos(float64(turn) * math.Pi / 24)
+			ride := drawn(LonLat{30, 10}, 1000, func(share float64) point {
+				_, lap := math.Modf(share * 3)
+				along := leg * (1 - math.Abs(2*lap-1))
+
+				return point{along * cos, along * sin}
+			})
+			_, found := roads.Under(ride)
+			assert.False(t, found, "%.0f m legs, turned %d", leg, turn)
+		}
+	}
+}
+
+// snaking is a made-up road whose bends grow tighter, off by the given metres in its bends.
+func snaking(off float64) func(share float64) point {
+	return func(share float64) point {
+		return point{share * 8000, 900*math.Sin(25*share*share) + off*math.Sin(share*80)}
+	}
+}
+
+func worldsOf(t *testing.T, worlds map[string][][]LonLat) *Roads {
+	t.Helper()
+	type world struct {
+		Name  string     `json:"name"`
+		Roads [][]LonLat `json:"roads"`
+	}
+	var stored []world
+	for name, lines := range worlds {
+		stored = append(stored, world{name, lines})
+	}
+	document, err := json.Marshal(stored)
+	require.NoError(t, err)
+	roads, err := newRoads(document)
+	require.NoError(t, err)
+
+	return roads
+}
+
+func TestUnderFindsNoWorldWhereAnotherPositionFitsAboutAsWell(t *testing.T) {
+	t.Parallel()
+	ride := drawn(LonLat{30, 10}, 1000, snaking(0))
+	road := drawn(LonLat{50, 20}, 400, snaking(0))
+
+	_, found := worldsOf(t, map[string][][]LonLat{"One": {road}}).Under(ride)
+	assert.True(t, found, "a single road of its shape")
+
+	_, found = worldsOf(t, map[string][][]LonLat{
+		"One": {road}, "Two": {drawn(LonLat{50, 20}, 400, snaking(14))},
+	}).Under(ride)
+	assert.False(t, found, "a second world only a few metres farther off")
+
+	_, found = worldsOf(t, map[string][][]LonLat{
+		"One": {road, drawn(LonLat{50, 20.03}, 400, snaking(0))},
+	}).Under(ride)
+	assert.False(t, found, "the same shape twice in one world")
+}
+
+// MyWhoosh World and Endurance Climb share some ground.
+func TestUnderPrefersTheNearestOfTwoWorldsInPlace(t *testing.T) {
+	t.Parallel()
+	ride := drawn(LonLat{50, 20}, 1000, snaking(0))
+	worlds := worldsOf(t, map[string][][]LonLat{
+		"Near": {drawn(LonLat{50, 20}, 400, snaking(0))},
+		"Off":  {drawn(LonLat{50, 20}, 400, snaking(14))},
+	})
+	for range 2 {
+		under, found := worlds.Under(ride)
+		require.True(t, found)
+		assert.Equal(t, "Near", under.World)
+		slices.Reverse(worlds.worlds)
+		clear(worlds.fits)
 	}
 }
 

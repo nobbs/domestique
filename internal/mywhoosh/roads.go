@@ -1,6 +1,7 @@
 package mywhoosh
 
 import (
+	"cmp"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -29,10 +30,21 @@ const (
 	fitSamples      = 80
 	// minFitMetres keeps a short ride, which fits some road anywhere, out.
 	minFitMetres = 4_000
-	// maxFitMetres is the median distance to a road a fit may have, and
-	// minFitLead how many times farther off the next best world has to be.
+	// maxFitMetres is the median distance to a road a fit may have.
 	maxFitMetres = 16
-	minFitLead   = 1.8
+	// minFitLead and minFitGapMetres are how many times and how many metres
+	// farther off the next best position has to be for a moved ride.
+	minFitLead      = 1.8
+	minFitGapMetres = 10
+	// minFitSquares is how many squares of groundMetres a moved ride has to
+	// touch: laps of a short road are long, and fit some road in most worlds.
+	minFitSquares = 50
+	groundMetres  = 100
+	// apartMetres is how far apart two positions in one world are two answers.
+	// maxPositions are kept of each world, none farther off than roughMetres.
+	apartMetres  = 300
+	maxPositions = 12
+	roughMetres  = 150
 	// maxKeptFits bounds the remembered answers.
 	maxKeptFits = 256
 )
@@ -63,8 +75,8 @@ type roadWorld struct {
 
 // fitKey tells rides apart well enough to remember an answer by.
 type fitKey struct {
-	first, last LonLat
-	points      int
+	first, middle, last LonLat
+	points              int
 }
 
 // roadFit is the world a ride fits, and the position on its roads that lies at
@@ -111,7 +123,7 @@ func (r *Roads) Under(ride []LonLat) (under WorldRoads, found bool) {
 	if len(ride) < 2 {
 		return WorldRoads{}, false
 	}
-	key := fitKey{first: ride[0], last: ride[len(ride)-1], points: len(ride)}
+	key := fitKey{first: ride[0], middle: ride[len(ride)/2], last: ride[len(ride)-1], points: len(ride)}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	fit, known := r.fits[key]
@@ -139,48 +151,97 @@ func (r *Roads) Under(ride []LonLat) (under WorldRoads, found bool) {
 }
 
 // fit tries every world where its roads are, then every world moved, and keeps a
-// moved one only where it is clearly better than the next.
+// moved one only where it is clearly better than any other position.
 func (r *Roads) fit(ride []LonLat) roadFit {
 	none := roadFit{world: -1}
 	samples, metres := sampled(ride)
 	if metres < minFitMetres {
 		return none
 	}
+	// Two worlds share some ground, so the nearest roads win rather than the first.
+	inPlace, nearest := none, math.Inf(1)
 	for index := range r.worlds {
 		plane := planeOf(r.worlds[index].lines)
-		if plane.median(plane.points(samples), point{}) <= maxFitMetres {
-			return roadFit{world: index}
+		if median := plane.median(plane.points(samples), point{}); median <= maxFitMetres && median < nearest {
+			inPlace, nearest = roadFit{world: index}, median
 		}
 	}
-
-	best, next, fitted := math.Inf(1), math.Inf(1), none
-	for index := range r.worlds {
-		plane := planeOf(r.worlds[index].lines)
-		// Measured from the ride's own middle: a degree of longitude is shorter
-		// at another latitude, and the ride was drawn at its own.
-		centre := middle(samples)
-		points := localPoints(samples, centre)
-		shift := plane.search(points)
-		median := plane.median(points, shift)
-		if median >= best {
-			next = min(next, median)
-
-			continue
-		}
-		next, best = best, median
-		fitted = roadFit{world: index, from: plane.position(shift), to: centre}
+	if inPlace.world >= 0 {
+		return inPlace
 	}
-	if best > maxFitMetres || next < best*minFitLead {
+	if squares(ride) < minFitSquares {
 		return none
 	}
 
-	return fitted
+	// Measured from the ride's own middle: a degree of longitude is shorter at
+	// another latitude, and the ride was drawn at its own.
+	centre := middle(samples)
+	points := localPoints(samples, centre)
+	var found []placement
+	for index := range r.worlds {
+		plane := planeOf(r.worlds[index].lines)
+		for _, shift := range plane.search(points) {
+			found = append(found, placement{
+				world: index, shift: shift, median: plane.median(points, shift), at: plane.position(shift),
+			})
+		}
+	}
+	best, sure := clearest(found)
+	if !sure {
+		return none
+	}
+
+	return roadFit{world: best.world, from: best.at, to: centre}
+}
+
+// placement is one position a ride was tried at: a world, and the shift onto it.
+type placement struct {
+	at     LonLat
+	shift  point
+	median float64
+	world  int
+}
+
+// clearest is the placement nearest the roads. sure is false where it is not
+// near enough, or another world or another part of its own fits about as well.
+func clearest(found []placement) (best placement, sure bool) {
+	best.median = math.Inf(1)
+	for _, one := range found {
+		if one.median < best.median {
+			best = one
+		}
+	}
+	if best.median > maxFitMetres {
+		return placement{}, false
+	}
+	needed := max(best.median*minFitLead, best.median+minFitGapMetres)
+	for _, other := range found {
+		if other.median < needed && (other.world != best.world || other.shift.distance(best.shift) > apartMetres) {
+			return placement{}, false
+		}
+	}
+
+	return best, true
+}
+
+// squares counts the squares of the ground a ride touches, each once however
+// often it is ridden through.
+func squares(ride []LonLat) int {
+	type square struct{ x, y int }
+	seen := make(map[square]struct{})
+	for _, at := range localPoints(ride, ride[0]) {
+		seen[square{int(math.Floor(at.x / groundMetres)), int(math.Floor(at.y / groundMetres))}] = struct{}{}
+	}
+
+	return len(seen)
 }
 
 // point is a position in metres on one world's plane.
 type point struct{ x, y float64 }
 
 func (p point) plus(other point) point { return point{p.x + other.x, p.y + other.y} }
+
+func (p point) distance(other point) float64 { return math.Hypot(p.x-other.x, p.y-other.y) }
 
 type segment struct{ from, to point }
 
@@ -243,31 +304,40 @@ func (p *roadPlane) median(points []point, shift point) float64 {
 	return distances[len(distances)/2]
 }
 
-// search is the shift that brings the points nearest the roads on the whole: a
-// coarse pass over the whole world, then ever smaller steps around the best.
-func (p *roadPlane) search(points []point) point {
-	grid := p.grid()
-	best, cost := point{}, math.Inf(1)
-	try := func(shift point) {
-		if total := grid.total(points, shift, cost); total < cost {
-			best, cost = shift, total
-		}
+// search is the shifts that bring the points nearest the roads on the whole, no
+// two near each other: a coarse pass over the world, then ever smaller steps.
+func (p *roadPlane) search(points []point) []point {
+	type rough struct {
+		shift point
+		total float64
 	}
+	grid := p.grid()
+	limit := roughMetres * float64(len(points))
+	var passed []rough
 	for x := p.low.x; x <= p.high.x; x += shiftStepMetres {
 		for y := p.low.y; y <= p.high.y; y += shiftStepMetres {
-			try(point{x, y})
-		}
-	}
-	for step := shiftStepMetres / 2.0; step >= shiftRestMetres; step /= 2 {
-		around := best
-		for _, x := range []float64{-step, 0, step} {
-			for _, y := range []float64{-step, 0, step} {
-				try(around.plus(point{x, y}))
+			if total := grid.total(points, point{x, y}, limit); total < limit {
+				passed = append(passed, rough{point{x, y}, total})
 			}
 		}
 	}
+	slices.SortFunc(passed, func(a, b rough) int { return cmp.Compare(a.total, b.total) })
 
-	return best
+	var starts, found []point
+	for _, one := range passed {
+		if len(starts) == maxPositions {
+			break
+		}
+		if slices.ContainsFunc(starts, func(start point) bool {
+			return start.distance(one.shift) < apartMetres-shiftStepMetres/2
+		}) {
+			continue
+		}
+		starts = append(starts, one.shift)
+		found = append(found, grid.refined(points, one.shift, one.total))
+	}
+
+	return found
 }
 
 // roadGrid holds the distance to the nearest road at each cell's middle.
@@ -303,6 +373,23 @@ func (p *roadPlane) grid() roadGrid {
 
 func (g *roadGrid) cell(at point) (x, y int) {
 	return int(math.Floor((at.x - g.low.x) / roadCellMetres)), int(math.Floor((at.y - g.low.y) / roadCellMetres))
+}
+
+// refined walks from one shift to the best near it, in ever smaller steps.
+func (g *roadGrid) refined(points []point, best point, cost float64) point {
+	for step := shiftStepMetres / 2.0; step >= shiftRestMetres; step /= 2 {
+		around := best
+		for _, x := range []float64{-step, 0, step} {
+			for _, y := range []float64{-step, 0, step} {
+				shift := around.plus(point{x, y})
+				if total := g.total(points, shift, cost); total < cost {
+					best, cost = shift, total
+				}
+			}
+		}
+	}
+
+	return best
 }
 
 // total adds the distances of the moved points up, and stops once past enough.
