@@ -510,10 +510,12 @@ owed asks nothing and costs a query per target. An answer is stored only when
 it is the document the schema asks for, with a summary that fits the contract's
 bound: non-empty and at most two thousand characters. An answer that does not
 parse, names a kind of ride the schema does not, or carries an empty or longer
-summary is `unusable`, as is one the model declined or was cut off in. The ride
-stays owed until its third unusable answer, because each one is billed; after
+summary is `unusable`, as is one the model declined, was cut off in, or had not
+finished when the request timed out. The ride
+stays owed until its third unusable answer, because each one may be billed; after
 that a run passes it over, across restarts too, and only an administrator's
-re-analysis asks again. Figures derived anew give it three more. No other
+re-analysis asks again. The count starts again only when a
+derivation of the ride yields no figures; figures derived anew keep it. No other
 failure counts against a ride, since it says nothing about it. The prompt carries the ride's
 recording as five-second means, cut at six hours so a long day costs a bounded
 request. The log carries

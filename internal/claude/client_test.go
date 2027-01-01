@@ -297,9 +297,26 @@ func TestAskGivesUpAtItsTimeout(t *testing.T) {
 		}))
 		started := time.Now()
 		_, err := client.Ask(t.Context(), &claude.Request{Prompt: testPrompt})
-		requireCategory(t, err, claude.CategoryUnavailable)
+		requireCategory(t, err, claude.CategoryUnusable)
 		require.ErrorIs(t, err, context.DeadlineExceeded)
 		assert.Equal(t, 3*time.Minute, time.Since(started))
+	})
+}
+
+func TestAskBlamesNoAnswerForTheCallersOwnDeadline(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		client := newClient(t, roundTripper(func(request *http.Request) (*http.Response, error) {
+			<-request.Context().Done()
+
+			return nil, request.Context().Err()
+		}))
+		ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+		defer cancel()
+		_, err := client.Ask(ctx, &claude.Request{Prompt: testPrompt})
+		requireCategory(t, err, claude.CategoryUnavailable)
+		require.ErrorIs(t, err, context.DeadlineExceeded)
 	})
 }
 

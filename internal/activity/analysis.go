@@ -26,7 +26,7 @@ const (
 	MaximumDocumentBytes = 16384
 
 	// MaximumUnusableAnswers is how many unusable answers a ride may draw before
-	// runs stop asking about it: each one is billed. Asking by hand still works.
+	// runs stop asking about it: each one may be billed. Asking by hand still works.
 	MaximumUnusableAnswers = 3
 
 	// analysisRidesPerRun bounds how long one run holds the activities.

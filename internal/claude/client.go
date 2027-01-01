@@ -56,12 +56,12 @@ const (
 	// CategoryLimit means a rate limit, a spend limit or the account's credit
 	// stood in the way.
 	CategoryLimit Category = "limit"
-	// CategoryUnavailable means the API could not be reached, timed out or
-	// answered with any other error.
+	// CategoryUnavailable means the API could not be reached or answered with
+	// any other error.
 	CategoryUnavailable Category = "unavailable"
-	// CategoryUnusable means the model declined, was cut off or said nothing. A
-	// caller holding an answer to a stricter bound reports its breach under the
-	// same category.
+	// CategoryUnusable means the model declined, was cut off, said nothing or
+	// was still answering at the client's timeout: each may be billed. A caller
+	// holding an answer to a stricter bound reports its breach under it too.
 	CategoryUnusable Category = "unusable"
 )
 
@@ -155,12 +155,19 @@ func (c *Client) Ask(ctx context.Context, request *Request) (Answer, error) {
 	if err != nil {
 		return Answer{}, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	asking, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 
-	message, err := c.messages.New(ctx, *params)
+	message, err := c.messages.New(asking, *params)
 	if err != nil {
-		return Answer{}, &Error{Category: errorCategory(err), Status: errorStatus(err), cause: ctx.Err()}
+		category := errorCategory(err)
+		// An API that cannot be reached fails well before the timeout, so reaching
+		// it is an accepted prompt still unanswered.
+		if ctx.Err() == nil && errorStatus(err) == 0 && errors.Is(asking.Err(), context.DeadlineExceeded) {
+			category = CategoryUnusable
+		}
+
+		return Answer{}, &Error{Category: category, Status: errorStatus(err), cause: asking.Err()}
 	}
 	// Any other reason, a refusal included, leaves an answer that is partial or
 	// does not fit the schema.
