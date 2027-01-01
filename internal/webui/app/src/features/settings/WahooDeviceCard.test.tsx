@@ -55,6 +55,9 @@ describe("WahooDeviceCard", () => {
     vi.stubGlobal("fetch", fetchMock);
     show(view);
 
+    await userEvent.click(
+      screen.getByRole("button", { name: "Change sign-in: Wahoo device sign-in" }),
+    );
     await userEvent.type(screen.getByLabelText("Password"), "newpassword");
     await userEvent.click(screen.getByRole("button", { name: "Save Wahoo device sign-in" }));
 
@@ -93,7 +96,7 @@ describe("WahooDeviceCard", () => {
     expect(call?.[1]).toMatchObject({ method: "DELETE" });
   });
 
-  it("shows the refused alert when Wahoo last refused the stored credentials", () => {
+  it("says so and opens the form when Wahoo last refused the stored credentials", () => {
     show({
       profile: {},
       suggestions: {},
@@ -102,10 +105,13 @@ describe("WahooDeviceCard", () => {
       wahoo: { emailSet: true, passwordSet: true, signInRefused: true },
     });
 
-    expect(screen.getByRole("alert")).toHaveTextContent("Wahoo refused this email and password");
+    expect(screen.getByRole("status", { name: "Wahoo device connection" })).toHaveTextContent(
+      "Wahoo refused this email and password",
+    );
+    expect(screen.getByLabelText("Password")).toBeInTheDocument();
   });
 
-  it("shows no refused alert when Wahoo has not refused the stored credentials", () => {
+  it("puts the form away when Wahoo has not refused the stored credentials", () => {
     show({
       profile: {},
       suggestions: {},
@@ -115,6 +121,7 @@ describe("WahooDeviceCard", () => {
     });
 
     expect(screen.queryByText(/Wahoo refused/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
   });
 
   it("says so when the service did not answer the read", async () => {

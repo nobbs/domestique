@@ -37,6 +37,28 @@ describe("ZwiftAccountCard", () => {
     expect(screen.getByLabelText("Password")).toHaveAttribute("placeholder", "Not set");
   });
 
+  it("puts the form away for a stored pair, and drops what was typed on cancel", async () => {
+    show({
+      profile: {},
+      suggestions: {},
+      zwift: { emailSet: true, passwordSet: true },
+      mywhoosh: { emailSet: false, passwordSet: false },
+      wahoo: { emailSet: false, passwordSet: false, signInRefused: false },
+    });
+
+    expect(screen.getByRole("status", { name: "Zwift connection" })).toHaveTextContent(
+      "Sign-in saved",
+    );
+    expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
+
+    const change = { name: "Change sign-in: Zwift account" };
+    await userEvent.click(screen.getByRole("button", change));
+    await userEvent.type(screen.getByLabelText("Password"), "half");
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await userEvent.click(screen.getByRole("button", change));
+    expect(screen.getByLabelText("Password")).toHaveValue("");
+  });
+
   it("mentions that Zwift's API is unofficial and the rider's own account terms apply", () => {
     show({
       profile: {},
@@ -67,6 +89,7 @@ describe("ZwiftAccountCard", () => {
     vi.stubGlobal("fetch", fetchMock);
     show(view);
 
+    await userEvent.click(screen.getByRole("button", { name: "Change sign-in: Zwift account" }));
     await userEvent.type(screen.getByLabelText("Password"), "newpassword");
     await userEvent.click(screen.getByRole("button", { name: "Save Zwift account" }));
 
@@ -133,7 +156,9 @@ describe("ZwiftAccountCard", () => {
     await userEvent.type(screen.getByLabelText("Password"), "opensesame");
     await userEvent.click(screen.getByRole("button", { name: "Save Zwift account" }));
 
-    await waitFor(() => expect(screen.getByLabelText("Email")).toHaveValue(""));
+    await waitFor(() => expect(screen.queryByLabelText("Email")).not.toBeInTheDocument());
+    await userEvent.click(screen.getByRole("button", { name: "Change sign-in: Zwift account" }));
+    expect(screen.getByLabelText("Email")).toHaveValue("");
     expect(screen.getByLabelText("Password")).toHaveValue("");
   });
 
@@ -153,12 +178,15 @@ describe("ZwiftAccountCard", () => {
       wahoo: { emailSet: false, passwordSet: false, signInRefused: false },
     });
 
+    await userEvent.click(screen.getByRole("button", { name: "Change sign-in: Zwift account" }));
     await userEvent.type(screen.getByLabelText("Email"), "rider@example.test");
     await userEvent.click(screen.getByRole("button", { name: "Save Zwift account" }));
     await waitFor(() =>
       expect(screen.getByRole("alert")).toHaveTextContent("Your Zwift account was not saved."),
     );
+    expect(screen.getByLabelText("Email")).toHaveValue("rider@example.test");
 
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await userEvent.click(screen.getByRole("button", { name: "Disconnect Zwift account" }));
     await waitFor(() =>
       expect(screen.getByText("Your Zwift account was not disconnected.")).toBeInTheDocument(),

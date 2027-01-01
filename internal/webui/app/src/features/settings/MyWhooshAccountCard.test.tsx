@@ -100,7 +100,7 @@ describe("MyWhooshAccountCard", () => {
   it("opens and closes the form of a connected account", () => {
     show({ ...stored, lastCheck: "connected", checkedAt });
 
-    fireEvent.click(button("Change sign-in"));
+    fireEvent.click(button("Change sign-in: MyWhoosh account"));
     expect(screen.getByLabelText("Email")).toBeInTheDocument();
     fireEvent.click(button("Cancel"));
     expect(screen.queryByLabelText("Email")).not.toBeInTheDocument();
