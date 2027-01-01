@@ -232,6 +232,19 @@ func TestMyWhooshPollSignsInStoresAndFills(t *testing.T) {
 	assert.Len(t, source.signedInAs, 1, "the session was reused")
 }
 
+// Some rides come as a GPX file, under the same id and address as a FIT one.
+func TestMyWhooshPollFillsARideFromAGPX(t *testing.T) {
+	t.Parallel()
+	store := newMyWhooshStore()
+	source := &fakeMyWhooshSource{
+		issues: "one", accepted: "one", fit: myWhooshGPX(gpxTrackPoint("0", "00", `<power>150.0</power>`)),
+		pages: [][]MyWhooshRide{{myWhooshRide(1, at(-90), true)}},
+	}
+
+	assert.Equal(t, Result{Outcome: Polled, Stored: 1, RecordsStored: 1}, pollMyWhoosh(t, source, store))
+	assert.Empty(t, store.unreadable)
+}
+
 // A sign-in can disturb another device, so it is what remains when neither the
 // stored session nor its refresh is accepted.
 func TestMyWhooshPollRefreshesBeforeItSignsIn(t *testing.T) {
