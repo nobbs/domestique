@@ -1,6 +1,7 @@
 package activity
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -84,6 +85,7 @@ func TestLongDropsInPower(t *testing.T) {
 		"a rest above nought":   {between(180, held(60, 20)...), held(85, 22), nil},
 		"back at another power": {append(append([]float64{180}, held(0, 20)...), 150), held(85, 22), nil},
 		"stopped pedalling":     {between(180, held(0, 20)...), between(85, held(0, 20)...), nil},
+		"lost for half of it":   {between(180, append(held(120, 10), held(0, 10)...)...), held(85, 22), []Drop{{1, 20}}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -93,6 +95,17 @@ func TestLongDropsInPower(t *testing.T) {
 			assert.Equal(t, test.want, long)
 		})
 	}
+}
+
+// One lost second among lower but real readings is a short drop, and the readings
+// around it stay.
+func TestLongDropsKeepTheReadingsAroundALostSecond(t *testing.T) {
+	t.Parallel()
+
+	power := between(200, slices.Concat(held(140, 10), held(0, 1), held(140, 10))...)
+	short, long := SensorDrops(dropRows(power, held(85, 23)), SeriesPower)
+	assert.Equal(t, []Drop{{11, 11}}, short)
+	assert.Empty(t, long)
 }
 
 // A lost connection costs the cadence less than the power, a few samples off.
@@ -115,6 +128,17 @@ func TestShortDropsInCadenceBesideAPowerDrop(t *testing.T) {
 		},
 		"beside a long one": {
 			between(180, held(0, 20)...), append(held(85, 19), 60, 60, 85), []Drop{{19, 20}},
+		},
+		"a stop after it": {
+			[]float64{180, 0, 180, 180, 0, 0, 0, 0, 0, 180, 180},
+			[]float64{85, 85, 85, 85, 0, 0, 0, 0, 0, 85, 85}, nil,
+		},
+		"easing off after it": {
+			[]float64{180, 0, 180, 180, 60, 60, 60, 60, 60, 180, 180},
+			[]float64{85, 85, 85, 85, 30, 30, 30, 30, 30, 85, 85}, nil,
+		},
+		"slowing down to another power after it": {
+			[]float64{180, 0, 180, 180, 60, 60, 120, 120}, []float64{85, 85, 85, 85, 60, 60, 85, 85}, nil,
 		},
 		"an unsteady cadence": {between(180, 0, 0), between(85, 80, 80), nil},
 		"for too long": {

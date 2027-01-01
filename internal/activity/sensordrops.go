@@ -21,6 +21,9 @@ const (
 	// longDropReturn is how far from the power before it a long drop may end. A
 	// rider's own rest rarely ends on the same power.
 	longDropReturn = 0.1
+	// longDropLost is the share of a long drop's samples that must be as low as a
+	// short drop goes, so that one lost second blanks no good readings.
+	longDropLost = 0.5
 	// riddenOnShare is the share the other sensor must keep throughout, which a
 	// rider who eases off or stops does not.
 	riddenOnShare = 0.5
@@ -60,7 +63,8 @@ func powerDrops(rows []SampleRow, power, cadence []Reading) (short, long []Drop)
 		span: shortDropSpan, backShare: readingBackShare, lostShare: lostPowerShare,
 	}
 	longRule := shortRule
-	longRule.span, longRule.lostShare, longRule.returnsWithin = longDropSpan, 0, longDropReturn
+	longRule.span, longRule.returnsWithin = longDropSpan, longDropReturn
+	longRule.lostFor, longRule.reachesNought = longDropLost, true
 	for index := 1; index < len(rows); index++ {
 		if next, dropped := shortRule.from(index); dropped {
 			short = append(short, Drop{From: index, To: next - 1})
@@ -79,7 +83,13 @@ func powerDrops(rows []SampleRow, power, cadence []Reading) (short, long []Drop)
 func cadenceDrops(rows []SampleRow, power, cadence []Reading) []Drop {
 	short, long := powerDrops(rows, power, cadence)
 	beside := make([]bool, len(rows))
+	// ridden is the power with its drops filled in: a dip inside one is no stop,
+	// and any other low power beside it is.
+	ridden := slices.Clone(power)
 	for _, drop := range slices.Concat(short, long) {
+		for index := drop.From; index <= drop.To; index++ {
+			ridden[index] = power[drop.From-1]
+		}
 		for index := max(drop.From-sagReach, 0); index <= min(drop.To+sagReach, len(rows)-1); index++ {
 			beside[index] = true
 		}
@@ -88,7 +98,8 @@ func cadenceDrops(rows []SampleRow, power, cadence []Reading) []Drop {
 		rows: rows, dropping: cadence, ridden: power, span: shortDropSpan, backShare: readingBackShare,
 	}
 	sag := dropRule{
-		rows: rows, dropping: cadence, span: shortDropSpan, backShare: sagBackShare, lostShare: sagBackShare,
+		rows: rows, dropping: cadence, ridden: ridden,
+		span: shortDropSpan, backShare: sagBackShare, lostShare: sagBackShare,
 	}
 	var drops []Drop
 	for index := 1; index < len(rows); index++ {
@@ -109,24 +120,27 @@ func cadenceDrops(rows []SampleRow, power, cadence []Reading) []Drop {
 type dropRule struct {
 	rows     []SampleRow
 	dropping []Reading
-	// ridden is the other sensor, as the sign that the rider pedalled on. Empty
-	// asks for no such sign.
+	// ridden is the other sensor, as the sign that the rider pedalled on.
 	ridden               []Reading
 	span                 time.Duration
 	backShare, lostShare float64
 	// returnsWithin is how near the reading before the drop the one after it must
 	// be, as a share of it. Zero asks nothing.
 	returnsWithin float64
+	// lostFor is the share of the drop's samples that must be down at lostShare.
+	// Zero asks for one sample.
+	lostFor       float64
+	reachesNought bool
 }
 
 // from reads on from a sample until the sensor is back, and answers where that
 // is. dropped is false where no drop starts there.
 func (r *dropRule) from(start int) (next int, dropped bool) {
 	before := r.dropping[start-1]
-	if !before.Positive() || (len(r.ridden) > 0 && !r.ridden[start-1].Positive()) {
+	if !before.Positive() || !r.ridden[start-1].Positive() {
 		return start, false
 	}
-	lost := false
+	lost, nought := 0, false
 	for next = start; next < len(r.rows); next++ {
 		reading := r.dropping[next]
 		if !reading.Known || r.rows[next].Time.Sub(r.rows[start-1].Time) > r.span {
@@ -134,19 +148,18 @@ func (r *dropRule) from(start int) (next int, dropped bool) {
 		}
 		if reading.Value >= r.backShare*before.Value {
 			alike := r.returnsWithin == 0 || math.Abs(reading.Value-before.Value) <= r.returnsWithin*before.Value
+			enough := lost > 0 && float64(lost) >= r.lostFor*float64(next-start)
 
-			return next, lost && alike
+			return next, alike && enough && (nought || !r.reachesNought)
 		}
-		if !r.riddenOn(start, next) {
+		if ridden := r.ridden[next]; !ridden.Known || ridden.Value < riddenOnShare*r.ridden[start-1].Value {
 			return next, false
 		}
-		lost = lost || reading.Value <= r.lostShare*before.Value
+		if reading.Value <= r.lostShare*before.Value {
+			lost++
+		}
+		nought = nought || reading.Value == 0
 	}
 
 	return next, false
-}
-
-func (r *dropRule) riddenOn(start, at int) bool {
-	return len(r.ridden) == 0 ||
-		(r.ridden[at].Known && r.ridden[at].Value >= riddenOnShare*r.ridden[start-1].Value)
 }

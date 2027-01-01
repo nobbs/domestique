@@ -559,17 +559,23 @@ y(a) > 0  and  y(t) >= ridden · y(a)   for every t between a and b
 | Drop | back | lost | span | ridden | near |
 | --- | --- | --- | --- | --- | --- |
 | power, short | 0.75 | 0.5 | 11 s | 0.5 | not asked |
-| power, long | 0.75 | 0 | 31 s | 0.5 | 0.1 |
+| power, long | 0.75 | 0.5 | 31 s | 0.5 | 0.1 |
 | cadence, to nought | 0.75 | 0 | 11 s | 0.5 | not asked |
-| cadence, beside a power drop | 0.9 | 0.9 | 11 s | not asked | not asked |
+| cadence, beside a power drop | 0.9 | 0.9 | 11 s | 0.5 | not asked |
 
-A stretch that is a short power drop is not read as a long one. The last row
-counts only where the dip starts within three samples of a power drop, short or
-long. The line across a short drop is x(a) + (x(b) - x(a)) · (i - a)/(b - a),
-over the samples' index i.
+A stretch that is a short power drop is not read as a long one. A long one must
+also reach nought, and at least half of its samples must lie at or below
+lost · x(a), so that one lost second leaves no good readings blank. The last
+row counts only where the dip starts within three samples of a power drop, short
+or long. Its y is the power with those drops filled in by the reading before
+them: low power inside a drop is no sign of a stop, and any other is.
 
-**Constants.** As in the table (`internal/activity/sensordrops.go`). A span of
-11 s is ten lost seconds at one sample a second, and one of 31 s is thirty.
+The line across a short drop is x(a) + (x(b) - x(a)) · (i - a)/(b - a), over
+the samples' index i.
+
+**Constants.** As in the table and the paragraph below it
+(`internal/activity/sensordrops.go`). A span of 11 s is ten lost seconds at one
+sample a second, and one of 31 s is thirty.
 
 **Source.** This service's own rule, from recorded rides. MyWhoosh's drops
 read as nought, a third or two thirds of the power before, as an average of
@@ -586,6 +592,8 @@ the samples.
 
 **Status.** Applied to the chart alone. A rest shorter than ten seconds, taken
 at an unchanged cadence, reads the same as a short drop and is drawn across.
+One of up to thirty seconds is left blank if it also reaches 0 W and ends
+within a tenth of the power before it.
 
 ## Training load
 
