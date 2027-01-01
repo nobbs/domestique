@@ -85,7 +85,7 @@ const DESCRIPTIONS: Descriptions = {
     executable:
       "The Claude API could not be reached, failed or refused the request. The ride is tried again later. If this repeats, check the service's log.",
     unusable:
-      "The answer was empty, too long or not in the expected form. A ride is skipped after 3 such answers. To try it again, press Analyse on its page.",
+      "Claude took longer than 3 minutes, or its answer was empty, too long or not in the expected form. A ride is skipped after 3 such tries. To try it again, press Analyse on its page.",
     state: "The service could not read or save the ride data an analysis needs.",
   },
   "surface:index": {
