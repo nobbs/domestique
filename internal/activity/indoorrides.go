@@ -138,6 +138,8 @@ func (r *indoorRides) fill(
 			if markErr := r.store.MarkActivityUnreadable(ctx, targetID, ride.ID); markErr != nil {
 				return stored, unreadable, errRideState
 			}
+			slog.Warn("indoor recording could not be read", "target", targetID, "provider", r.provider,
+				"reason", unreadableReason(downloadErr, decodeErr))
 			unreadable++
 
 			continue
@@ -149,4 +151,19 @@ func (r *indoorRides) fill(
 	}
 
 	return stored, unreadable, nil
+}
+
+// unreadableReason is the stable category a given-up file is logged under. Nothing
+// else says why: the ride itself keeps only that it was given up.
+func unreadableReason(downloadErr, decodeErr error) string {
+	switch {
+	case errors.Is(downloadErr, ErrNoActivityFile):
+		return "no_file"
+	case downloadErr != nil:
+		return "file_refused"
+	case decodeErr != nil:
+		return "undecodable"
+	default:
+		return "no_samples"
+	}
 }
