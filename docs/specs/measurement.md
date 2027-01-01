@@ -536,43 +536,56 @@ not a sprint. Applied where a ride's speed series is built
 speed is worked out over what remains (`internal/activity/averages.go`
 `meanAndPeak`, called from `RideSamples.Averages`).
 
-## Short sensor drops
+## Sensor drops
 
 **Definition.** A stretch of an indoor ride over which the power or the
-cadence dropped out for a moment while the other sensor shows the rider
-pedalling on. The chart draws a straight line across it. The recorded samples
-and every figure worked out from them keep the drop.
+cadence dropped out while the rider pedalled on. The chart draws a straight
+line across a short drop and leaves a long one blank, since that is too long to
+guess at. The recorded samples and every figure worked out from them keep the
+drop.
 
 **Formula.** With a the last good sample, b the first one after the drop, x
 the sensor that drops and y the other one, all of these must hold:
 
 ~~~text
-x(a) > 0  and  y(a) > 0
+x(a) > 0
 x(t) < back · x(a)      for every t between a and b,  and  x(b) >= back · x(a)
 x(t) <= lost · x(a)     for at least one t between a and b
-y(t) >= ridden · y(a)   for every t between a and b
 at[b] - at[a] <= span
+y(a) > 0  and  y(t) >= ridden · y(a)   for every t between a and b
+|x(b) - x(a)| <= near · x(a)
 ~~~
 
-The line across it is x(a) + (x(b) - x(a)) · (i - a)/(b - a), over the
-samples' index i.
+| Drop | back | lost | span | ridden | near |
+| --- | --- | --- | --- | --- | --- |
+| power, short | 0.75 | 0.5 | 11 s | 0.5 | not asked |
+| power, long | 0.75 | 0 | 31 s | 0.5 | 0.1 |
+| cadence, to nought | 0.75 | 0 | 11 s | 0.5 | not asked |
+| cadence, beside a power drop | 0.9 | 0.9 | 11 s | not asked | not asked |
 
-**Constants.** back = 0.75; lost = 0.5 for power and 0 for cadence;
-ridden = 0.5; span = 11 s, which is ten lost seconds at one sample a second
-(`internal/activity/shortdrops.go`).
+A stretch that is a short power drop is not read as a long one. The last row
+counts only where the dip starts within three samples of a power drop, short or
+long. The line across a short drop is x(a) + (x(b) - x(a)) · (i - a)/(b - a),
+over the samples' index i.
+
+**Constants.** As in the table (`internal/activity/sensordrops.go`). A span of
+11 s is ten lost seconds at one sample a second, and one of 31 s is thirty.
 
 **Source.** This service's own rule, from recorded rides. MyWhoosh's drops
 read as nought, a third or two thirds of the power before, as an average of
-three readings does that counts a lost one as nought. Zwift's cadence goes to
-nought for one to five seconds while the power carries on.
+three readings does that counts a lost one as nought. Its cadence dips by 15 to
+50 percent within a few samples of such a drop, and hardly ever without one.
+Zwift's cadence goes to nought for one to five seconds while the power carries
+on.
 
-**Applied by.** `activity.ShortDrops`, for the series endpoint and indoor
+**Applied by.** `activity.SensorDrops`, for the series endpoint and indoor
 workout types only: outdoors, a moment of coasting reads the same as a lost
-sensor. `joinShortDrops` (`internal/webui/app/src/lib/rideSeries.ts`) draws the
-line before the chart averages the samples.
+sensor. `joinShortDrops` and `blankLongDrops`
+(`internal/webui/app/src/lib/rideSeries.ts`) apply it before the chart averages
+the samples.
 
-**Status.** Applied to the chart alone. A rest shorter than the span, taken at
-an unchanged cadence, reads the same as a drop and is drawn across.
+**Status.** Applied to the chart alone. A rest shorter than ten seconds, taken
+at an unchanged cadence, reads the same as a short drop and is drawn across.
 
 ## Training load
 

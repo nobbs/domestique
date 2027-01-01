@@ -686,7 +686,7 @@ export interface ActivityTrack {
 /**
  * A stretch of samples a sensor dropped out over, by index into `values`, both ends included. A reading stands either side of it.
  */
-export interface ActivityShortDrop {
+export interface ActivitySensorDrop {
   from: number;
   to: number;
 }
@@ -696,7 +696,9 @@ export interface ActivitySeries {
   /** The series at each coordinate of the activity's track, indexed 1:1 with them; null where that sample recorded nothing. Units are beats per minute, revolutions per minute, watts, degrees Celsius, kilometres per hour and watts respectively, and seconds for `aheadOfPrediction`, whose nulls lie before its first reading and after its last rather than where nothing was recorded. A reading of zero is a reading — a stopped rider's cadence — and never stands in for an absent one. */
   values: (number | null)[];
   /** Where an indoor ride's `power` or `cadence` dropped out for up to ten seconds while the rider pedalled on, which a chart may draw a straight line across. `values` still holds what was recorded there. Absent where there is no such stretch, and on every other series. */
-  shortDrops?: ActivityShortDrop[];
+  shortDrops?: ActivitySensorDrop[];
+  /** Where an indoor ride's `power` dropped out for longer, up to thirty seconds, while the rider pedalled on, which a chart may leave blank. `values` still holds what was recorded there. Absent where there is no such stretch, and on every other series. */
+  longDrops?: ActivitySensorDrop[];
 }
 
 /**

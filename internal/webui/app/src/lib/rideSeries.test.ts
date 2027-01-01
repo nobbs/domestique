@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import type { Position } from "../api/types";
 import { buildActivityProfile } from "./profile";
-import { alignSeries, formatSeriesReading, joinShortDrops } from "./rideSeries";
+import { alignSeries, blankLongDrops, formatSeriesReading, joinShortDrops } from "./rideSeries";
 
 /** A straight run east, every sample carrying an altitude. */
 function coordinates(): Position[] {
@@ -154,5 +154,14 @@ describe("joinShortDrops", () => {
   it("joins nothing where a reading either side is missing", () => {
     expect(joinShortDrops([null, 0, 200], [{ from: 1, to: 1 }])).toEqual([null, 0, 200]);
     expect(joinShortDrops([200, 0], [{ from: 1, to: 1 }])).toEqual([200, 0]);
+  });
+});
+
+describe("blankLongDrops", () => {
+  it("leaves the whole drop blank and nothing beside it", () => {
+    const recorded = [200, 0, 60, 200];
+
+    expect(blankLongDrops(recorded, [{ from: 1, to: 2 }])).toEqual([200, null, null, 200]);
+    expect(recorded).toEqual([200, 0, 60, 200]);
   });
 });

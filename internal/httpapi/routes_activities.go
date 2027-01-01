@@ -559,9 +559,8 @@ func (h *Handler) GetActivitySeries(writer http.ResponseWriter, request *http.Re
 	view := activitySeriesView{Series: string(name), Values: seriesValues(readings)}
 	// Outdoors a moment of coasting or soft pedalling reads like a lost sensor.
 	if slices.Contains(h.indoorTypes, typeID) {
-		for _, drop := range activities.ShortDrops(rows, name) {
-			view.ShortDrops = append(view.ShortDrops, shortDropView(drop))
-		}
+		short, long := activities.SensorDrops(rows, name)
+		view.ShortDrops, view.LongDrops = sensorDropViews(short), sensorDropViews(long)
 	}
 	h.writeJSON(writer, http.StatusOK, view)
 }
@@ -583,6 +582,15 @@ func (h *Handler) availableSeries(
 	}
 
 	return available, nil
+}
+
+func sensorDropViews(drops []activities.Drop) []sensorDropView {
+	views := make([]sensorDropView, len(drops))
+	for index, drop := range drops {
+		views[index] = sensorDropView(drop)
+	}
+
+	return views
 }
 
 // aheadOfPrediction reads one ride's clock along its matched route against that

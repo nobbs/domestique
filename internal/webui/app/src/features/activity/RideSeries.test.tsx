@@ -255,21 +255,24 @@ describe("a ride's series on the chart", () => {
     vi.unstubAllGlobals();
   });
 
-  it("is drawn straight across a short drop", async () => {
+  it("is drawn straight across a short drop and left blank over a long one", async () => {
     const coordinates: Position[] = [
       [8.4, 49, 100],
       [8.5, 49, 120],
       [8.6, 49, 140],
+      [8.7, 49, 160],
+      [8.8, 49, 180],
     ];
-    const profile = buildActivityProfile(coordinates, 3);
+    const profile = buildActivityProfile(coordinates, 5);
     const shown = new Set<RideSeriesKey>(["power"]);
     vi.stubGlobal(
       "fetch",
       vi.fn(async () =>
         Response.json({
           series: "power",
-          values: [200, 0, 220],
+          values: [200, 0, 220, 0, 220],
           shortDrops: [{ from: 1, to: 1 }],
+          longDrops: [{ from: 3, to: 3 }],
         }),
       ),
     );
@@ -281,6 +284,6 @@ describe("a ride's series on the chart", () => {
     });
 
     await waitFor(() => expect(result.current.states.power).toBe("drawn"));
-    expect(result.current.drawn[0]?.values).toEqual([200, 210, 220]);
+    expect(result.current.drawn[0]?.values).toEqual([200, 210, 220, null, 220]);
   });
 });

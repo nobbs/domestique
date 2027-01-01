@@ -1587,12 +1587,17 @@ type ActivitySeries struct {
 	// seconds while the rider pedalled on, which a chart may draw a straight line
 	// across. `values` still holds what was recorded there. Absent where there is
 	// no such stretch, and on every other series.
-	ShortDrops []ActivityShortDrop `json:"shortDrops,omitempty"`
+	ShortDrops []ActivitySensorDrop `json:"shortDrops,omitempty"`
+	// Where an indoor ride's `power` dropped out for longer, up to thirty seconds,
+	// while the rider pedalled on, which a chart may leave blank. `values` still
+	// holds what was recorded there. Absent where there is no such stretch, and on
+	// every other series.
+	LongDrops []ActivitySensorDrop `json:"longDrops,omitempty"`
 }
 
-// ActivityShortDrop is a stretch of samples a sensor dropped out over, by
+// ActivitySensorDrop is a stretch of samples a sensor dropped out over, by
 // index into `values`, both ends included. A reading stands either side of it.
-type ActivityShortDrop struct {
+type ActivitySensorDrop struct {
 	From int `json:"from"`
 	To   int `json:"to"`
 }

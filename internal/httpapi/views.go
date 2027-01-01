@@ -171,14 +171,15 @@ type activityWorldBoundsView struct {
 // nothing. A ride carrying nothing of the series is not found rather than
 // served as a column of nulls.
 type activitySeriesView struct {
-	Series     string          `json:"series"`
-	Values     []*float64      `json:"values"`
-	ShortDrops []shortDropView `json:"shortDrops,omitempty"`
+	Series     string           `json:"series"`
+	Values     []*float64       `json:"values"`
+	ShortDrops []sensorDropView `json:"shortDrops,omitempty"`
+	LongDrops  []sensorDropView `json:"longDrops,omitempty"`
 }
 
-// shortDropView is a stretch of samples a sensor dropped out over, by index,
+// sensorDropView is a stretch of samples a sensor dropped out over, by index,
 // both ends included.
-type shortDropView struct {
+type sensorDropView struct {
 	From int `json:"from"`
 	To   int `json:"to"`
 }

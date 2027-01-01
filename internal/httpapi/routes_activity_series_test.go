@@ -398,13 +398,38 @@ func TestGetActivitySeriesNamesAnIndoorRidesShortDrops(t *testing.T) {
 
 	code, power := getSeries(t, handler, "/v1/activities/1/series/power")
 	require.Equal(t, http.StatusOK, code)
-	assert.Equal(t, []shortDropView{{From: 1, To: 1}}, power.ShortDrops)
+	assert.Equal(t, []sensorDropView{{From: 1, To: 1}}, power.ShortDrops)
 	require.NotNil(t, power.Values[1])
 	assert.Zero(t, *power.Values[1], "the values stay as recorded")
 
 	code, cadence := getSeries(t, handler, "/v1/activities/1/series/cadence")
 	require.Equal(t, http.StatusOK, code)
-	assert.Equal(t, []shortDropView{{From: 3, To: 3}}, cadence.ShortDrops)
+	assert.Equal(t, []sensorDropView{{From: 3, To: 3}}, cadence.ShortDrops)
+}
+
+// A drop too long to join is named apart from the short ones.
+func TestGetActivitySeriesNamesAnIndoorRidesLongDrops(t *testing.T) {
+	t.Parallel()
+
+	state := trackState("rider-a")
+	rows := make([]activities.SampleRow, 22)
+	for index := range rows {
+		rows[index] = activities.SampleRow{
+			Time:       activityClock().Add(time.Duration(index) * time.Second),
+			PowerWatts: activities.Reading{Known: true},
+			CadenceRPM: activities.Reading{Value: 85, Known: true},
+		}
+	}
+	rows[0].PowerWatts.Value, rows[21].PowerWatts.Value = 180, 180
+	state.sampleRows = map[string][]activities.SampleRow{"rider-a/1": rows}
+	state.recordsStateTypes = map[string]int{"rider-a/1": 68}
+	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
+	handler.indoorTypes = []int{68}
+
+	code, power := getSeries(t, handler, "/v1/activities/1/series/power")
+	require.Equal(t, http.StatusOK, code)
+	assert.Empty(t, power.ShortDrops)
+	assert.Equal(t, []sensorDropView{{From: 1, To: 20}}, power.LongDrops)
 }
 
 // Outdoors the same readings may be a rider who coasted for a moment.
@@ -417,4 +442,5 @@ func TestGetActivitySeriesNamesNoShortDropsOutdoors(t *testing.T) {
 	code, power := getSeries(t, handler, "/v1/activities/1/series/power")
 	require.Equal(t, http.StatusOK, code)
 	assert.Empty(t, power.ShortDrops)
+	assert.Empty(t, power.LongDrops)
 }

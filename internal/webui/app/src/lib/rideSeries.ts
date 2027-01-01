@@ -25,7 +25,7 @@ export interface AlignedSeries {
 }
 
 /** A stretch of records a sensor dropped out over, by index, both ends included. */
-export interface ShortDrop {
+export interface SensorDrop {
   from: number;
   to: number;
 }
@@ -34,7 +34,7 @@ export interface ShortDrop {
  * The series with each short drop replaced by the straight line between the
  * records either side of it. The values passed in are left as they were served.
  */
-export function joinShortDrops(values: (number | null)[], drops: ShortDrop[]): (number | null)[] {
+export function joinShortDrops(values: (number | null)[], drops: SensorDrop[]): (number | null)[] {
   const joined = [...values];
   for (const { from, to } of drops) {
     const before = values[from - 1];
@@ -48,6 +48,16 @@ export function joinShortDrops(values: (number | null)[], drops: ShortDrop[]): (
   }
 
   return joined;
+}
+
+/** The series with each long drop left blank, for a stretch too long to guess at. */
+export function blankLongDrops(values: (number | null)[], drops: SensorDrop[]): (number | null)[] {
+  const blanked = [...values];
+  for (const { from, to } of drops) {
+    blanked.fill(null, from, to + 1);
+  }
+
+  return blanked;
 }
 
 /** One reading of a series as its chip and the chart's tooltip both say it. */
