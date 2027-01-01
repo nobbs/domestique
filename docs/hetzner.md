@@ -79,10 +79,13 @@ and `secrets/auth0_client_secret`, holding the Auth0 application's client
 secret. Those are the two secrets the service needs from the host: every
 other credential it reaches an upstream with is entered on its settings page
 after it is running, and stored encrypted under the state key. One optional
-third, `secrets/claude_token`, holds the token `claude setup-token` issues for
-the operator's Claude subscription and switches the ride analysis on; leave it
-out and the service registers no analysis task. The compose example says
-where its two lines go; add both, or neither.
+third, `secrets/claude_api_key`, holds a Claude API key from the Claude Console
+and switches the ride analysis on; leave it out and the service registers no
+analysis task. The API is billed per use, so set a monthly spend limit in the
+Console. The compose example says where its two lines go; add both, or neither.
+
+A host that still names `claude_token_file` under `[analysis]` keeps starting,
+with a warning and no ride analysis, until the `[claude]` section replaces it.
 
 Add `secrets/pushover_application_token` and `secrets/pushover_user_key` too if
 this host should alert on a failed deployment. Those two are the deploy

@@ -39,6 +39,10 @@ const (
 	analysisSplitMetres    = 5000
 	// sameSecondRides bounds how many rides one start second is read for.
 	sameSecondRides = 8
+	// maximumListEntries and maximumRestDays bound an answer's lists and its
+	// suggested rest; the schema below tells the model the same numbers.
+	maximumListEntries = 3
+	maximumRestDays    = 7
 )
 
 // errRideGone is an owed ride that was removed between being listed and read.
@@ -65,19 +69,28 @@ type AnalysisDocument struct {
 	DataGaps []string `json:"data_gaps"` //nolint:tagliatelle // Mirrors the schema's own field names.
 }
 
+// bound cuts the document back to the sizes its schema can only ask for.
+func (d *AnalysisDocument) bound() {
+	for _, list := range []*[]string{&d.Highlights, &d.Concerns, &d.DataGaps} {
+		*list = (*list)[:min(len(*list), maximumListEntries)]
+	}
+	d.NextSession.SuggestedRestDays = min(max(d.NextSession.SuggestedRestDays, 0), maximumRestDays)
+}
+
 const (
-	// FailureToken means the Claude token was refused.
+	// FailureToken means the Claude API key was refused.
 	FailureToken Failure = "token"
-	// FailureAllowance means the subscription's allowance is exhausted.
+	// FailureAllowance means a rate limit, a spend limit or missing credit.
 	FailureAllowance Failure = "allowance"
-	// FailureExecutable means the claude executable failed or timed out.
+	// FailureExecutable means the Claude API failed, was unreachable or timed out.
 	FailureExecutable Failure = "executable"
 	// FailureUnusable means an answer arrived empty or over the bound.
 	FailureUnusable Failure = "unusable"
 )
 
 // AnalysisSchema is the JSON Schema AnalysisDocument is asked for under,
-// handed to claude.Options.Schema; each call returns its own copy.
+// each call its own copy. The API refuses numeric bounds and array sizes, so
+// those stand in descriptions here and AnalysisDocument.bound applies them.
 func AnalysisSchema() []byte { return []byte(analysisSchema) }
 
 const analysisSchema = `{
@@ -89,18 +102,18 @@ const analysisSchema = `{
     "headline": {"type": "string", "maxLength": 120},
     "summary": {"type": "string", "maxLength": 700},
     "load_effect": {"type": "string", "maxLength": 300},
-    "highlights": {"type": "array", "maxItems": 3, "items": {"type": "string", "maxLength": 120}},
-    "concerns": {"type": "array", "maxItems": 3, "items": {"type": "string", "maxLength": 120}},
+    "highlights": {"type": "array", "description": "At most three.", "items": {"type": "string", "maxLength": 120}},
+    "concerns": {"type": "array", "description": "At most three.", "items": {"type": "string", "maxLength": 120}},
     "next_session": {
       "type": "object",
       "additionalProperties": false,
       "required": ["advice", "suggested_rest_days"],
       "properties": {
         "advice": {"type": "string", "maxLength": 300},
-        "suggested_rest_days": {"type": "integer", "minimum": 0, "maximum": 7}
+        "suggested_rest_days": {"type": "integer", "description": "From 0 to 7."}
       }
     },
-    "data_gaps": {"type": "array", "maxItems": 3, "items": {"type": "string", "maxLength": 120}}
+    "data_gaps": {"type": "array", "description": "At most three.", "items": {"type": "string", "maxLength": 120}}
   }
 }`
 
@@ -476,6 +489,7 @@ func (a *Analyser) analyseOne(
 		!slices.Contains(rideTypes, document.RideType) {
 		return FailureUnusable
 	}
+	document.bound()
 	if err := a.store.StoreActivityAnalysis(ctx, targetID, ride.ID, Analysis{
 		AnalysedAt: a.now(), Text: document.Summary, Document: document, Model: model, PromptRevision: PromptRevision,
 	}); err != nil {

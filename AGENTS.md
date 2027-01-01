@@ -197,7 +197,8 @@ statements live in the linked specs.
   `-tags photon_acceptance`, no credentials, against komoot's public
   instance), the Claude check
   ([claude_acceptance_test.go](internal/claude/claude_acceptance_test.go),
-  `-tags claude_acceptance`, needs `DOMESTIQUE_CLAUDE_TOKEN`), and the Zwift check
+  `-tags claude_acceptance`, needs `DOMESTIQUE_CLAUDE_API_KEY_FILE` and bills that
+  key a fraction of a cent), and the Zwift check
   ([zwift_acceptance_test.go](internal/zwift/zwift_acceptance_test.go), `-tags
   zwift_acceptance`, needs `DOMESTIQUE_ZWIFT_EMAIL` and
   `DOMESTIQUE_ZWIFT_PASSWORD`), and the Wahoo device check
@@ -228,7 +229,7 @@ statements live in the linked specs.
 credentials and private route data. Do not read them for context or commit
 them. [`config.example.toml`](config.example.toml) is the tracked reference —
 it names two secret **files** (the state encryption key and the Auth0 client
-secret) plus an optional Claude token file, and never embeds a value. Never commit credentials, OAuth tokens,
+secret) plus an optional Claude API key file, and never embeds a value. Never commit credentials, OAuth tokens,
 personal route fixtures, generated FIT files, SQLite state, or host deployment
 files.
 

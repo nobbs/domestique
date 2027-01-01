@@ -637,7 +637,6 @@ func TestAnalysisSchemaBoundsEveryFieldOfTheAnswer(t *testing.T) {
 		Items      *bound           `json:"items"`
 		Properties map[string]bound `json:"properties"`
 		MaxLength  int              `json:"maxLength"`
-		MaxItems   int              `json:"maxItems"`
 	}
 	var schema bound
 	require.NoError(t, json.Unmarshal(AnalysisSchema(), &schema))
@@ -646,9 +645,31 @@ func TestAnalysisSchemaBoundsEveryFieldOfTheAnswer(t *testing.T) {
 	assert.Equal(t, 700, fields["summary"].MaxLength)
 	assert.Equal(t, 300, fields["load_effect"].MaxLength)
 	for _, list := range []string{"highlights", "concerns", "data_gaps"} {
-		assert.Equal(t, 3, fields[list].MaxItems, list)
 		require.NotNil(t, fields[list].Items, list)
 		assert.Equal(t, 120, fields[list].Items.MaxLength, list)
 	}
 	assert.Equal(t, 300, fields["next_session"].Properties["advice"].MaxLength)
+	for _, refused := range []string{"maxItems", "minimum", "maximum"} {
+		assert.NotContains(t, string(AnalysisSchema()), refused, "the API refuses a schema holding it")
+	}
+}
+
+// The schema can only ask for these sizes, so an answer over them is cut back.
+func TestAnalyseBoundsTheListsAndTheRestDays(t *testing.T) {
+	t.Parallel()
+	for days, want := range map[int]int{-1: 0, 0: 0, 7: 7, 30: 7} {
+		store := newFakeAnalyseStore(PendingAnalysis{ID: 1, StartedAt: analyseNow().Add(-3 * time.Hour)})
+		asker := &fakeAsker{answers: []string{fmt.Sprintf(
+			`{"ride_type":"endurance","headline":"h","summary":"s","load_effect":"l","highlights":["a","b","c","d"],`+
+				`"concerns":["a"],"next_session":{"advice":"a","suggested_rest_days":%d},"data_gaps":["a","b","c","d","e"]}`, days)}}
+
+		result := newTestAnalyser(t, store, asker).Analyse(t.Context(), "rider-a")
+
+		require.Equal(t, Result{Outcome: Polled, Analysed: 1}, result)
+		stored := store.stored[1].Document
+		assert.Equal(t, []string{"a", "b", "c"}, stored.Highlights)
+		assert.Equal(t, []string{"a"}, stored.Concerns)
+		assert.Equal(t, []string{"a", "b", "c"}, stored.DataGaps)
+		assert.Equal(t, want, stored.NextSession.SuggestedRestDays)
+	}
 }

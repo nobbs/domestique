@@ -51,10 +51,14 @@ type Settings struct {
 
 	HTTP     HTTP
 	Auth     Auth
-	Analysis Analysis
+	Claude   Claude
 	Planning Planning
 	State    State
 	Log      Log
+
+	// RetiredAnalysis reports that the file still carries the [analysis]
+	// section, which this service ignores.
+	RetiredAnalysis bool
 }
 
 // Planning configures the optional route planner. Without the section the
@@ -73,27 +77,20 @@ func (p *Planning) Enabled() bool {
 	return p.enabled
 }
 
-// Analysis configures the optional ride analysis. Without a token it is off.
-type Analysis struct {
-	// ClaudeExecutable is the absolute path of the claude executable the
-	// analysis runs; the image's bundled build unless the file names another.
-	ClaudeExecutable string
-	claudeToken      runtimeconfig.Secret
+// Claude configures the optional Claude API connection every feature that asks a
+// language model shares. Without a key those features are off.
+type Claude struct {
+	apiKey runtimeconfig.Secret
 }
 
-// DefaultClaudeExecutable is where the runtime image installs the bundled
-// executable.
-const DefaultClaudeExecutable = "/usr/local/bin/claude"
-
-// Enabled reports whether the operator configured a Claude Code OAuth token.
-func (a *Analysis) Enabled() bool {
-	return a.claudeToken.IsSet()
+// Enabled reports whether the operator configured a Claude API key.
+func (c *Claude) Enabled() bool {
+	return c.apiKey.IsSet()
 }
 
-// ClaudeToken returns the operator's Claude Code OAuth token, empty when none
-// is configured.
-func (a *Analysis) ClaudeToken() []byte {
-	return a.claudeToken.Bytes()
+// APIKey returns the operator's Claude API key, empty when none is configured.
+func (c *Claude) APIKey() []byte {
+	return c.apiKey.Bytes()
 }
 
 // Log configures what the service writes to stderr. Output is always JSON.
@@ -163,17 +160,24 @@ type rawSettings struct {
 	HTTP     rawHTTP      `koanf:"http"`
 	State    rawState     `koanf:"state"`
 	Auth     rawAuth      `koanf:"auth"`
-	Analysis rawAnalysis  `koanf:"analysis"`
+	Claude   rawClaude    `koanf:"claude"`
+	Analysis *rawAnalysis `koanf:"analysis"`
 	Planning *rawPlanning `koanf:"planning"`
 	Log      rawLog       `koanf:"log"`
 }
 
+type rawClaude struct {
+	// APIKeyFile is nil when no file input names the key at all, which is the
+	// one way to leave Claude off; an empty path is still refused.
+	APIKeyFile *string `koanf:"api_key_file"`
+	APIKey     string  `koanf:"api_key"`
+}
+
+// rawAnalysis is the section [claude] replaced. It is accepted and ignored: a
+// deploy swaps the image alone, so the host's file is edited after it.
 type rawAnalysis struct {
-	// ClaudeTokenFile is nil when no file input names the key at all, which is
-	// the one way to leave the analysis off; an empty path is still refused.
-	ClaudeTokenFile  *string `koanf:"claude_token_file"`
-	ClaudeExecutable *string `koanf:"claude_executable"`
-	ClaudeToken      string  `koanf:"claude_token"`
+	ClaudeTokenFile  string `koanf:"claude_token_file"`
+	ClaudeExecutable string `koanf:"claude_executable"`
 }
 
 // rawPlanning is a pointer field on rawSettings so an absent [planning]
@@ -449,25 +453,18 @@ func build(raw *rawSettings) (*Settings, error) {
 	if err != nil {
 		return nil, err
 	}
-	var claudeTokenFile string
-	if raw.Analysis.ClaudeTokenFile != nil {
-		claudeTokenFile = *raw.Analysis.ClaudeTokenFile
+	var claudeKeyFile string
+	if raw.Claude.APIKeyFile != nil {
+		claudeKeyFile = *raw.Claude.APIKeyFile
 	}
-	claudeToken, err := resolveOptionalSecret(secretInput{
-		name:      "claude token",
-		directEnv: envPrefix + "ANALYSIS__CLAUDE_TOKEN",
-		fileEnv:   envPrefix + "ANALYSIS__CLAUDE_TOKEN_FILE",
-		filePath:  claudeTokenFile,
-	}, raw.Analysis.ClaudeTokenFile != nil)
+	claudeKey, err := resolveOptionalSecret(secretInput{
+		name:      "claude api key",
+		directEnv: envPrefix + "CLAUDE__API_KEY",
+		fileEnv:   envPrefix + "CLAUDE__API_KEY_FILE",
+		filePath:  claudeKeyFile,
+	}, raw.Claude.APIKeyFile != nil)
 	if err != nil {
 		return nil, err
-	}
-	claudeExecutable := DefaultClaudeExecutable
-	if raw.Analysis.ClaudeExecutable != nil {
-		claudeExecutable = *raw.Analysis.ClaudeExecutable
-	}
-	if !filepath.IsAbs(claudeExecutable) {
-		return nil, errors.New("analysis.claude_executable must be an absolute path")
 	}
 	var level slog.Level
 	if levelErr := level.UnmarshalText([]byte(strings.TrimSpace(raw.Log.Level))); levelErr != nil {
@@ -496,9 +493,10 @@ func build(raw *rawSettings) (*Settings, error) {
 			DatabasePath:  raw.State.DatabasePath,
 			encryptionKey: key,
 		},
-		Analysis: Analysis{ClaudeExecutable: claudeExecutable, claudeToken: claudeToken},
-		Planning: planning,
-		Log:      Log{Level: level},
+		Claude:          Claude{apiKey: claudeKey},
+		RetiredAnalysis: raw.Analysis != nil,
+		Planning:        planning,
+		Log:             Log{Level: level},
 	}, nil
 }
 
@@ -724,7 +722,7 @@ func secretLiteralPaths() [][]string {
 	return [][]string{
 		{"state", "encryption_key"},
 		{"auth", "auth0", "client_secret"},
-		{"analysis", "claude_token"},
+		{"claude", "api_key"},
 	}
 }
 
@@ -742,7 +740,7 @@ func directSecretEnvironmentNames() []string {
 	return []string{
 		envPrefix + "STATE__ENCRYPTION_KEY",
 		envPrefix + "AUTH__AUTH0__CLIENT_SECRET",
-		envPrefix + "ANALYSIS__CLAUDE_TOKEN",
+		envPrefix + "CLAUDE__API_KEY",
 	}
 }
 

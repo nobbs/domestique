@@ -236,7 +236,18 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("creating the activity deriver: %w", err)
 	}
-	analysisTasks, err := startAnalysis(ctx, settings, runtimeSettings, store, switches.enabledFor, destination.targetIDs)
+	if settings.RetiredAnalysis {
+		slog.Warn("the analysis section is no longer read; configure claude.api_key_file instead")
+	}
+	// The one client every feature that asks Claude is handed, nil without a key.
+	var claudeClient *claude.Client
+	if settings.Claude.Enabled() {
+		claudeClient, err = claude.New(&claude.Options{APIKey: settings.Claude.APIKey()})
+		if err != nil {
+			return fmt.Errorf("creating the claude client: %w", err)
+		}
+	}
+	analysisTasks, err := startAnalysis(ctx, claudeClient, runtimeSettings, store, switches.enabledFor, destination.targetIDs)
 	if err != nil {
 		return err
 	}
@@ -374,29 +385,18 @@ func configuredStyleURLs(basemaps []runtimeconfig.Basemap) []string {
 	return styles
 }
 
-// startAnalysis registers the ride analysis only when the operator configured a
-// Claude token, recording the instant it was first enabled. Its home directory
-// lives beside the state database, which the image keeps writable.
+// startAnalysis registers the ride analysis only when there is a Claude client
+// to ask, recording the instant it was first enabled.
 func startAnalysis(
 	ctx context.Context,
-	settings *config.Settings,
+	client *claude.Client,
 	runtimeSettings *runtimeconfig.Current,
 	store *sqlite.Store,
 	enabled func(string) func() bool,
 	targetIDs func() []string,
 ) ([]task.Definition, error) {
-	if !settings.Analysis.Enabled() {
+	if client == nil {
 		return nil, nil
-	}
-	home := filepath.Join(filepath.Dir(settings.State.DatabasePath), "claude")
-	if err := os.MkdirAll(home, 0o700); err != nil {
-		return nil, fmt.Errorf("creating the claude home directory: %w", err)
-	}
-	client, err := claude.New(claude.Options{
-		Executable: settings.Analysis.ClaudeExecutable, Home: home, Token: settings.Analysis.ClaudeToken(), Schema: activity.AnalysisSchema(),
-	})
-	if err != nil {
-		return nil, fmt.Errorf("creating the claude client: %w", err)
 	}
 	since, err := store.RecordAnalysisEnabled(ctx, time.Now())
 	if err != nil {

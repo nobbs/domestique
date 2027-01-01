@@ -132,17 +132,19 @@ const TASK_ALERTS: Record<string, Record<string, AlertText>> = {
         "A ride was analysed after a check that failed or had no ride waiting. Sent at most once every 6 hours per rider, so not for every ride.",
     },
     token: {
-      label: "Claude token refused",
-      description: "Claude no longer accepts the service's token. Rides wait until it is replaced.",
+      label: "Claude API key not accepted",
+      description:
+        "Create a new key in the Claude Console and put it on the server. Rides wait until then.",
     },
     allowance: {
-      label: "Claude allowance used up",
+      label: "Claude API limit reached",
       description:
-        "The Claude subscription has no allowance left for now. Waiting rides are tried again later.",
+        "Check the credit and the spend limit in the Claude Console. Waiting rides are tried again later.",
     },
     executable: {
-      label: "Claude did not answer",
-      description: "The Claude program failed or took too long. The ride is tried again later.",
+      label: "Claude API not available",
+      description:
+        "The Claude API could not be reached or failed. Nothing to do: the ride is tried again later.",
     },
     unusable: {
       label: "Claude's answer was unusable",

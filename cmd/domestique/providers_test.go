@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -613,26 +615,55 @@ func TestClaudeAskerMapsEveryCategory(t *testing.T) {
 
 	asker := claudeAsker{}
 	for category, want := range map[claude.Category]activity.Failure{
-		claude.CategoryToken:      activity.FailureToken,
-		claude.CategoryAllowance:  activity.FailureAllowance,
-		claude.CategoryUnusable:   activity.FailureUnusable,
-		claude.CategoryExecutable: activity.FailureExecutable,
+		claude.CategoryKey:         activity.FailureToken,
+		claude.CategoryLimit:       activity.FailureAllowance,
+		claude.CategoryUnusable:    activity.FailureUnusable,
+		claude.CategoryUnavailable: activity.FailureExecutable,
 	} {
 		assert.Equal(t, want, asker.FailureOf(fmt.Errorf("wrapped: %w", &claude.Error{Category: category})), string(category))
 	}
 	assert.Equal(t, activity.FailureExecutable, asker.FailureOf(errors.New("anything else")))
 }
 
-func TestClaudeAskerPassesAFailedRunOn(t *testing.T) {
+type claudeTransport func(*http.Request) (*http.Response, error)
+
+func (c claudeTransport) RoundTrip(request *http.Request) (*http.Response, error) { return c(request) }
+
+func TestClaudeAskerAsksUnderTheAnalysisSchema(t *testing.T) {
 	t.Parallel()
 
-	client, err := claude.New(claude.Options{
-		Executable: filepath.Join(t.TempDir(), "missing-claude"), Home: t.TempDir(), Token: []byte("token"),
+	status := http.StatusOK
+	var sent struct {
+		OutputConfig struct {
+			Format struct {
+				Schema json.RawMessage `json:"schema"`
+			} `json:"format"`
+		} `json:"output_config"` //nolint:tagliatelle // The API's own field name.
+	}
+	client, err := claude.New(&claude.Options{
+		APIKey: []byte("key"),
+		Transport: claudeTransport(func(request *http.Request) (*http.Response, error) {
+			assert.NoError(t, json.NewDecoder(request.Body).Decode(&sent))
+
+			return &http.Response{
+				StatusCode: status, Header: http.Header{"Content-Type": {"application/json"}},
+				Body: io.NopCloser(strings.NewReader(`{"type":"message","role":"assistant","model":"answering-model",` +
+					`"content":[{"type":"text","text":"{\"summary\": \"Steady.\"}"}],"stop_reason":"end_turn","usage":{}}`)),
+			}, nil
+		}),
 	})
 	require.NoError(t, err)
+	asker := claudeAsker{client: client}
 
-	_, _, err = claudeAsker{client: client}.Ask(t.Context(), "prompt")
-	assert.Equal(t, activity.FailureExecutable, claudeAsker{}.FailureOf(err))
+	text, model, err := asker.Ask(t.Context(), "prompt")
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"summary":"Steady."}`, text)
+	assert.Equal(t, "answering-model", model)
+	assert.JSONEq(t, string(activity.AnalysisSchema()), string(sent.OutputConfig.Format.Schema))
+
+	status = http.StatusUnauthorized
+	_, _, err = asker.Ask(t.Context(), "prompt")
+	assert.Equal(t, activity.FailureToken, asker.FailureOf(err))
 }
 
 // The device API's route reaches the sync service in its own vocabulary, and

@@ -67,8 +67,8 @@ database_path = "/var/lib/domestique/state.db"
 encryption_key_file = "/run/secrets/state_encryption_key"
 
 # Optional: switches the ride analysis on.
-# [analysis]
-# claude_token_file = "/run/secrets/claude_token"
+# [claude]
+# api_key_file = "/run/secrets/claude_api_key"
 
 # Optional: switches the route planner on.
 # [planning]
@@ -111,31 +111,29 @@ environment value supports a simple local setup.
 | --- | --- | --- | --- |
 | state encryption key | `state.encryption_key_file` | `DOMESTIQUE_STATE__ENCRYPTION_KEY` | `DOMESTIQUE_STATE__ENCRYPTION_KEY_FILE` |
 | Auth0 client secret | `auth.auth0.client_secret_file` | `DOMESTIQUE_AUTH__AUTH0__CLIENT_SECRET` | `DOMESTIQUE_AUTH__AUTH0__CLIENT_SECRET_FILE` |
-| Claude Code OAuth token | `analysis.claude_token_file` | `DOMESTIQUE_ANALYSIS__CLAUDE_TOKEN` | `DOMESTIQUE_ANALYSIS__CLAUDE_TOKEN_FILE` |
+| Claude API key | `claude.api_key_file` | `DOMESTIQUE_CLAUDE__API_KEY` | `DOMESTIQUE_CLAUDE__API_KEY_FILE` |
 
 A literal `state.encryption_key`, `auth.auth0.client_secret` or
-`analysis.claude_token` is invalid in the TOML file. Each is accepted only from its documented direct environment
+`claude.api_key` is invalid in the TOML file. Each is accepted only from its documented direct environment
 variable. A `*_FILE` environment variable overrides the matching TOML file
 path, but it must not accompany the direct value.
 
-Beside the token, `analysis.claude_executable` is an ordinary setting, not a
-secret: the absolute path of the `claude` executable the analysis runs, in the
-TOML file or as `DOMESTIQUE_ANALYSIS__CLAUDE_EXECUTABLE`. Absent, it is
-`/usr/local/bin/claude`, where the image installs its bundled build; a service
-run outside the image names the build it has. An empty or relative path is
-refused.
+The `[analysis]` section that `[claude]` replaced, with its `claude_token_file`
+and `claude_executable`, is accepted and ignored with a warning, because a
+deploy replaces the image before anyone edits the host's file. Its direct
+`DOMESTIQUE_ANALYSIS__CLAUDE_TOKEN` is refused like any unknown variable.
 
 A file secret must be an absolute path to a regular readable file, non-empty
 after one terminal line break is trimmed. The state encryption key is
 additionally validated as a base64url encoding of exactly 32 random bytes;
 the Auth0 client secret carries no such shape requirement, being opaque to
-this service and checked only by Auth0 on exchange. The Claude Code OAuth token
-is the long-lived token `claude setup-token` issues for one Claude subscription;
-it is opaque here too, is handed only to the bundled `claude` executable
-through that child's environment, and is optional: a deployment that names none
-registers no analysis task and sends nothing to Anthropic
-([the task](task-layer.md#the-registered-tasks)). It is a static secret rather
-than a settings-page credential because it is the operator's own subscription,
+this service and checked only by Auth0 on exchange. The Claude API key is
+created in the Claude Console and billed per use; it is opaque here too, is sent
+only to the Claude API, and is optional: a deployment that names none registers
+no analysis task and sends nothing to Anthropic
+([the task](task-layer.md#the-registered-tasks)). It is one connection for every
+feature that asks Claude, not the analysis' own. It is a static secret rather
+than a settings-page credential because it is the operator's own account,
 shared by every rider of this single-tenant deployment, not a rider's account. The service reads each
 once at startup, does not log the value or the path, and clears the direct
 secret environment value from its own process environment after loading.
@@ -697,7 +695,7 @@ found spent; a reading past its expiry is discarded rather than honoured, and a
 lost database only means the next request finds the quota out again.
 
 The instant the ride analysis was first enabled is runtime state too: written
-the first time the service starts with a Claude Code OAuth token, never moved,
+the first time the service starts with a Claude API key, never moved,
 and read to decide which rides are owed an analysis
 ([the task](task-layer.md#the-registered-tasks)). A lost database means the
 next start records a new one, and the rides before it stay unanalysed.

@@ -1,6 +1,7 @@
-// Package claude runs the bundled claude executable for one prompt at a time,
-// authenticated by the operator's Claude Code OAuth token. It knows nothing
-// about rides: it takes a prompt and returns the text that answered it.
+// Package claude asks the Claude API one prompt at a time, authenticated by the
+// operator's API key. One Client serves every feature that asks a language
+// model anything: what a feature wants of an answer travels in its Request, and
+// this package knows nothing about what a prompt says.
 package claude
 
 import (
@@ -10,42 +11,61 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os/exec"
-	"path/filepath"
+	"net/http"
 	"strings"
 	"time"
+
+	"github.com/anthropics/anthropic-sdk-go/v2"
+	"github.com/anthropics/anthropic-sdk-go/v2/option"
 )
 
 const (
-	// Model is the model every prompt is asked of, and what an answer names.
-	Model = "claude-sonnet-5"
+	// Model is the model every prompt is asked of.
+	Model = anthropic.ModelClaudeSonnet5_6
 
 	defaultTimeout = 3 * time.Minute
-	// maximumOutputBytes bounds the executable's JSON document, which carries
-	// usage bookkeeping beside an answer of a few paragraphs.
-	maximumOutputBytes = 1 << 20
-	// waitDelay is how long a killed child's pipes may linger past the timeout.
-	waitDelay = 5 * time.Second
+	// defaultMaxTokens leaves room for the model's own thinking, which counts
+	// towards it, beside an answer of a few paragraphs.
+	defaultMaxTokens = 16000
+	// maximumMaxTokens is the most the API answers without streaming.
+	maximumMaxTokens = 21333
+	// maximumResponseBytes bounds one response body.
+	maximumResponseBytes = 1 << 20
+	// ownSpendLimitMessage opens the 400 a spend limit the operator set in the
+	// Console is answered with; the API gives that case no code of its own.
+	ownSpendLimitMessage = "You have reached your specified "
+)
+
+// Effort is how much work the model puts into an answer. More costs more tokens.
+type Effort string
+
+// The efforts a Request may ask for.
+const (
+	EffortLow    Effort = "low"
+	EffortMedium Effort = "medium"
+	EffortHigh   Effort = "high"
 )
 
 // Category is a stable, safe-to-log reason a prompt produced no answer.
 type Category string
 
 const (
-	// CategoryToken means the token was refused.
-	CategoryToken Category = "token"
-	// CategoryAllowance means the subscription's allowance is exhausted.
-	CategoryAllowance Category = "allowance"
-	// CategoryExecutable means the executable failed, timed out or answered
-	// with something that is not its result document.
-	CategoryExecutable Category = "executable"
-	// CategoryUnusable means the answer was blank. A caller holding an answer to
-	// a stricter bound reports its breach under the same category.
+	// CategoryKey means the API key was refused.
+	CategoryKey Category = "key"
+	// CategoryLimit means a rate limit, a spend limit or the account's credit
+	// stood in the way.
+	CategoryLimit Category = "limit"
+	// CategoryUnavailable means the API could not be reached, timed out or
+	// answered with any other error.
+	CategoryUnavailable Category = "unavailable"
+	// CategoryUnusable means the model declined, was cut off or said nothing. A
+	// caller holding an answer to a stricter bound reports its breach under the
+	// same category.
 	CategoryUnusable Category = "unusable"
 )
 
 // Error is a failed prompt. It carries a category and never the prompt, the
-// answer, or anything the executable printed.
+// answer, or anything the API said about either.
 type Error struct {
 	cause    error
 	Category Category
@@ -58,174 +78,179 @@ func (e *Error) Unwrap() error { return e.cause }
 
 // Options configures a Client.
 type Options struct {
-	// Executable is the absolute path of the bundled claude executable.
-	Executable string
-	// Home is the absolute path of the writable directory the executable keeps
-	// its configuration in, and the directory it runs in.
-	Home string
-	// Token is the operator's Claude Code OAuth token.
-	Token []byte
-	// Schema is a JSON Schema the answer must conform to. Nil keeps the plain
-	// text behaviour; set, Ask asks the executable for that shape and reads
-	// Answer.Text from its structured_output rather than its result text.
-	Schema []byte
-	// Timeout bounds one prompt. Zero is three minutes.
+	// Transport replaces the default HTTP transport in tests.
+	Transport http.RoundTripper
+	// APIKey is the operator's Claude API key.
+	APIKey []byte
+	// Timeout bounds one prompt, retries included. Zero is three minutes.
 	Timeout time.Duration
+}
+
+// Request is one prompt and what its feature wants of the answer. Only Prompt
+// is required.
+type Request struct {
+	Prompt string
+	// Effort is medium when empty.
+	Effort Effort
+	// Schema is a JSON Schema the answer must conform to; nil asks for plain
+	// text. The API enforces its structure but not its string lengths, and
+	// refuses numeric bounds and array sizes outright.
+	Schema []byte
+	// MaxTokens bounds the answer and the thinking before it. Zero is 16000.
+	MaxTokens int64
 }
 
 // Answer is the text one prompt was answered with.
 type Answer struct {
-	Text  string
+	// Text is a compact JSON document when the request carried a schema.
+	Text string
+	// Model is the model that answered, as the API names it.
 	Model string
+	// InputTokens and OutputTokens are what the request is billed by.
+	InputTokens  int64
+	OutputTokens int64
 }
 
-// Client runs one prompt per Ask.
+// Client asks one prompt per Ask and is safe for concurrent use.
 type Client struct {
-	executable string
-	home       string
-	token      string
-	schema     string
-	timeout    time.Duration
+	messages anthropic.MessageService
+	timeout  time.Duration
 }
 
-// New validates options without running anything.
-//
-//nolint:gocritic // hugeParam: Options is the package's public constructor shape.
-func New(options Options) (*Client, error) {
-	if !filepath.IsAbs(options.Executable) {
-		return nil, errors.New("claude executable must be an absolute path")
-	}
-	if !filepath.IsAbs(options.Home) {
-		return nil, errors.New("claude home must be an absolute path")
-	}
-	if len(options.Token) == 0 {
-		return nil, errors.New("claude token is required")
+// New validates options without contacting the API.
+func New(options *Options) (*Client, error) {
+	if len(options.APIKey) == 0 {
+		return nil, errors.New("claude api key is required")
 	}
 	if options.Timeout < 0 {
 		return nil, errors.New("claude timeout must not be negative")
 	}
+	transport := options.Transport
+	if transport == nil {
+		transport = http.DefaultTransport
+	}
+	client := anthropic.NewClient(
+		// The key and the host come from here alone, never from an ANTHROPIC_
+		// variable or a profile the process happens to find.
+		option.WithoutEnvironmentDefaults(),
+		option.WithAPIKey(string(options.APIKey)),
+		option.WithHTTPClient(&http.Client{
+			Transport: transport,
+			// A followed redirect would carry the key to another host.
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		}),
+		option.WithMiddleware(boundResponse),
+	)
 
-	return &Client{
-		executable: options.Executable,
-		home:       options.Home,
-		token:      string(options.Token),
-		timeout:    cmp.Or(options.Timeout, defaultTimeout),
-		schema:     string(options.Schema),
-	}, nil
+	return &Client{messages: client.Messages, timeout: cmp.Or(options.Timeout, defaultTimeout)}, nil
 }
 
-// result is the part of `--output-format json` this adapter reads.
-type result struct {
-	Type   string `json:"type"`
-	Result string `json:"result"`
-	//nolint:tagliatelle // Mirrors the executable's own field name.
-	StructuredOutput json.RawMessage `json:"structured_output"`
-	//nolint:tagliatelle // Mirrors the executable's own field name.
-	APIErrorStatus int `json:"api_error_status"`
-	//nolint:tagliatelle // Mirrors the executable's own field name.
-	IsError bool `json:"is_error"`
-}
-
-// Ask sends prompt on the child's standard input, where no process listing
-// shows it, with every tool disabled and no session written to disk.
-func (c *Client) Ask(ctx context.Context, prompt string) (Answer, error) {
+// Ask sends one prompt, with no tool enabled, and returns what answered it.
+func (c *Client) Ask(ctx context.Context, request *Request) (Answer, error) {
+	params, err := messageParams(request)
+	if err != nil {
+		return Answer{}, err
+	}
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 
-	args := []string{
-		"--print",
-		"--output-format", "json",
-		"--model", Model,
-		"--tools", "",
-		"--no-session-persistence",
-		"--strict-mcp-config",
-		// Home is a writable volume: a settings file planted there could add
-		// hooks or point the token at another host, so none is read.
-		"--setting-sources", "",
+	message, err := c.messages.New(ctx, *params)
+	if err != nil {
+		return Answer{}, &Error{Category: errorCategory(err), cause: ctx.Err()}
 	}
-	if c.schema != "" {
-		args = append(args, "--json-schema", c.schema)
+	// Any other reason, a refusal included, leaves an answer that is partial or
+	// does not fit the schema.
+	if message.StopReason != anthropic.StopReasonEndTurn {
+		return Answer{}, &Error{Category: CategoryUnusable}
 	}
-	//nolint:gosec // G204: the executable path is operator configuration; no argument is caller-supplied.
-	command := exec.CommandContext(ctx, c.executable, args...)
-	command.Dir = c.home
-	command.Env = []string{
-		"HOME=" + c.home,
-		"CLAUDE_CODE_OAUTH_TOKEN=" + c.token,
-		"DISABLE_AUTOUPDATER=1",
-		"DISABLE_TELEMETRY=1",
-		"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
+	text := strings.TrimSpace(textOf(message))
+	if request.Schema != nil {
+		compact := &bytes.Buffer{}
+		if err := json.Compact(compact, []byte(text)); err != nil {
+			return Answer{}, &Error{Category: CategoryUnusable}
+		}
+		text = compact.String()
 	}
-	command.Stdin = strings.NewReader(prompt)
-	output := &limitedBuffer{limit: maximumOutputBytes}
-	command.Stdout = output
-	command.WaitDelay = waitDelay
-
-	runErr := command.Run()
-	if ctxErr := ctx.Err(); ctxErr != nil {
-		return Answer{}, &Error{Category: CategoryExecutable, cause: ctxErr}
-	}
-
-	var document result
-	if output.exceeded || json.Unmarshal(output.buffer.Bytes(), &document) != nil || document.Type != "result" {
-		return Answer{}, &Error{Category: CategoryExecutable}
-	}
-	if document.IsError || runErr != nil {
-		return Answer{}, &Error{Category: errorCategory(document.APIErrorStatus)}
-	}
-	if c.schema != "" {
-		return structuredAnswer(document.StructuredOutput)
-	}
-	text := strings.TrimSpace(document.Result)
 	if text == "" {
 		return Answer{}, &Error{Category: CategoryUnusable}
 	}
 
-	return Answer{Text: text, Model: Model}, nil
+	return Answer{
+		Text: text, Model: message.Model,
+		InputTokens: message.Usage.InputTokens, OutputTokens: message.Usage.OutputTokens,
+	}, nil
 }
 
-// structuredAnswer compacts a schema-constrained answer's structured_output
-// into Answer.Text; a missing or empty document is unusable.
-func structuredAnswer(raw json.RawMessage) (Answer, error) {
-	if len(raw) == 0 {
-		return Answer{}, &Error{Category: CategoryUnusable}
+func messageParams(request *Request) (*anthropic.MessageNewParams, error) {
+	if strings.TrimSpace(request.Prompt) == "" {
+		return nil, errors.New("claude prompt is required")
 	}
-	compact := &bytes.Buffer{}
-	if err := json.Compact(compact, raw); err != nil {
-		return Answer{}, &Error{Category: CategoryUnusable}
+	if request.MaxTokens < 0 || request.MaxTokens > maximumMaxTokens {
+		return nil, fmt.Errorf("claude max tokens must be between 0 and %d", maximumMaxTokens)
+	}
+	params := &anthropic.MessageNewParams{
+		Model:     Model,
+		MaxTokens: cmp.Or(request.MaxTokens, defaultMaxTokens),
+		Messages:  []anthropic.MessageParam{anthropic.NewUserMessage(anthropic.NewTextBlock(request.Prompt))},
+		OutputConfig: anthropic.OutputConfigParam{
+			Effort: anthropic.OutputConfigEffort(cmp.Or(request.Effort, EffortMedium)),
+		},
+	}
+	if request.Schema != nil {
+		// Each member stays raw: the model answers in the order the schema lists
+		// its properties, which decoding them into a map would lose.
+		var members map[string]json.RawMessage
+		if err := json.Unmarshal(request.Schema, &members); err != nil {
+			return nil, fmt.Errorf("claude answer schema is not a JSON object: %w", err)
+		}
+		schema := make(map[string]any, len(members))
+		for name, member := range members {
+			schema[name] = member
+		}
+		params.OutputConfig.Format = anthropic.JSONOutputFormatParam{Schema: schema}
 	}
 
-	return Answer{Text: compact.String(), Model: Model}, nil
+	return params, nil
 }
 
-func errorCategory(status int) Category {
-	switch status {
-	case 401, 403:
-		return CategoryToken
-	case 429:
-		return CategoryAllowance
-	default:
-		return CategoryExecutable
+// textOf joins a message's text, leaving out the thinking before it.
+func textOf(message *anthropic.Message) string {
+	var text strings.Builder
+	for index := range message.Content {
+		if block, ok := message.Content[index].AsAny().(anthropic.TextBlock); ok {
+			text.WriteString(block.Text)
+		}
 	}
+
+	return text.String()
 }
 
-// limitedBuffer keeps at most limit bytes and records that more were offered,
-// accepting every write so the child is never blocked on a full pipe.
-type limitedBuffer struct {
-	buffer   bytes.Buffer
-	limit    int
-	exceeded bool
+func errorCategory(err error) Category {
+	var failure *anthropic.Error
+	if !errors.As(err, &failure) {
+		return CategoryUnavailable
+	}
+	switch failure.StatusCode {
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return CategoryKey
+	case http.StatusPaymentRequired, http.StatusTooManyRequests:
+		return CategoryLimit
+	case http.StatusBadRequest:
+		if strings.HasPrefix(failure.Message, ownSpendLimitMessage) {
+			return CategoryLimit
+		}
+	}
+
+	return CategoryUnavailable
 }
 
-func (b *limitedBuffer) Write(p []byte) (int, error) {
-	kept := p
-	if remaining := b.limit - b.buffer.Len(); len(kept) > remaining {
-		b.exceeded = true
-		kept = kept[:max(remaining, 0)]
+// boundResponse fails the read of a body longer than any answer.
+func boundResponse(request *http.Request, next option.MiddlewareNext) (*http.Response, error) {
+	response, err := next(request)
+	if err != nil {
+		return nil, err
 	}
-	if _, err := b.buffer.Write(kept); err != nil {
-		return 0, fmt.Errorf("buffering claude output: %w", err)
-	}
+	response.Body = http.MaxBytesReader(nil, response.Body, maximumResponseBytes)
 
-	return len(p), nil
+	return response, nil
 }
