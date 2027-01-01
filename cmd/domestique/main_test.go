@@ -882,6 +882,24 @@ func TestSignInClientGoesToTheConfiguredConnection(t *testing.T) {
 	require.Error(t, err, "a service that cannot authenticate anyone was still built")
 }
 
+func TestNewClaudeClientNeedsAKey(t *testing.T) {
+	configureForTest(t, t.TempDir())
+	settings, err := config.Load()
+	require.NoError(t, err, "config.Load()")
+	settings.RetiredAnalysis = true
+	client, err := newClaudeClient(settings)
+	require.NoError(t, err, "a file still naming the retired section starts")
+	assert.Nil(t, client)
+
+	configureForTest(t, t.TempDir())
+	t.Setenv("DOMESTIQUE_CLAUDE__API_KEY", "claude-key")
+	settings, err = config.Load()
+	require.NoError(t, err, "config.Load()")
+	client, err = newClaudeClient(settings)
+	require.NoError(t, err)
+	assert.NotNil(t, client)
+}
+
 // The analysis registers both its tasks and records the instant it was first
 // enabled once.
 func TestStartAnalysisRegistersItsTasks(t *testing.T) {

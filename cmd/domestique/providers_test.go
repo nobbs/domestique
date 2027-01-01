@@ -643,7 +643,9 @@ func TestClaudeAskerAsksUnderTheAnalysisSchema(t *testing.T) {
 	client, err := claude.New(&claude.Options{
 		APIKey: []byte("key"),
 		Transport: claudeTransport(func(request *http.Request) (*http.Response, error) {
-			assert.NoError(t, json.NewDecoder(request.Body).Decode(&sent))
+			if err := json.NewDecoder(request.Body).Decode(&sent); err != nil {
+				return nil, err //nolint:wrapcheck // The test only needs the request to fail.
+			}
 
 			return &http.Response{
 				StatusCode: status, Header: http.Header{"Content-Type": {"application/json"}},

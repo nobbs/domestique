@@ -236,16 +236,9 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("creating the activity deriver: %w", err)
 	}
-	if settings.RetiredAnalysis {
-		slog.Warn("the analysis section is no longer read; configure claude.api_key_file instead")
-	}
-	// The one client every feature that asks Claude is handed, nil without a key.
-	var claudeClient *claude.Client
-	if settings.Claude.Enabled() {
-		claudeClient, err = claude.New(&claude.Options{APIKey: settings.Claude.APIKey()})
-		if err != nil {
-			return fmt.Errorf("creating the claude client: %w", err)
-		}
+	claudeClient, err := newClaudeClient(settings)
+	if err != nil {
+		return err
 	}
 	analysisTasks, err := startAnalysis(ctx, claudeClient, runtimeSettings, store, switches.enabledFor, destination.targetIDs)
 	if err != nil {
@@ -383,6 +376,22 @@ func configuredStyleURLs(basemaps []runtimeconfig.Basemap) []string {
 	}
 
 	return styles
+}
+
+// newClaudeClient is the one client every feature that asks Claude is handed,
+// nil when the operator configured no API key.
+func newClaudeClient(settings *config.Settings) (client *claude.Client, err error) {
+	if settings.RetiredAnalysis {
+		slog.Warn("the analysis section is no longer read; configure claude.api_key_file instead")
+	}
+	if settings.Claude.Enabled() {
+		client, err = claude.New(&claude.Options{APIKey: settings.Claude.APIKey()})
+		if err != nil {
+			return nil, fmt.Errorf("creating the claude client: %w", err)
+		}
+	}
+
+	return client, nil
 }
 
 // startAnalysis registers the ride analysis only when there is a Claude client

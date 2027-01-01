@@ -92,7 +92,9 @@ func TestAskSendsOnePromptAndReturnsItsText(t *testing.T) {
 		assert.Equal(t, "https://api.anthropic.com/v1/messages", request.URL.String())
 		assert.Equal(t, []string{"Bearer " + testKey}, request.Header.Values("Authorization"))
 		assert.Empty(t, request.Header.Get("X-Api-Key"))
-		assert.NoError(t, json.NewDecoder(request.Body).Decode(&sent))
+		if err := json.NewDecoder(request.Body).Decode(&sent); err != nil {
+			return nil, err //nolint:wrapcheck // The test only needs the request to fail.
+		}
 
 		return respond(http.StatusOK, message("end_turn", " an answer\n")), nil
 	}))
@@ -119,7 +121,9 @@ func TestAskSendsWhatTheFeatureWants(t *testing.T) {
 	var body string
 	client := newClient(t, roundTripper(func(request *http.Request) (*http.Response, error) {
 		raw, err := io.ReadAll(request.Body)
-		assert.NoError(t, err)
+		if err != nil {
+			return nil, err //nolint:wrapcheck // The test only needs the request to fail.
+		}
 		body = string(raw)
 
 		return respond(http.StatusOK, message("end_turn", "{\n \"zulu\": \"a b\"\n}")), nil
