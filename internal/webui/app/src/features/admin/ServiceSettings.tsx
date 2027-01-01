@@ -767,7 +767,7 @@ function Alerts({ settings }: { settings: Settings }) {
     <Section
       title="Alerts"
       icon={<IconAlertTriangle size={18} stroke={1.8} />}
-      description="What the service announces when it goes wrong, one switch per reason. Turning the whole channel off above silences every one of these regardless."
+      description="What the service announces, one switch per reason. The same alert is repeated at most once every 6 hours, or once a week for the surface index. Turning the whole channel off above silences every one of these regardless."
       save={save}
       edited={Object.keys(draft).length > 0}
       onSave={() =>

@@ -45,7 +45,8 @@ const TASK_ALERTS: Record<string, Record<string, AlertText>> = {
   "sync:source": {
     succeeded: {
       label: "Library read",
-      description: "Every hourly read that goes through as usual, even when no route changed.",
+      description:
+        "A read went through as usual, even when no route changed. Reads run hourly, but this is sent at most once every 6 hours.",
     },
     recovered: {
       label: "Library read again after a problem",
@@ -74,7 +75,7 @@ const TASK_ALERTS: Record<string, Record<string, AlertText>> = {
     succeeded: {
       label: "Wahoo up to date",
       description:
-        "Every run that goes through as usual for a rider's account, even when nothing had to change.",
+        "A run went through as usual for a rider's account, even when nothing had to change. Sent at most once every 6 hours per account.",
     },
     recovered: {
       label: "Wahoo up to date again after a problem",
@@ -110,13 +111,14 @@ const TASK_ALERTS: Record<string, Record<string, AlertText>> = {
   "sync:plan": {
     ...WAHOO,
     succeeded: {
-      label: "Plan sent",
-      description: "A plan you published, changed or unpublished has reached Wahoo.",
+      label: "Plan update done",
+      description:
+        "A plan you published, changed or unpublished was passed on to every connected account. Also sent when there was none, such as when Wahoo must be reconnected.",
     },
     recovered: {
-      label: "Plan sent on a later try",
+      label: "Plan update done on a later try",
       description:
-        "A plan went through after a try that failed, or the regular check every 15 minutes found one still to send.",
+        "A plan update went through after a try that failed, or when the regular check every 15 minutes found an update still to pass on.",
     },
     source: {
       label: "Plans could not be read",
@@ -127,7 +129,7 @@ const TASK_ALERTS: Record<string, Record<string, AlertText>> = {
     recovered: {
       label: "Ride analysed",
       description:
-        "A ride was analysed after a check that failed or had no ride waiting, which is the case for most rides.",
+        "A ride was analysed after a check that failed or had no ride waiting. Sent at most once every 6 hours per rider, so not for every ride.",
     },
     token: {
       label: "Claude token refused",
