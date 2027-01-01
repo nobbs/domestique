@@ -327,6 +327,7 @@ func run(ctx context.Context) error {
 			RideModelValidationFunc: rideModel.validationView,
 			RideModelStatusFunc:     rideModel.statusView,
 			Plans:                   httpapiPlans(planService),
+			CuePoints:               courseCuePoints,
 			PlanDeliveries:          httpapiPlanDeliveries(planService, reconciler),
 			Places:                  placeNamer,
 			SurfaceClassifier:       newSurfaceClassifier(surfaceIndex),

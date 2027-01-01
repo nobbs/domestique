@@ -914,9 +914,10 @@ decision point. No external citation.
 
 **Applied by.** `internal/plan/cues.go` `cuesOf`, called once per route from
 `Service.Route` and stored with the plan; `internal/plan/cuenames.go`
-`cueSpots` and `internal/surface/name.go` `WayNames`, called when a plan is
-saved and not for a preview; `internal/fit/encoder.go`
-`coursePoints` places each on its record when the plan's course carries cues.
+`cueSpots` and `internal/surface/name.go` `WayNames`, called there too, so a
+preview names its turns as a save would; `internal/fit/encoder.go`
+`CoursePoints` places each on its record, for the plan's course when it carries
+cues and for every plan and preview answer.
 
 **Status.** Placement is unvalidated beyond unit tests over synthetic lines;
 whether a device shows the cues it is given rather than its own is checked on a

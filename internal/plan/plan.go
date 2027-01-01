@@ -176,13 +176,12 @@ type Measured struct {
 	// Pushing is where the line runs along a way bicycles are refused and a
 	// rider walks.
 	Pushing []Window
-	// Turns are the engine's turn instructions along the line, not yet named.
+	// Turns are the engine's turn instructions along the line, each with the
+	// street it leads onto.
 	Turns []route.Cue
 	// Outside is where the line leaves the enabled area. One that does is
 	// answered to a preview and never stored.
-	Outside []Excursion
-	// spots is where to read the street each turn leads onto, one per turn.
-	spots          []Spot
+	Outside        []Excursion
 	DistanceMetres float64
 	AscentMetres   float64
 	DescentMetres  float64
@@ -264,6 +263,7 @@ func (s *Service) Route(ctx context.Context, waypoints []Waypoint, profile Profi
 	geometry := normalized.Geometry()
 	movingSeconds, cumulative := s.predict(geometry)
 	turns := cuesOf(routed.Points, routed.Turns, normalized.DistanceMetres())
+	s.nameTurns(ctx, turns, cueSpots(routed.Points, routed.Ways, turns, normalized.DistanceMetres()))
 	progress := progressAt(waypoints, geometry, cumulative)
 
 	return Measured{
@@ -272,7 +272,6 @@ func (s *Service) Route(ctx context.Context, waypoints []Waypoint, profile Profi
 		Outside:        excursionsOf(area, geometry, progress),
 		Pushing:        pushingOf(routed.Ways, normalized.DistanceMetres()),
 		Turns:          turns,
-		spots:          cueSpots(routed.Points, routed.Ways, turns, normalized.DistanceMetres()),
 		DistanceMetres: normalized.DistanceMetres(),
 		AscentMetres:   normalized.ElevationGainMetres(),
 		DescentMetres:  normalized.ElevationLossMetres(),
@@ -367,7 +366,7 @@ func (s *Service) Create(
 	created := Plan{
 		ID: id, Name: trimmedName, Profile: profile, Waypoints: slices.Clone(waypoints), Avoid: slices.Clone(avoid),
 		Geometry: measured.Geometry, DistanceMetres: measured.DistanceMetres, AscentMetres: measured.AscentMetres,
-		DescentMetres: measured.DescentMetres, Pushing: measured.Pushing, Turns: s.namedTurns(ctx, &measured), Cues: cues,
+		DescentMetres: measured.DescentMetres, Pushing: measured.Pushing, Turns: measured.Turns, Cues: cues,
 		Progress: measured.Progress, MovingSeconds: measured.MovingSeconds,
 		Published: false, Version: 1, CreatedAt: now, UpdatedAt: now,
 	}
@@ -418,7 +417,7 @@ func (s *Service) Replace(
 	replaced := Plan{
 		ID: id, Name: trimmedName, Profile: profile, Waypoints: slices.Clone(waypoints), Avoid: slices.Clone(avoid),
 		Geometry: measured.Geometry, DistanceMetres: measured.DistanceMetres, AscentMetres: measured.AscentMetres,
-		DescentMetres: measured.DescentMetres, Pushing: measured.Pushing, Turns: s.namedTurns(ctx, &measured), Cues: cues,
+		DescentMetres: measured.DescentMetres, Pushing: measured.Pushing, Turns: measured.Turns, Cues: cues,
 		Progress: measured.Progress, MovingSeconds: measured.MovingSeconds,
 		Published: published, Version: expectedVersion + 1, CreatedAt: existing.CreatedAt, UpdatedAt: s.now().UTC(),
 	}

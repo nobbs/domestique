@@ -14,11 +14,9 @@ import (
 type fakeNamer struct {
 	names []string
 	spots []Spot
-	calls int
 }
 
 func (n *fakeNamer) WayNames(_ context.Context, spots []Spot) []string {
-	n.calls++
 	n.spots = spots
 
 	return n.names
@@ -110,14 +108,15 @@ func namingService(namer WayNamer) *Service {
 	return NewService(newFakeStore(), router, testPace{}, namer, everywhere, fixedNow, sequentialID())
 }
 
-func TestASavedPlanNamesItsTurnsAndAPreviewDoesNot(t *testing.T) {
+func TestAPreviewAndASavedPlanNameTheirTurns(t *testing.T) {
 	t.Parallel()
 	namer := &fakeNamer{names: []string{"Kaiserstraße"}}
 	service := namingService(namer)
 
-	_, err := service.Route(t.Context(), testWaypoints(), Trekking, nil)
+	previewed, err := service.Route(t.Context(), testWaypoints(), Trekking, nil)
 	require.NoError(t, err, "Route()")
-	assert.Zero(t, namer.calls, "a preview shows no names, so it reads none")
+	require.Len(t, previewed.Turns, 1)
+	assert.Equal(t, "Kaiserstraße", previewed.Turns[0].Name, "previewed")
 
 	created, err := service.Create(t.Context(), "Plan", Trekking, testWaypoints(), nil, true)
 	require.NoError(t, err, "Create()")

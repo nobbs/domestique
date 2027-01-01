@@ -916,6 +916,35 @@ export interface PlanExcursion {
   toWaypoint: number;
 }
 
+export type PlanTurnTurn = (typeof PlanTurnTurn)[keyof typeof PlanTurnTurn];
+
+export const PlanTurnTurn = {
+  straight: "straight",
+  left: "left",
+  slight_left: "slight_left",
+  sharp_left: "sharp_left",
+  right: "right",
+  slight_right: "slight_right",
+  sharp_right: "sharp_right",
+  keep_left: "keep_left",
+  keep_right: "keep_right",
+  u_turn: "u_turn",
+  roundabout: "roundabout",
+} as const;
+
+/**
+ * One turn instruction as the plan's course file carries it, placed on the file's own record and worded as the file words it.
+ */
+export interface PlanTurn {
+  turn: PlanTurnTurn;
+  /** The instruction's whole text, with the street it leads onto where the map names one, shortened as the file shortens it. */
+  text: string;
+  /** How far along the line the instruction is. */
+  distanceMetres: number;
+  longitude: number;
+  latitude: number;
+}
+
 export interface SurfaceClassification {
   ranges: SurfaceRange[];
   matchedMetres: number;
@@ -934,6 +963,8 @@ export interface PlanRoutePreview {
   pushing?: PlanWindow[];
   /** Where the line leaves the enabled regions. A save of these waypoints is refused while it does. Absent where it stays inside. */
   outside?: PlanExcursion[];
+  /** The turn instructions a save of these waypoints would give the plan's course, in riding order, whether or not its course is to carry them. Absent where there are none. */
+  turns?: PlanTurn[];
   surface?: SurfaceClassification;
 }
 
@@ -1029,6 +1060,8 @@ export interface Plan {
    * @minimum 0
    */
   turnCount?: number;
+  /** The turn instructions the plan's course carries while `cues` is on, in riding order, answered whether or not it is. Absent where there are none. */
+  turns?: PlanTurn[];
   version: number;
   waypoints: PlanWaypoint[];
   geometry: GeoJSONLineString;

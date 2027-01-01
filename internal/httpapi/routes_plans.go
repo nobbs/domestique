@@ -44,6 +44,7 @@ func (h *Handler) PreviewPlanRoute(writer http.ResponseWriter, request *http.Req
 		WaypointProgress: progressOf(measured.Progress),
 		Pushing:          windowsOf(measured.Pushing),
 		Outside:          excursionsOf(measured.Outside),
+		Turns:            h.turnsOf(measured.Geometry, measured.Turns),
 		Surface:          h.planSurface(request.Context(), measured.Geometry),
 	})
 }
@@ -376,6 +377,7 @@ func (h *Handler) planOf(ctx context.Context, p *plan.Plan) openapi.Plan {
 		MovingSeconds: optionalSeconds(p.MovingSeconds), WaypointProgress: progressOf(p.Progress),
 		Pushing: windowsOf(p.Pushing), Outside: excursionsOf(p.Outside),
 		Cues: p.Cues, TurnCount: new(len(p.Turns)), Avoid: openapiAvoidOf(p.Avoid),
+		Turns:     h.turnsOf(p.Geometry, p.Turns),
 		Surface:   h.planSurface(ctx, p.Geometry),
 		CreatedAt: wireTime(p.CreatedAt), UpdatedAt: wireTime(p.UpdatedAt),
 	}
@@ -415,6 +417,28 @@ func excursionsOf(excursions []plan.Excursion) []openapi.PlanExcursion {
 		views[index] = openapi.PlanExcursion{
 			StartIndex: excursion.StartIndex, EndIndex: excursion.EndIndex,
 			FromWaypoint: excursion.FromWaypoint, ToWaypoint: excursion.ToWaypoint,
+		}
+	}
+
+	return views
+}
+
+// turnsOf renders a plan's turns as its course carries them, absent where there
+// are none.
+func (h *Handler) turnsOf(geometry []route.Point, cues []route.Cue) []openapi.PlanTurn {
+	if h.cuePoints == nil {
+		return nil
+	}
+	points := h.cuePoints(geometry, cues)
+	if len(points) == 0 {
+		return nil
+	}
+	views := make([]openapi.PlanTurn, len(points))
+	for index, point := range points {
+		at := geometry[point.Index]
+		views[index] = openapi.PlanTurn{
+			Turn: openapi.PlanTurn_Turn(point.Turn), Text: point.Text, DistanceMetres: point.Metres,
+			Longitude: at.Longitude, Latitude: at.Latitude,
 		}
 	}
 

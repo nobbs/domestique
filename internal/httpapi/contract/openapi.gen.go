@@ -699,6 +699,35 @@ type PlanRouteRequest struct {
 	Avoid     *PlanAvoidList `json:"avoid,omitempty"`
 }
 
+type PlanTurn_Turn string
+
+const (
+	PlanTurn_TurnStraight    PlanTurn_Turn = "straight"
+	PlanTurn_TurnLeft        PlanTurn_Turn = "left"
+	PlanTurn_TurnSlightLeft  PlanTurn_Turn = "slight_left"
+	PlanTurn_TurnSharpLeft   PlanTurn_Turn = "sharp_left"
+	PlanTurn_TurnRight       PlanTurn_Turn = "right"
+	PlanTurn_TurnSlightRight PlanTurn_Turn = "slight_right"
+	PlanTurn_TurnSharpRight  PlanTurn_Turn = "sharp_right"
+	PlanTurn_TurnKeepLeft    PlanTurn_Turn = "keep_left"
+	PlanTurn_TurnKeepRight   PlanTurn_Turn = "keep_right"
+	PlanTurn_TurnUTurn       PlanTurn_Turn = "u_turn"
+	PlanTurn_TurnRoundabout  PlanTurn_Turn = "roundabout"
+)
+
+// PlanTurn One turn instruction as the plan's course file carries it, placed
+// on the file's own record and worded as the file words it.
+type PlanTurn struct {
+	Turn PlanTurn_Turn `json:"turn"`
+	// The instruction's whole text, with the street it leads onto where the map
+	// names one, shortened as the file shortens it.
+	Text string `json:"text"`
+	// How far along the line the instruction is.
+	DistanceMetres float64 `json:"distanceMetres"`
+	Longitude      float64 `json:"longitude"`
+	Latitude       float64 `json:"latitude"`
+}
+
 type PlanRoutePreview struct {
 	Geometry       GeoJSONLineString `json:"geometry"`
 	DistanceMetres float64           `json:"distanceMetres"`
@@ -715,7 +744,11 @@ type PlanRoutePreview struct {
 	Pushing []PlanWindow `json:"pushing,omitempty"`
 	// Where the line leaves the enabled regions. A save of these waypoints is
 	// refused while it does. Absent where it stays inside.
-	Outside []PlanExcursion        `json:"outside,omitempty"`
+	Outside []PlanExcursion `json:"outside,omitempty"`
+	// The turn instructions a save of these waypoints would give the plan's
+	// course, in riding order, whether or not its course is to carry them. Absent
+	// where there are none.
+	Turns   []PlanTurn             `json:"turns,omitempty"`
 	Surface *SurfaceClassification `json:"surface,omitempty"`
 }
 
@@ -742,7 +775,10 @@ type Plan struct {
 	Avoid *PlanAvoidList `json:"avoid,omitempty"`
 	// How many turn instructions the routing engine gave for the line, whether or
 	// not the course carries them.
-	TurnCount      *int              `json:"turnCount,omitempty"`
+	TurnCount *int `json:"turnCount,omitempty"`
+	// The turn instructions the plan's course carries while `cues` is on, in
+	// riding order, answered whether or not it is. Absent where there are none.
+	Turns          []PlanTurn        `json:"turns,omitempty"`
 	Version        int64             `json:"version"`
 	Waypoints      []PlanWaypoint    `json:"waypoints"`
 	Geometry       GeoJSONLineString `json:"geometry"`

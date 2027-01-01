@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/nobbs/domestique/internal/brouter"
+	"github.com/nobbs/domestique/internal/fit"
 	"github.com/nobbs/domestique/internal/httpapi"
 	"github.com/nobbs/domestique/internal/plan"
 	"github.com/nobbs/domestique/internal/region"
@@ -59,7 +60,8 @@ func (demoSurfaceClassifier) Classify(
 }
 
 // newDemoPlanService builds the one planner used by the demo API and its
-// reseed path. It builds no map to name turns from. BRouter's client owns the
+// reseed path. It builds no map to name turns from, so only straight routes,
+// whose turns are invented, name any. BRouter's client owns the
 // 20-second timeout and context flow; straightRoutes leaves it out and routes
 // without a network.
 func newDemoPlanService(
@@ -67,7 +69,7 @@ func newDemoPlanService(
 ) (*plan.Service, error) {
 	if straightRoutes {
 		return plan.NewService(
-			planStore{store: store}, straightRouter{}, demoPace{}, nil, enabled, time.Now, plan.RandomID,
+			planStore{store: store}, straightRouter{}, demoPace{}, demoNamer{}, enabled, time.Now, plan.RandomID,
 		), nil
 	}
 	client, err := brouter.New(&brouter.Options{BaseURL: demoBRouterURL})
@@ -121,6 +123,7 @@ func (straightRouter) Route(
 		return plan.Routed{}, fmt.Errorf("routing waypoints: %w", err)
 	}
 	points := make([]route.Point, 0, len(waypoints)*straightLegSteps)
+	turns := make([]plan.RoutedTurn, 0, len(waypoints))
 	for index, to := range waypoints {
 		if index == 0 {
 			points = append(points, hillPoint(to.Longitude, to.Latitude))
@@ -128,6 +131,11 @@ func (straightRouter) Route(
 			continue
 		}
 		from := waypoints[index-1]
+		if index > 1 {
+			turns = append(turns, plan.RoutedTurn{
+				Turn: turnBetween(waypoints[index-2], from, to), Index: (index - 1) * straightLegSteps,
+			})
+		}
 		for step := 1; step <= straightLegSteps; step++ {
 			along := float64(step) / straightLegSteps
 			points = append(points, hillPoint(
@@ -137,7 +145,39 @@ func (straightRouter) Route(
 		}
 	}
 
-	return plan.Routed{Points: points}, nil
+	return plan.Routed{Points: points, Turns: turns}, nil
+}
+
+// turnBetween is the turn a rider makes at one waypoint on the way to the next.
+func turnBetween(from, at, to plan.Waypoint) route.Turn {
+	heading := func(a, b plan.Waypoint) float64 {
+		east := (b.Longitude - a.Longitude) * math.Cos(a.Latitude*math.Pi/180)
+
+		return math.Atan2(east, b.Latitude-a.Latitude) * 180 / math.Pi
+	}
+	angle := math.Remainder(heading(at, to)-heading(from, at), 360)
+	turns := [...]route.Turn{
+		route.TurnUTurn, route.TurnSharpLeft, route.TurnLeft, route.TurnSlightLeft, route.TurnStraight,
+		route.TurnSlightRight, route.TurnRight, route.TurnSharpRight, route.TurnUTurn,
+	}
+
+	return turns[int(math.Round(angle/45))+4]
+}
+
+// demoNamer names the turns of a straight route from a fixed list, one of them
+// longer than a course file takes and one way without a name.
+type demoNamer struct{}
+
+var _ plan.WayNamer = demoNamer{}
+
+func (demoNamer) WayNames(_ context.Context, spots []plan.Spot) []string {
+	streets := [...]string{"Mill Lane", "Station Road", "", "Old Coach Road to Upper Example Heath", "High Street"}
+	names := make([]string, len(spots))
+	for index := range names {
+		names[index] = streets[index%len(streets)]
+	}
+
+	return names
 }
 
 // hillPoint is a position with a height that depends on nothing else, so the
@@ -205,6 +245,18 @@ func (r brouterRouter) Route(
 	}
 
 	return plan.Routed{Points: answer.Points, Ways: ways, Turns: turns}, nil
+}
+
+// courseCuePoints answers the plan endpoints with the very points the encoder
+// writes into a course.
+func courseCuePoints(geometry []route.Point, cues []route.Cue) []httpapi.CuePoint {
+	points := fit.CoursePoints(geometry, cues)
+	converted := make([]httpapi.CuePoint, len(points))
+	for index, point := range points {
+		converted[index] = httpapi.CuePoint{Turn: point.Turn, Text: point.Text, Index: point.Index, Metres: point.Metres}
+	}
+
+	return converted
 }
 
 // planStore adapts the SQLite plan records to the plan service used by the

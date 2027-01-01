@@ -179,6 +179,31 @@ func mustEncode(t *testing.T, stage *route.Route, cues []route.Cue) []byte {
 	return encoded
 }
 
-func TestCoursePointsNeedARecord(t *testing.T) {
-	assert.Nil(t, coursePoints(nil, []route.Cue{{Turn: route.TurnLeft}}), "no records")
+func TestCoursePointsNeedAPoint(t *testing.T) {
+	assert.Nil(t, CoursePoints(nil, []route.Cue{{Turn: route.TurnLeft}}), "no geometry")
+}
+
+// What the planner previews is what the file holds: same words, same places.
+func TestCoursePointsAreTheOnesTheCourseCarries(t *testing.T) {
+	stage := testStage(t)
+	geometry := stage.Geometry()
+	cues := []route.Cue{
+		{Turn: route.TurnLeft, Metres: 0.4, Name: "Old Coach Road to Upper Example Heath"},
+		{Turn: "wheelie", Metres: 1},
+		{Turn: route.TurnRoundabout, Metres: 1e6, Exit: 2, Name: "High Street"},
+	}
+
+	previewed := CoursePoints(geometry, cues)
+
+	course := decodeCourse(t, mustEncode(t, &stage, cues))
+	require.Len(t, previewed, 2, "the unknown turn is left out")
+	require.Len(t, course.CoursePoints, 2, "course points")
+	for index, point := range previewed {
+		written := course.CoursePoints[index]
+		assert.Equal(t, written.Name, point.Text, "text %d", index)
+		assert.InDelta(t, geometry[point.Index].Latitude, written.PositionLatDegrees(), 1e-6, "latitude %d", index)
+		assert.InDelta(t, geometry[point.Index].Longitude, written.PositionLongDegrees(), 1e-6, "longitude %d", index)
+		assert.InDelta(t, written.DistanceScaled(), point.Metres, 0.01, "distance %d", index)
+	}
+	assert.Equal(t, "Left onto Old Coach Road to Upper Exa...", previewed[0].Text)
 }
