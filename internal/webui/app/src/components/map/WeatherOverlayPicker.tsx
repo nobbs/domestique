@@ -23,20 +23,7 @@ import { useHourTick } from "../../lib/clock";
 import { LOCALE } from "../../lib/format";
 import type { Measure, MeasureKey } from "../../lib/measures";
 import { usePrefersReducedMotion } from "../../lib/mediaQuery";
-
-/**
- * Whether any overlay's grid is mid-fetch, wherever in the tree it lives.
- *
- * `useViewportGrid` keys every query `${something}-grid`; reading the shared
- * query cache this way means the picker learns of a fetch under `WindOverlay`
- * or any `ScalarOverlay` without either handing its loading state up through
- * `LibraryMap`.
- */
-function isGridQuery(queryKey: readonly unknown[]): boolean {
-  const [key] = queryKey;
-
-  return typeof key === "string" && key.endsWith("-grid");
-}
+import { isGridQuery } from "./useGridFailure";
 
 /** The forecast horizon ICON-D2 publishes past its reference run. */
 export const MAX_HOURS_AHEAD = 48;

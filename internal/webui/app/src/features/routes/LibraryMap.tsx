@@ -5,6 +5,7 @@ import { ScaleControl } from "react-map-gl/maplibre";
 import type { Basemap, BoundingBox } from "../../api/types";
 import { BasemapPicker } from "../../components/map/BasemapPicker";
 import { CartographyProvider } from "../../components/map/CartographyContext";
+import { GridFailurePill } from "../../components/map/GridFailurePill";
 import { MapControls } from "../../components/map/MapControls";
 import { MapViewport } from "../../components/map/MapViewport";
 import { MapWidget } from "../../components/map/MapWidget";
@@ -91,6 +92,7 @@ export function LibraryMap({
           controls ? (
             <>
               <ScaleControl position="bottom-left" unit="metric" />
+              <GridFailurePill />
               <MapControls>
                 {onBasemapChange ? (
                   <BasemapPicker
