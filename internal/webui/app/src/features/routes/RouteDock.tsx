@@ -75,22 +75,24 @@ function Panel({
 }) {
   const [lead, ...tail] = line.split(" · ");
   const rest = tail.length === 0 ? undefined : tail.join(" · ");
+  // The wide dock has one height, so a second line of controls would lie under the chart.
+  const narrow = useNarrowViewport();
 
   return (
     <div className="@container flex h-full flex-col gap-1.5">
       <div
-        className="flex min-h-7 flex-wrap items-center justify-between gap-x-3 gap-y-1"
+        className={`flex min-h-7 items-center justify-between gap-x-3 gap-y-1 ${narrow ? "flex-wrap" : ""}`}
         style={gutter ? GUTTER : undefined}
       >
         <output
           aria-label={lineLabel}
           aria-live="polite"
-          className="text-xs text-[var(--ink-2)] tabular-nums"
+          className={`text-xs text-[var(--ink-2)] tabular-nums ${narrow ? "" : "min-w-0 truncate"}`}
         >
           <span className="font-semibold text-[var(--ink)] text-base">{lead}</span>
           {rest === undefined ? null : ` · ${rest}`}
         </output>
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-3">
           {control}
           {info === undefined ? null : (
             <Popover>

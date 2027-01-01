@@ -256,27 +256,25 @@ func pauseWithFeatures(definitions []task.Definition, features func() runtimecon
 	return definitions
 }
 
-// syncAlerts covers every failure category the sync package reports, so an
-// operator can rule on each in advance. stale is included only when the task
-// has a StaleAfter bound — a switch for an alert that can never fire is a
-// decoration, not a decision.
-func syncAlerts(stale bool) *task.Notify {
-	alerts := []task.Detail{
-		task.DetailSucceeded,
-		task.DetailRecovered,
-		task.Detail(syncservice.FailureState),
-		task.Detail(syncservice.FailureSource),
-		task.Detail(syncservice.FailureAuthorization),
-		task.Detail(syncservice.FailureDestination),
-		task.Detail(syncservice.FailureCourse),
-		task.Detail(syncservice.FailureEmptySource),
-		task.Detail(syncservice.FailureDeletionLimit),
-	}
-	if stale {
-		alerts = append(alerts, task.DetailStale)
+// syncAlerts declares a sync task's two successes and the failures that task can
+// reach. One it cannot reach is left out: a switch for an alert that can never
+// fire is a decoration, not a decision.
+func syncAlerts(failures ...syncservice.FailureCategory) *task.Notify {
+	alerts := make([]task.Detail, 0, len(failures)+2)
+	alerts = append(alerts, task.DetailSucceeded, task.DetailRecovered)
+	for _, failure := range failures {
+		alerts = append(alerts, task.Detail(failure))
 	}
 
 	return &task.Notify{Title: syncAlertTitle, Suppress: syncAlertSuppression, Alerts: alerts}
+}
+
+// sourceAlerts are the library read's, the one sync task expected on a clock.
+func sourceAlerts() *task.Notify {
+	notify := syncAlerts(syncservice.FailureState, syncservice.FailureSource, syncservice.FailureEmptySource)
+	notify.Alerts = append(notify.Alerts, task.DetailStale)
+
+	return notify
 }
 
 // inventoryTasks are the activities that reconcile the library, in the order a
@@ -299,7 +297,7 @@ func inventoryTasks(
 		{
 			Name:      taskSyncSource,
 			Resources: inventory,
-			Notify:    syncAlerts(true),
+			Notify:    sourceAlerts(),
 			Schedule:  task.Every(func() time.Duration { return syncservice.Interval }),
 			InitialDelay: func() time.Duration {
 				return settings.Values().Sync.InitialDelay
@@ -327,7 +325,10 @@ func inventoryTasks(
 		{
 			Name:      taskSyncTarget,
 			Resources: inventory,
-			Notify:    syncAlerts(false),
+			Notify: syncAlerts(
+				syncservice.FailureState, syncservice.FailureAuthorization, syncservice.FailureDestination,
+				syncservice.FailureCourse, syncservice.FailureDeletionLimit,
+			),
 			// A backstop, not the timely path: a successful source read already
 			// asks for this immediately.
 			Schedule:     task.Every(func() time.Duration { return targetBackstopInterval }),
@@ -352,7 +353,9 @@ func inventoryTasks(
 		{
 			Name:      taskSyncClear,
 			Resources: inventory,
-			Notify:    syncAlerts(false),
+			Notify: syncAlerts(
+				syncservice.FailureState, syncservice.FailureAuthorization, syncservice.FailureDestination,
+			),
 			Run: task.RunnerFunc(func(ctx context.Context, invocation task.Invocation) task.Result {
 				result := reporter.ClearTarget(ctx, invocation.Argument)
 
@@ -360,9 +363,12 @@ func inventoryTasks(
 			}),
 		},
 		{
-			Name:         taskSyncPlan,
-			Resources:    inventory,
-			Notify:       syncAlerts(false),
+			Name:      taskSyncPlan,
+			Resources: inventory,
+			Notify: syncAlerts(
+				syncservice.FailureState, syncservice.FailureSource, syncservice.FailureAuthorization,
+				syncservice.FailureDestination, syncservice.FailureCourse, syncservice.FailureDeletionLimit,
+			),
 			Schedule:     planSweep,
 			InitialDelay: func() time.Duration { return planSweepInterval },
 			Enabled:      enabled(taskSyncPlan),
@@ -818,7 +824,7 @@ func surfaceIndexTask(
 		Notify: &task.Notify{
 			Title:    indexAlertTitle,
 			Suppress: indexAlertSuppression,
-			Alerts:   []task.Detail{detailBuild, detailNoRegions},
+			Alerts:   []task.Detail{detailBuild},
 		},
 		Resources: func(string) []task.Resource {
 			return []task.Resource{{Name: resourceSurfaceIndex, Exclusive: true}}

@@ -30,10 +30,11 @@ import { useElementHeight } from "../../lib/useElementHeight";
 /**
  * The row's columns: ordinal, length, average and steepest gradient, ascent, the
  * rider's best and last times, and where it starts. Fixed tracks, so a figure sits
- * under the one above it; a window under 75rem drops the last time for the chart.
+ * under the one above it. The chart's own line needs the width first: a window under
+ * 75rem drops the last time, and one under 60rem the steepest gradient as well.
  */
 const ROW_COLUMNS =
-  "grid justify-between gap-2 grid-cols-[0.75rem_3.25rem_2.25rem_2.25rem_3.25rem_3rem_3.25rem] min-[75rem]:grid-cols-[0.75rem_3.25rem_2.5rem_2.5rem_3.25rem_3rem_3rem_3.5rem]";
+  "grid justify-between gap-2 grid-cols-[0.75rem_3.25rem_2.25rem_3.25rem_3rem_3.25rem] min-[60rem]:grid-cols-[0.75rem_3.25rem_2.25rem_2.25rem_3.25rem_3rem_3.25rem] min-[75rem]:grid-cols-[0.75rem_3.25rem_2.5rem_2.5rem_3.25rem_3rem_3rem_3.5rem]";
 const ROW_HEIGHT = 28;
 /** The list's own `mt-1`, which `clientHeight` on the header above it does not include. */
 const LIST_GAP = 4;
@@ -118,7 +119,7 @@ export function ClimbsSidebar({
   return (
     <section
       ref={sectionRef}
-      className="w-[24rem] min-[75rem]:w-[28rem] shrink-0 self-stretch border-l border-[var(--rule)] pl-3"
+      className="w-80 min-[60rem]:w-[24rem] min-[75rem]:w-[28rem] shrink-0 self-stretch border-l border-[var(--rule)] pl-3"
     >
       <div ref={headerRef}>
         {/*
@@ -133,7 +134,7 @@ export function ClimbsSidebar({
           <span />
           <span className="text-right">Length</span>
           <span className="text-right">Avg</span>
-          <span className="text-right">Max</span>
+          <span className="hidden text-right min-[60rem]:block">Max</span>
           <span className="text-right">Ascent</span>
           <span className="text-right">Best</span>
           <span className="hidden text-right min-[75rem]:block">Last</span>
@@ -168,7 +169,7 @@ export function ClimbsSidebar({
               <span className="text-right text-xs tabular-nums">
                 {formatGradient(climb.averageGradePercent)}
               </span>
-              <span className="text-right text-xs text-[var(--ink-2)] tabular-nums">
+              <span className="hidden text-right text-xs text-[var(--ink-2)] tabular-nums min-[60rem]:block">
                 {formatGradient(climb.maxGradePercent)}
               </span>
               <span className="text-right text-xs text-[var(--ink-2)] tabular-nums">

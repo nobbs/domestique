@@ -89,6 +89,17 @@ describe("AdminPage", () => {
     expect(screen.getByRole("button", { name: "New token" })).toBeInTheDocument();
   });
 
+  it("names and explains each alert rather than showing its task and reason", () => {
+    renderPage("/admin/alerting");
+
+    expect(screen.getByRole("heading", { name: "Write to Wahoo" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("switch", { name: "Write to Wahoo: Wahoo could not complete the write" }),
+    ).not.toBeChecked();
+    expect(screen.getByText(/^Wahoo could not be reached or refused a change/)).toBeInTheDocument();
+    expect(screen.queryByText("sync:target")).not.toBeInTheDocument();
+  });
+
   it("sends a library's Wahoo switch with its section", async () => {
     renderPage("/admin/integrations");
     // The reads a save triggers never settle, so the seeded data stays on screen.

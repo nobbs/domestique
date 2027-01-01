@@ -227,8 +227,8 @@ export const runs: SyncRun[] = [
 export const settings: Settings = {
   timezone: "Europe/Berlin",
   alerts: [
-    { task: "sync", alert: "source", enabled: true, decided: false },
-    { task: "sync", alert: "destination", enabled: false, decided: true },
+    { task: "sync:source", alert: "source", enabled: true, decided: false },
+    { task: "sync:target", alert: "destination", enabled: false, decided: true },
     { task: "surface:index", alert: "build", enabled: true, decided: false },
   ],
   features: { planner: true, rides: true },

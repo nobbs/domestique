@@ -141,12 +141,22 @@ export const SendsOnlyTheAlertsThatWereSwitched: Story = {
   ],
   play: async ({ canvas }) => {
     written.length = 0;
-    await expect(canvas.getByRole("switch", { name: "sync source" })).toBeChecked();
-    await expect(canvas.getByRole("switch", { name: "sync destination" })).not.toBeChecked();
+    await expect(
+      canvas.getByRole("switch", { name: "Read from VeloPlanner: Library could not be read" }),
+    ).toBeChecked();
+    await expect(
+      canvas.getByRole("switch", { name: "Write to Wahoo: Wahoo could not complete the write" }),
+    ).not.toBeChecked();
 
-    await userEvent.click(canvas.getByRole("switch", { name: "sync source" }));
-    await userEvent.click(canvas.getByRole("switch", { name: "sync source" }));
-    await userEvent.click(canvas.getByRole("switch", { name: "surface:index build" }));
+    await userEvent.click(
+      canvas.getByRole("switch", { name: "Read from VeloPlanner: Library could not be read" }),
+    );
+    await userEvent.click(
+      canvas.getByRole("switch", { name: "Read from VeloPlanner: Library could not be read" }),
+    );
+    await userEvent.click(
+      canvas.getByRole("switch", { name: "Surface index: Surface index could not be rebuilt" }),
+    );
 
     await userEvent.click(canvas.getByRole("button", { name: "Save Alerts" }));
 

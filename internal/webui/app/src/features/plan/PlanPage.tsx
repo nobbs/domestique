@@ -549,10 +549,12 @@ function PlannerHistoryControls({
     <div
       className={cn(
         "pointer-events-auto absolute top-3 left-3 z-10 flex items-center gap-2",
-        narrow && "flex-wrap",
+        narrow && "left-[calc(0.75rem+env(safe-area-inset-left))] flex-wrap",
         // The bar's empty space lies over the map's own controls. A disabled button
         // still takes its press, or the map under it would place a waypoint.
-        narrow && wide && "pointer-events-none right-3 [&>*]:pointer-events-auto!",
+        narrow &&
+          wide &&
+          "pointer-events-none right-[calc(0.75rem+env(safe-area-inset-right))] [&>*]:pointer-events-auto!",
       )}
     >
       <ButtonGroup
