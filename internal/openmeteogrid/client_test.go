@@ -39,7 +39,7 @@ func TestNewRejectsAMalformedBaseURL(t *testing.T) {
 func TestLatestFetchesTheModelsOwnManifest(t *testing.T) {
 	server := httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		assert.Equal(t, http.MethodGet, request.Method)
-		assert.Equal(t, "/data_spatial/dwd_icon_d2/latest.json", request.URL.Path)
+		assert.Equal(t, "/data_spatial/dwd_icon_d2_native/latest.json", request.URL.Path)
 		writer.WriteHeader(http.StatusOK)
 		_, err := writer.Write([]byte(`{"reference_time":"2026-09-05T12:00:00Z"}`))
 		assert.NoError(t, err)
@@ -55,7 +55,7 @@ func TestLatestFetchesTheModelsOwnManifest(t *testing.T) {
 func TestObjectBuildsTheKeyFromTheRunHourAndTheValidStamp(t *testing.T) {
 	server := httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		assert.Equal(
-			t, "/data_spatial/dwd_icon_d2/2026/09/05/1200Z/2026-09-05T1500.om", request.URL.Path,
+			t, "/data_spatial/dwd_icon_d2_native/2026/09/05/1200Z/2026-09-05T1500.om", request.URL.Path,
 		)
 		writer.WriteHeader(http.StatusOK)
 	}))

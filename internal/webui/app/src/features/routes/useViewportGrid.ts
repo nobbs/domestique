@@ -5,11 +5,11 @@
  * and the previous slice stays under the overlay while the next loads so a
  * pan never blanks it.
  *
- * Keyed on `gridWindow(bbox)` rather than the bbox itself, rounded or not: the
- * file is read in 32-cell chunks, so two bboxes a few pixels apart usually
- * round to the same chunks and ought to share a fetch, but a plain numeric
+ * Keyed on `gridWindow(bbox)` rather than the bbox itself, rounded or not: a
+ * slice is cut in 32-point steps, so two bboxes a few pixels apart usually
+ * round to the same slice and ought to share a fetch, but a plain numeric
  * rounding cannot promise that — its own buckets fall wherever they fall, and
- * a pan that happens to straddle a chunk edge inside one bucket would key the
+ * a pan that happens to straddle a step inside one bucket would key the
  * same while the read behind it silently changed. `gridWindow` is the one
  * function that already knows where those edges are.
  */

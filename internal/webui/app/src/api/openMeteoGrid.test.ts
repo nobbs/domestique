@@ -27,8 +27,10 @@ vi.mock("@openmeteo/file-reader", () => ({
       fn: (root: unknown) => Promise<T>,
     ): Promise<T> {
       seenOmUrls.urls.push(url);
+      // Each cell's value is its own number, so a grid says which cells it took.
       const variable = {
-        read: async () => new Float32Array([1, 2, 3, 4]),
+        getDimensions: () => [1, modelCells.count],
+        read: async () => Float32Array.from({ length: modelCells.count }, (_, cell) => cell),
         dispose: () => {},
       };
 
@@ -36,6 +38,25 @@ vi.mock("@openmeteo/file-reader", () => ({
     }
   },
 }));
+
+/** How many cells the fake model file says it has. */
+const modelCells = vi.hoisted(() => ({ count: 542_040 }));
+
+/** Grid points in row 224 from column 544 on: outside the model, then two of its cells. */
+vi.mock("./iconD2Grid", async (original) => {
+  const actual = await original<typeof import("./iconD2Grid")>();
+
+  return {
+    ...actual,
+    gridCells: async () => {
+      const cells = new Int32Array(actual.GRID.nx * actual.GRID.ny).fill(7);
+      cells.set([-1, 542_039, 12], 224 * actual.GRID.nx + 544);
+      cells[225 * actual.GRID.nx + 544] = 99;
+
+      return cells;
+    },
+  };
+});
 
 const { fetchWindGrid, gridWindow, nearestValidTime, omUrl } = await import("./openMeteoGrid");
 
@@ -78,7 +99,7 @@ describe("nearestValidTime", () => {
 });
 
 describe("gridWindow", () => {
-  it("floors the low edge and ceils the high edge to the file's 32-cell chunks", () => {
+  it("floors the low edge and ceils the high edge to 32-point steps", () => {
     expect(gridWindow([7.0, 48.0, 8.0, 49.0])).toEqual({ x0: 544, x1: 608, y0: 224, y1: 320 });
   });
 
@@ -103,6 +124,26 @@ describe("fetchWindGrid", () => {
     const [omUrlSeen] = seenOmUrls.urls;
     expect(omUrlSeen).toContain("referenceTime=2026-09-05T12%3A00%3A00.000Z");
     expect(omUrlSeen).toContain("validTime=2026-09-05T12%3A00%3A00.000Z");
+  });
+
+  it("takes each grid point from the model cell the table names, and none outside the model", async () => {
+    const grid = await fetchWindGrid([7, 48, 8, 49], new Date("2026-09-05T12:00:00Z"));
+
+    expect(Array.from(grid?.u.slice(0, 4) ?? [])).toEqual([Number.NaN, 542_039, 12, 7]);
+    // One row up, 64 points on.
+    expect(grid?.nx).toBe(64);
+    expect(grid?.u[64]).toBe(99);
+  });
+
+  it("refuses a file on another grid than the table was made for", async () => {
+    modelCells.count = 600_000;
+    try {
+      await expect(fetchWindGrid([7, 48, 8, 49], new Date("2026-09-05T12:00:00Z"))).rejects.toThrow(
+        /not on the grid/,
+      );
+    } finally {
+      modelCells.count = 542_040;
+    }
   });
 
   it("does not let a stale in-flight manifest fetch evict a fresher one it lost the race to", async () => {
