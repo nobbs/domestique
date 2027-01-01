@@ -303,6 +303,7 @@ description = "Build the UI bundle"
 sources = [
   "internal/webui/app/src/**",
   "internal/webui/app/e2e/**",
+  "internal/webui/app/scripts/**",
   "internal/webui/app/public/**",
   "internal/webui/app/index.html",
   "internal/webui/app/*.ts",

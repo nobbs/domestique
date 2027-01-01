@@ -12,6 +12,7 @@ import { callsTo, expect, followAccount, openSync, paletteSearch, test } from ".
 const ABSENT_GEOMETRY = "/v1/providers/veloplanner/sourceRoutes/9999/routes/1/geometry";
 
 test("the service serves a bundle the browser can boot", async ({ offlinePage: page }) => {
+  const entry = page.waitForResponse(/\/assets\/index-[^/]+\.js$/);
   const document = await page.goto("/");
 
   expect(document?.status()).toBe(200);
@@ -27,6 +28,7 @@ test("the service serves a bundle the browser can boot", async ({ offlinePage: p
   await expect(page.getByRole("heading", { level: 1, name: "Activities" })).toBeVisible();
   const asset = await page.locator("script[type='module']").first().getAttribute("src");
   expect(asset).toMatch(/^\/assets\/.+\.js$/);
+  expect((await entry).headers()["content-encoding"], "the script is sent compressed").toBe("br");
 
   // A contract cutover replaces field names in place, so deployment verification
   // must include the browser request that discards its prior bundle.
