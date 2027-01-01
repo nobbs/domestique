@@ -245,6 +245,21 @@ func TestMyWhooshPollFillsARideFromAGPX(t *testing.T) {
 	assert.Empty(t, store.unreadable)
 }
 
+// The ride keeps no reason, so the log line is the only one there is.
+func TestMyWhooshPollLogsWhyARecordingWasGivenUp(t *testing.T) {
+	logs := captureLogs(t)
+	store := newMyWhooshStore()
+	source := &fakeMyWhooshSource{
+		issues: "one", accepted: "one", fit: []byte("<html>a private page</html>"),
+		pages: [][]MyWhooshRide{{myWhooshRide(1, at(-90), true)}},
+	}
+
+	assert.Equal(t, 1, pollMyWhoosh(t, source, store).RecordsUnreadable)
+	assert.Contains(t, logs.String(), "indoor recording could not be read")
+	assert.Contains(t, logs.String(), "reason=undecodable")
+	assert.NotContains(t, logs.String(), "private")
+}
+
 // A sign-in can disturb another device, so it is what remains when neither the
 // stored session nor its refresh is accepted.
 func TestMyWhooshPollRefreshesBeforeItSignsIn(t *testing.T) {
