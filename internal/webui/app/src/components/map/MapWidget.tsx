@@ -104,7 +104,7 @@ export interface MapWidgetProps {
   onMouseMove?: (event: MapLayerMouseEvent) => void;
   onMouseOut?: () => void;
   onMouseDown?: (event: MapLayerMouseEvent) => void;
-  /** The camera starting to move; only a reader's own gesture carries an `originalEvent`. */
+  /** The camera starting to move; only a reader's own gesture or button press carries an `originalEvent`. */
   onMoveStart?: (event: ViewStateChangeEvent) => void;
 }
 

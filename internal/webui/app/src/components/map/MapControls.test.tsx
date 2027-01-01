@@ -52,9 +52,11 @@ describe("MapControls", () => {
     await userEvent.click(screen.getByRole("button", { name: "Zoom out" }));
     await userEvent.click(screen.getByRole("button", { name: "Find my location" }));
 
-    expect(map.zoomIn).toHaveBeenCalledOnce();
-    expect(map.zoomOut).toHaveBeenCalledOnce();
-    expect(map.flyTo).toHaveBeenCalledWith({ center: [8, 49], zoom: 12 });
+    // The press travels with each move, which is how the planner tells it from its own framing.
+    const pressed = { originalEvent: expect.any(MouseEvent) };
+    expect(map.zoomIn).toHaveBeenCalledExactlyOnceWith({}, pressed);
+    expect(map.zoomOut).toHaveBeenCalledExactlyOnceWith({}, pressed);
+    expect(map.flyTo).toHaveBeenCalledWith({ center: [8, 49], zoom: 12 }, pressed);
     expect(screen.getByRole("img", { name: "Your location" })).toBeInTheDocument();
     // The planner ignores clicks on a marker, so the pin must let them through to the map.
     expect(screen.getByTestId("marker")).toHaveClass("pointer-events-none");
