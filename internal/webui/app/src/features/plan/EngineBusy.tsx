@@ -11,7 +11,7 @@ export interface EngineBusyState {
 /** A preview the routing engine was too busy for: being asked again, or left to the admin. */
 export function EngineBusy({ retry, onRetry }: EngineBusyState & { onRetry: () => void }) {
   return (
-    <div className="-translate-x-1/2 absolute top-16 left-1/2 z-30 flex items-center gap-2 rounded-full bg-[var(--panel)] py-1.5 pr-1.5 pl-3 shadow-[var(--shadow)] max-md:top-auto max-md:bottom-20">
+    <div className="-translate-x-1/2 absolute top-16 left-1/2 z-30 flex items-center gap-2 rounded-full bg-[var(--panel)] py-1.5 pr-1.5 pl-3 shadow-[var(--shadow)] max-md:top-auto max-md:bottom-20 sideways:top-auto sideways:bottom-[calc(0.75rem+env(safe-area-inset-bottom))]">
       {retry === null ? null : (
         <span aria-hidden="true" className="contents">
           <Spinner className="size-3.5 text-[var(--hold)]" />

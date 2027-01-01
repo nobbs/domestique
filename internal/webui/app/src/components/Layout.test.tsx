@@ -2,9 +2,12 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { useNarrowViewport } from "../lib/mediaQuery";
+import { useNarrowViewport, useSidewaysPhone } from "../lib/mediaQuery";
 
-vi.mock("../lib/mediaQuery", () => ({ useNarrowViewport: vi.fn() }));
+vi.mock("../lib/mediaQuery", () => ({
+  useNarrowViewport: vi.fn(),
+  useSidewaysPhone: vi.fn(() => false),
+}));
 vi.mock("./MenuBar", () => ({ MenuBar: () => <span>Domestique</span> }));
 vi.mock("./ImpersonationBanner", () => ({ ImpersonationBanner: () => null }));
 
@@ -25,6 +28,7 @@ function show(
 
 beforeEach(() => {
   vi.mocked(useNarrowViewport).mockReset();
+  vi.mocked(useSidewaysPhone).mockReset();
 });
 
 describe("Layout", () => {
@@ -66,6 +70,40 @@ describe("Layout", () => {
     const pane = screen.getByRole("img", { name: "Route map" }).parentElement?.parentElement;
     expect(pane?.nextElementSibling).toBe(screen.getByText("Dock"));
   });
+
+  it.each(["overlay", "sidebar"] as const)(
+    "stands a %s workspace in a column a phone on its side can fold",
+    async (workspace) => {
+      vi.mocked(useNarrowViewport).mockReturnValue(true);
+      vi.mocked(useSidewaysPhone).mockReturnValue(true);
+      const user = userEvent.setup();
+      render(
+        <Layout
+          map={<div aria-label="Route map" role="img" />}
+          workspace={workspace}
+          dock={<output>Dock</output>}
+        >
+          <button type="button">Route control</button>
+        </Layout>,
+      );
+
+      const column = screen.getByRole("complementary", { name: "Route library controls" });
+      expect(column).toContainElement(screen.getByRole("button", { name: "Route control" }));
+      expect(column).toContainElement(screen.getByText("Dock"));
+      expect(screen.getAllByText("Dock")).toHaveLength(1);
+      expect(screen.queryByRole("button", { name: "Browse routes" })).toBeNull();
+      // The camera is held clear of the overlay's children.
+      expect(document.querySelector(".shell__overlay")?.children).toHaveLength(0);
+
+      await user.click(screen.getByRole("button", { name: "Hide the panel" }));
+      expect(screen.getByText("Dock")).not.toBeVisible();
+      const show = screen.getByRole("button", { name: "Show the panel" });
+      expect(show).toHaveAttribute("aria-expanded", "false");
+      expect(show).toHaveFocus();
+      await user.click(show);
+      expect(screen.getByText("Dock")).toBeVisible();
+    },
+  );
 
   it("lets the page open and close the mobile workspace", () => {
     vi.mocked(useNarrowViewport).mockReturnValue(true);

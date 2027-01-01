@@ -14,12 +14,16 @@ import { useCallback, useSyncExternalStore } from "react";
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
 /**
- * The one breakpoint, and the same value the `@media` block in `index.css` uses.
+ * The phone layout, and the same value the `@media` block in `index.css` uses.
  *
- * There is exactly one, at 832 px: above it the panels float beside the map,
- * below it they dock to the bottom of it. Both copies must stay in step.
+ * Above 832 px the panels float beside the map, below it they dock to the
+ * bottom of it, and so they do on a page as low as a phone on its side, whose
+ * width alone may be a tablet's. Both copies must stay in step.
  */
-const NARROW = "(max-width: 52rem)";
+const NARROW = "(max-width: 52rem), (max-height: 30rem)";
+
+/** A phone on its side, lower than any tablet. `index.css` holds the same value as its `sideways` variant. */
+const SIDEWAYS = "(max-height: 30rem) and (min-width: 40rem)";
 
 /** Wider than high, and too low for a map above a planner's elevation strip. */
 const LOW = "(max-height: 40rem) and (orientation: landscape)";
@@ -89,6 +93,11 @@ export function useNarrowViewport(): boolean {
 /** Whether the page is as low as a phone held sideways, whatever its width. */
 export function useLowViewport(): boolean {
   return useMediaQuery(LOW);
+}
+
+/** Whether the page is a phone's on its side, where the panels stand in a column beside the map. */
+export function useSidewaysPhone(): boolean {
+  return useMediaQuery(SIDEWAYS);
 }
 
 /**

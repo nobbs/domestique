@@ -141,14 +141,14 @@ export function TurnCard({
       ref={ref}
       tabIndex={-1}
       aria-label="Turn preview"
-      className="flex outline-none flex-col gap-2 rounded-2xl bg-[var(--panel)] p-3 shadow-[var(--shadow)] ring-1 ring-[var(--rule)] ring-inset"
+      className="flex outline-none flex-col gap-2 rounded-2xl bg-[var(--panel)] p-3 shadow-[var(--shadow)] ring-1 ring-[var(--rule)] ring-inset sideways:gap-1 sideways:p-2"
     >
       <div className="flex items-center gap-3">
         <span className="grid size-14 shrink-0 place-items-center rounded-xl bg-[var(--accent)] text-white">
           <TurnIcon turn={turn.turn} size={34} />
         </span>
         <div className="min-w-0 flex-1" aria-live="polite">
-          <p className="font-semibold text-base leading-tight">{turn.text}</p>
+          <p className="font-semibold text-base leading-tight sideways:line-clamp-2">{turn.text}</p>
           <p className="mt-0.5 text-[var(--ink-2)] text-xs tabular-nums">
             {along(turn.distanceMetres)}
             {next
