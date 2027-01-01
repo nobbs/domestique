@@ -874,7 +874,10 @@ The read-only JSON surface is small:
   samples, the highest heart rate it reached, and the highest speed it reached.
   Each is the device's own session figure where the file's session message
   declared it, and otherwise worked out by the same task from the same stored
-  samples, by the rules below. A cadence of nought is the rider not pedalling
+  samples, by the rules below. A session figure of nought counts as not declared,
+  here and for every session mean, peak and calorie count this section names:
+  some platforms fill the ones they did not work out with it. A cadence of nought
+  is the rider not pedalling
   rather than pedalling slowly and is left out of that mean, which is the figure
   a platform working from the samples reports; a head unit's own cadence average
   runs a few rpm above it by a rule of its own, and is what its rider and its

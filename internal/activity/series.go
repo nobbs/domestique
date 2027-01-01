@@ -28,6 +28,10 @@ type Reading struct {
 	Known bool
 }
 
+// Positive reports a reading above nought. Some platforms fill the session
+// figures they did not work out with nought, where a mean or peak says nothing.
+func (r Reading) Positive() bool { return r.Known && r.Value > 0 }
+
 // SampleRow is the non-positional part of one positioned sample, in the order
 // it was recorded. Every field is optional because a FIT record carries only
 // what the bicycle was fitted to measure.

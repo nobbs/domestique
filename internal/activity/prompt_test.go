@@ -72,6 +72,23 @@ func TestComposeCarriesThisRideAndOmitsCoordinatesAndSubject(t *testing.T) {
 	assert.NotContains(t, prompt, "subject")
 }
 
+func TestComposeOmitsSessionFiguresOfNought(t *testing.T) {
+	t.Parallel()
+	b := minimalBundle()
+	nought := Reading{Known: true}
+	b.session = Session{
+		AveragePowerWatts: nought, AverageHeartRateBPM: nought, CaloriesKcal: nought,
+		MaxSpeedKmh: Reading{Value: 41, Known: true}, AverageTemperatureCelsius: nought,
+	}
+
+	prompt := b.compose()
+	assert.NotContains(t, prompt, "average power")
+	assert.NotContains(t, prompt, "average heart rate")
+	assert.NotContains(t, prompt, "calories")
+	assert.Contains(t, prompt, "maximum speed 41.0 km/h")
+	assert.Contains(t, prompt, "average temperature 0.0", "nought degrees is a temperature")
+}
+
 func TestComposeCarriesEarlierAnalysesWithNewestFirst(t *testing.T) {
 	t.Parallel()
 	b := minimalBundle()

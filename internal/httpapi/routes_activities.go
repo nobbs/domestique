@@ -176,7 +176,7 @@ type sessionOverride struct {
 }
 
 // applySession lays the device's own session figures over the derived ones:
-// each declared reading overrides its plain-average counterpart, and fills
+// each reading above nought overrides its plain-average counterpart, and fills
 // the fields the derived rows have no equivalent for at all.
 func applySession(view *openapi.ActivityMetrics, session *activities.Session) {
 	for _, override := range []sessionOverride{
@@ -186,23 +186,23 @@ func applySession(view *openapi.ActivityMetrics, session *activities.Session) {
 		{&view.AverageCadenceRpm, session.AverageCadenceRPM},
 		{&view.AveragePowerWatts, session.AveragePowerWatts},
 	} {
-		if override.reading.Known {
+		if override.reading.Positive() {
 			*override.into = new(override.reading.Value)
 		}
 	}
-	if session.AverageSpeedKmh.Known {
+	if session.AverageSpeedKmh.Positive() {
 		view.AverageSpeedKmh = new(session.AverageSpeedKmh.Value)
 	}
-	if session.MinHeartRateBPM.Known {
+	if session.MinHeartRateBPM.Positive() {
 		view.MinHeartRateBpm = new(session.MinHeartRateBPM.Value)
 	}
-	if session.MaxCadenceRPM.Known {
+	if session.MaxCadenceRPM.Positive() {
 		view.MaxCadenceRpm = new(session.MaxCadenceRPM.Value)
 	}
-	if session.MaxPowerWatts.Known {
+	if session.MaxPowerWatts.Positive() {
 		view.MaxPowerWatts = new(session.MaxPowerWatts.Value)
 	}
-	if session.ThresholdPowerWatts.Known {
+	if session.ThresholdPowerWatts.Positive() {
 		view.ThresholdPowerWatts = new(session.ThresholdPowerWatts.Value)
 	}
 	if session.Sport != "" {
@@ -333,7 +333,7 @@ func (h *Handler) GetActivities(writer http.ResponseWriter, request *http.Reques
 				if session.DescentMetres.Known {
 					activity.DescentMetres = new(session.DescentMetres.Value)
 				}
-				if session.CaloriesKcal.Known {
+				if session.CaloriesKcal.Positive() {
 					activity.CaloriesKcal = new(session.CaloriesKcal.Value)
 				}
 			}
