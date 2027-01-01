@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { statusQuery, taskRunsQueryKey, tasksQuery } from "../../../api/queries";
@@ -84,6 +84,13 @@ describe("TaskTable", () => {
     // switch either, because nothing would read it.
     expect(screen.getAllByText("—")).toHaveLength(5);
     expect(screen.getAllByRole("switch")).toHaveLength(2);
+  });
+
+  it("names no next run for a task whose schedule is switched off", () => {
+    renderTable(taskList({ "sync:source": { enabled: false } }));
+
+    const row = screen.getByText("sync:source").closest("tr") as HTMLElement;
+    expect(within(row).getAllByRole("cell")[2]).toHaveTextContent(/^—$/);
   });
 
   it("shows a badge while a task has an attempt in flight", () => {
