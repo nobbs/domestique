@@ -3,12 +3,21 @@
  * each one shows and speaks.
  */
 
-import { render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, renderHook, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
-import type { ActivityTrack } from "../../api/types";
+import type { ReactNode } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ActivityTrack, Position } from "../../api/types";
+import { buildActivityProfile } from "../../lib/profile";
 import type { AlignedSeries } from "../../lib/rideSeries";
-import { offeredSeries, type RideSeriesKey, SeriesChips, type SeriesState } from "./RideSeries";
+import {
+  offeredSeries,
+  type RideSeriesKey,
+  SeriesChips,
+  type SeriesState,
+  useRideSeries,
+} from "./RideSeries";
 
 /** Every series off, which is where a ride page starts. */
 function allOff(): Record<RideSeriesKey, SeriesState> {
@@ -238,5 +247,40 @@ describe("the ride's series chips", () => {
 
     expect(screen.getByRole("button", { name: /Estimated power/ }).textContent).toContain("214 W");
     expect(screen.getByRole("button", { name: /^Power/ }).textContent).not.toContain("214");
+  });
+});
+
+describe("a ride's series on the chart", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("is drawn straight across a short drop", async () => {
+    const coordinates: Position[] = [
+      [8.4, 49, 100],
+      [8.5, 49, 120],
+      [8.6, 49, 140],
+    ];
+    const profile = buildActivityProfile(coordinates, 3);
+    const shown = new Set<RideSeriesKey>(["power"]);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          series: "power",
+          values: [200, 0, 220],
+          shortDrops: [{ from: 1, to: 1 }],
+        }),
+      ),
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { result } = renderHook(() => useRideSeries("1", shown, coordinates, profile), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+
+    await waitFor(() => expect(result.current.states.power).toBe("drawn"));
+    expect(result.current.drawn[0]?.values).toEqual([200, 210, 220]);
   });
 });

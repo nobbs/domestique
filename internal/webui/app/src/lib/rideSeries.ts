@@ -24,6 +24,32 @@ export interface AlignedSeries {
   values: (number | null)[];
 }
 
+/** A stretch of records a sensor dropped out over, by index, both ends included. */
+export interface ShortDrop {
+  from: number;
+  to: number;
+}
+
+/**
+ * The series with each short drop replaced by the straight line between the
+ * records either side of it. The values passed in are left as they were served.
+ */
+export function joinShortDrops(values: (number | null)[], drops: ShortDrop[]): (number | null)[] {
+  const joined = [...values];
+  for (const { from, to } of drops) {
+    const before = values[from - 1];
+    const after = values[to + 1];
+    if (typeof before !== "number" || typeof after !== "number") {
+      continue;
+    }
+    for (let index = from; index <= to; index++) {
+      joined[index] = before + ((after - before) * (index - from + 1)) / (to - from + 2);
+    }
+  }
+
+  return joined;
+}
+
 /** One reading of a series as its chip and the chart's tooltip both say it. */
 export function formatSeriesReading(
   value: number,

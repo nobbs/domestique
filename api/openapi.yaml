@@ -5644,6 +5644,29 @@ components:
               - number
               - "null"
             format: double
+        shortDrops:
+          description: >-
+            Where an indoor ride's `power` or `cadence` dropped out for up to
+            ten seconds while the rider pedalled on, which a chart may draw a
+            straight line across. `values` still holds what was recorded there.
+            Absent where there is no such stretch, and on every other series.
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivityShortDrop'
+    ActivityShortDrop:
+      type: object
+      additionalProperties: false
+      description: >-
+        A stretch of samples a sensor dropped out over, by index into `values`,
+        both ends included. A reading stands either side of it.
+      required:
+        - from
+        - to
+      properties:
+        from:
+          type: integer
+        to:
+          type: integer
     ActivitySplit:
       type: object
       additionalProperties: false
