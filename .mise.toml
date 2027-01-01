@@ -21,6 +21,8 @@ atlas = "1.4.0"
 # Resolved against the main checkout: a linked worktree would otherwise grow its own multi-gigabyte cache.
 GOCACHE = '{{ exec(command="git rev-parse --path-format=absolute --git-common-dir") | trim_end_matches(pat="/.git") }}/.cache/go-build'
 GOLANGCI_LINT_CACHE = '{{ exec(command="git rev-parse --path-format=absolute --git-common-dir") | trim_end_matches(pat="/.git") }}/.cache/golangci-lint'
+# Go keys a build by its source folder unless told not to, so no worktree would reuse another's.
+GOFLAGS = "-trimpath"
 
 [task_config]
 includes = ["mise-tasks.toml"]

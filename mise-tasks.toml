@@ -16,7 +16,8 @@ description = "Lint the Go tree"
 wait_for = ["api-generate", "sql-generate"]
 sources = ["**/*.go", "go.mod", "go.sum", ".golangci.yml", "internal/webui/app/dist/**"]
 outputs = { auto = true }
-run = "golangci-lint run ./..."
+# Without cgo, as the tests build, so both share one set of cached packages.
+run = "CGO_ENABLED=0 golangci-lint run ./..."
 
 [shell-lint]
 description = "Lint the shell scripts"
