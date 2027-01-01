@@ -1775,7 +1775,9 @@ day at most. Its file is read from the signed S3 address MyWhoosh answers, and
 from no other host. That file is a FIT file or a GPX file, told apart by its
 first bytes. A GPX file carries no odometer, so each sample's distance is the
 [spherical distance](measurement.md#spherical-distance) along the positions so
-far; its temperature is a constant of the platform's and is left out.
+far; its temperature is a constant of the platform's and is left out, and so is
+any figure no FIT file could hold. A GPX file without one power, heart-rate or
+cadence reading counts as unreadable, so the head unit's copy of the ride stays.
 MyWhoosh's ride id is text, so a ride is keyed by a number taken from that id's
 SHA-256 digest.
 

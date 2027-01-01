@@ -260,6 +260,24 @@ func TestMyWhooshPollLogsWhyARecordingWasGivenUp(t *testing.T) {
 	assert.NotContains(t, logs.String(), "private")
 }
 
+// Elements under other names read like a ride without sensors, and storing that
+// would drop the head unit's copy and count the ride as read.
+func TestMyWhooshPollGivesUpAGPXWithoutReadings(t *testing.T) {
+	logs := captureLogs(t)
+	store := newMyWhooshStore()
+	source := &fakeMyWhooshSource{
+		issues: "one", accepted: "one",
+		fit:   myWhooshGPX(gpxTrackPoint("0", "00", `<watts>150</watts><heartrate>140</heartrate>`)),
+		pages: [][]MyWhooshRide{{myWhooshRide(1, at(-90), true)}},
+	}
+
+	result := pollMyWhoosh(t, source, store)
+	assert.Equal(t, 1, result.RecordsUnreadable)
+	assert.Zero(t, result.RecordsStored)
+	assert.Empty(t, store.deleted, "the head unit's copy went")
+	assert.Contains(t, logs.String(), "reason=no_readings")
+}
+
 // A sign-in can disturb another device, so it is what remains when neither the
 // stored session nor its refresh is accepted.
 func TestMyWhooshPollRefreshesBeforeItSignsIn(t *testing.T) {

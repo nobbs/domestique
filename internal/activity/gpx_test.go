@@ -1,6 +1,7 @@
 package activity
 
 import (
+	"encoding/binary"
 	"strings"
 	"testing"
 	"time"
@@ -56,9 +57,10 @@ func TestDecodeRecordingLeavesOutWhatIsNoReading(t *testing.T) {
 		gpxTrackPoint("0", "00", ""),
 		gpxTrackPoint("190", "01", `<power>-5</power>`),
 		gpxTrackPoint("0.0001", "02", `<power>NaN</power>`),
+		gpxTrackPoint("0.0001", "03", `<power>150</power>`),
 	))
 	require.NoError(t, err)
-	require.Len(t, decoded.Records, 3)
+	require.Len(t, decoded.Records, 4)
 	assert.False(t, decoded.Records[1].HasPosition || decoded.Records[1].HasDistance)
 	assert.False(t, decoded.Records[1].HasPower || decoded.Records[2].HasPower)
 	assert.InDelta(t, 11.12, decoded.Records[2].DistanceMetres, 0.05, "measured over the point without a position")
@@ -75,6 +77,69 @@ func TestDecodeRecordingRefusesWhatItCannotRead(t *testing.T) {
 		_, err := DecodeRecording(raw)
 		assert.Error(t, err, name)
 	}
+}
+
+// A figure no FIT file could hold would reach the rider's own figures, where a
+// large enough one becomes infinite.
+func TestDecodeRecordingLeavesOutWhatNoSensorMeasures(t *testing.T) {
+	t.Parallel()
+	point := func(clock, power, heartRate, cadence, altitude string) string {
+		return `<trkpt lat="0" lon="0"><ele>` + altitude + `</ele><time>2026-03-01T10:00:` + clock +
+			`Z</time><extensions><power>` + power + `</power><gpxtpx:TrackPointExtension><gpxtpx:hr>` + heartRate +
+			`</gpxtpx:hr><gpxtpx:cad>` + cadence + `</gpxtpx:cad></gpxtpx:TrackPointExtension></extensions></trkpt>`
+	}
+	decoded, err := DecodeRecording(myWhooshGPX(
+		point("00", "65534", "254", "254", "12606.8"),
+		point("01", "65535", "255", "255", "12607"),
+		point("02", "1e308", "1e308", "1e308", "1e308"),
+		point("03", "0", "0", "0", "-1e308"),
+	))
+	require.NoError(t, err)
+	require.Len(t, decoded.Records, 4)
+
+	highest := decoded.Records[0]
+	assert.True(t, highest.HasPower && highest.HasHeartRate && highest.HasCadence && highest.HasAltitude)
+	for _, record := range decoded.Records[1:3] {
+		assert.False(t, record.HasPower, "power")
+		assert.False(t, record.HasHeartRate, "heart rate")
+		assert.False(t, record.HasCadence, "cadence")
+		assert.False(t, record.HasAltitude, "altitude")
+	}
+	assert.False(t, decoded.Records[3].HasAltitude, "altitude below the lowest")
+}
+
+// The header's first bytes are its size, protocol version and profile version,
+// which here spell a form feed, a space and a "<".
+func TestDecodeRecordingReadsAFITThatStartsLikeXML(t *testing.T) {
+	t.Parallel()
+	encoded := testFIT(t)
+	require.Equal(t, byte(14), encoded[0], "the header this test shortens")
+	raw := append([]byte{12, 0x20, 0x3c, 0x08}, encoded[4:12]...)
+	raw = append(raw, encoded[14:len(encoded)-2]...)
+	raw = binary.LittleEndian.AppendUint16(raw, fitChecksum(raw))
+
+	want, err := DecodeFIT(raw)
+	require.NoError(t, err, "a valid file to begin with")
+	decoded, err := DecodeRecording(raw)
+	require.NoError(t, err)
+	assert.Equal(t, want, decoded)
+}
+
+// fitChecksum is the CRC-16 a FIT file ends with.
+func fitChecksum(raw []byte) uint16 {
+	var sum uint16
+	for _, octet := range raw {
+		sum ^= uint16(octet)
+		for range 8 {
+			if sum&1 == 1 {
+				sum = sum>>1 ^ 0xa001
+			} else {
+				sum >>= 1
+			}
+		}
+	}
+
+	return sum
 }
 
 func TestDecodeRecordingStillReadsAFIT(t *testing.T) {

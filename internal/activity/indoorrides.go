@@ -133,7 +133,7 @@ func (r *indoorRides) fill(
 		if decodeErr == nil {
 			decoded, decodeErr = DecodeRecording(raw)
 		}
-		// A file without one sample is no reason to give up the head unit's.
+		// A file without one sample or reading is no reason to give up the head unit's.
 		if decodeErr != nil || len(decoded.Records) == 0 {
 			if markErr := r.store.MarkActivityUnreadable(ctx, targetID, ride.ID); markErr != nil {
 				return stored, unreadable, errRideState
@@ -161,6 +161,8 @@ func unreadableReason(downloadErr, decodeErr error) string {
 		return "no_file"
 	case downloadErr != nil:
 		return "file_refused"
+	case errors.Is(decodeErr, errNoReadings):
+		return "no_readings"
 	case decodeErr != nil:
 		return "undecodable"
 	default:
