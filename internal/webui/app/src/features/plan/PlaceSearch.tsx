@@ -30,7 +30,7 @@ import { Button } from "../../components/Button";
 import { Dialog, DialogOverlay, DialogPortal } from "../../components/ui/dialog";
 import { Spinner } from "../../components/ui/spinner";
 import { formatDistance } from "../../lib/format";
-import { usePrefersReducedMotion } from "../../lib/mediaQuery";
+import { useNarrowViewport, usePrefersReducedMotion } from "../../lib/mediaQuery";
 import { haversineMetres } from "../../lib/profile";
 import { useSearchPalette } from "../../lib/searchPalette";
 
@@ -103,6 +103,7 @@ export function PlaceSearch({ onAdd, disabled = false, limited = false }: PlaceS
   const { current: map } = useMap();
   const reducedMotion = usePrefersReducedMotion();
   const palette = useSearchPalette();
+  const narrow = useNarrowViewport();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -253,12 +254,14 @@ export function PlaceSearch({ onAdd, disabled = false, limited = false }: PlaceS
       <Button
         variant="panel"
         icon={<IconMapPinSearch stroke={1.8} />}
-        className="w-56 justify-start"
+        className={narrow ? "order-first h-10 w-full justify-start" : "w-56 justify-start"}
         disabled={disabled}
         onClick={() => show(true)}
       >
         <span className="flex-1 text-left">Search places</span>
-        <kbd className="rounded-[7px] bg-[var(--muted)] px-1.5 py-0.5 font-sans text-xs">⌘⇧K</kbd>
+        {narrow ? null : (
+          <kbd className="rounded-[7px] bg-[var(--muted)] px-1.5 py-0.5 font-sans text-xs">⌘⇧K</kbd>
+        )}
       </Button>
       <Dialog open={open} onOpenChange={show}>
         <DialogPortal>
