@@ -22,6 +22,7 @@ import (
 	"github.com/nobbs/domestique/internal/config"
 	"github.com/nobbs/domestique/internal/elevation"
 	"github.com/nobbs/domestique/internal/httpapi"
+	"github.com/nobbs/domestique/internal/mywhoosh"
 	"github.com/nobbs/domestique/internal/oauth"
 	"github.com/nobbs/domestique/internal/openmeteo"
 	"github.com/nobbs/domestique/internal/openmeteogrid"
@@ -218,7 +219,18 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("creating the Zwift activity poller: %w", err)
 	}
-	// No upstream of its own: it reads the samples the two above stored and the
+	// A rider's own MyWhoosh account, on the same terms as Zwift's, except that
+	// its session is kept between polls.
+	myWhooshClient, err := mywhoosh.New(&mywhoosh.Options{})
+	if err != nil {
+		return fmt.Errorf("creating the MyWhoosh client: %w", err)
+	}
+	myWhooshPoller, err := activity.NewMyWhooshPoller(
+		myWhooshProvider{client: myWhooshClient}, store, wahoo.IndoorWorkoutTypes(), time.Now)
+	if err != nil {
+		return fmt.Errorf("creating the MyWhoosh activity poller: %w", err)
+	}
+	// No upstream of its own: it reads the samples the three above stored and the
 	// rider's own profile, which is why a profile edit can start it directly.
 	rideWeather := rideWeatherAdapter(weatherProvider)
 	activityDeriver, err := activity.NewDeriver(store, store, rideWeather, wahoo.IndoorWorkoutTypes(), time.Now)
@@ -242,6 +254,7 @@ func run(ctx context.Context) error {
 			activityPollTask(activityPoller, switches.enabledFor, destination.targetIDs),
 			activityRecordTask(activityPoller),
 			zwiftPollTask(zwiftActivityPoller, switches.enabledFor, destination.targetIDs),
+			myWhooshPollTask(myWhooshPoller, switches.enabledFor, destination.targetIDs),
 			activityDeriveTask(activityDeriver, switches.enabledFor, destination.targetIDs),
 			rideModelCalibrateTask(store, rideModel, switches.enabledFor, time.Now),
 		), analysisTasks...), runtimeSettings.Features),

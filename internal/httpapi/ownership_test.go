@@ -251,7 +251,7 @@ func TestStartOAuthAllowsAdminToStartAnotherExistingTarget(t *testing.T) {
 func TestRunTaskAllowsNonAdminToRunTheirOwnTarget(t *testing.T) {
 	t.Parallel()
 
-	for _, name := range []string{TaskSyncTarget, TaskActivityPoll, TaskZwiftPoll} {
+	for _, name := range []string{TaskSyncTarget, TaskActivityPoll, TaskZwiftPoll, TaskMyWhooshPoll} {
 		t.Run(name, func(t *testing.T) {
 			tasks := &fakeTasks{registered: []RegisteredTask{{Name: name}}}
 			handler := handlerFor(t, nonAdminSessions("rider-a"), &fakeOAuth{}, &fakeState{}, tasks)
@@ -306,7 +306,7 @@ func TestRunTaskRefusesSyncClearOverTheOwnTargetForNonAdmin(t *testing.T) {
 func TestRunTaskRefusesAnotherSubjectsTargetForNonAdmin(t *testing.T) {
 	t.Parallel()
 
-	for _, name := range []string{TaskSyncTarget, TaskSyncClear, TaskActivityPoll, TaskZwiftPoll} {
+	for _, name := range []string{TaskSyncTarget, TaskSyncClear, TaskActivityPoll, TaskZwiftPoll, TaskMyWhooshPoll} {
 		t.Run(name, func(t *testing.T) {
 			tasks := &fakeTasks{registered: []RegisteredTask{{Name: name}}}
 			handler := handlerFor(t, nonAdminSessions("rider-a"), &fakeOAuth{}, &fakeState{}, tasks)
@@ -324,7 +324,7 @@ func TestRunTaskRefusesAnotherSubjectsTargetForNonAdmin(t *testing.T) {
 func TestRunTaskRefusesAnEmptyArgumentForNonAdmin(t *testing.T) {
 	t.Parallel()
 
-	for _, name := range []string{TaskSyncTarget, TaskActivityPoll, TaskZwiftPoll} {
+	for _, name := range []string{TaskSyncTarget, TaskActivityPoll, TaskZwiftPoll, TaskMyWhooshPoll} {
 		t.Run(name, func(t *testing.T) {
 			tasks := &fakeTasks{registered: []RegisteredTask{{Name: name}}}
 			handler := handlerFor(t, nonAdminSessions("rider-a"), &fakeOAuth{}, &fakeState{}, tasks)

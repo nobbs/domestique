@@ -113,7 +113,7 @@ func (p *Poller) fillOne(ctx context.Context, targetID string, id int64) (stored
 		return 0, 0, FailureNone
 	}
 
-	return p.fill(ctx, targetID, pending[index])
+	return p.fill(ctx, targetID, &pending[index])
 }
 
 // recordFailure is what a refused reading of the notified activity comes to: an

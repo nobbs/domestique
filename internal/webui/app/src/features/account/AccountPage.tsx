@@ -18,6 +18,7 @@ import { PageShell } from "../../components/Layout";
 import { type PageTab, PageTabs } from "../../components/PageTabs";
 import { useRides } from "../../lib/features";
 import { DataSources } from "../settings/DataSources";
+import { MyWhooshAccountCard } from "../settings/MyWhooshAccountCard";
 import { RiderProfile } from "../settings/RiderProfile";
 import { WahooAccountCard } from "../settings/WahooAccountCard";
 import { WahooDeviceCard } from "../settings/WahooDeviceCard";
@@ -61,7 +62,7 @@ function SyncTab() {
   );
 }
 
-/** Zwift is read for rides alone, so its account goes with them. */
+/** Zwift and MyWhoosh are read for rides alone, so their accounts go with them. */
 function AccountsTab() {
   const rides = useRides();
 
@@ -69,6 +70,7 @@ function AccountsTab() {
     <>
       <WahooAccountCard />
       {rides ? <ZwiftAccountCard /> : null}
+      {rides ? <MyWhooshAccountCard /> : null}
       <WahooDeviceCard />
     </>
   );

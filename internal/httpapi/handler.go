@@ -415,6 +415,8 @@ func (h *Handler) routes() {
 	h.mux.HandleFunc("PUT /v1/settings/rider", h.SetRiderProfile)
 	h.mux.HandleFunc("PUT /v1/settings/rider/credentials/zwift", h.SetRiderZwiftCredentials)
 	h.mux.HandleFunc("DELETE /v1/settings/rider/credentials/zwift", h.DeleteRiderZwiftCredentials)
+	h.mux.HandleFunc("PUT /v1/settings/rider/credentials/mywhoosh", h.SetRiderMyWhooshCredentials)
+	h.mux.HandleFunc("DELETE /v1/settings/rider/credentials/mywhoosh", h.DeleteRiderMyWhooshCredentials)
 	h.mux.HandleFunc("PUT /v1/settings/rider/credentials/wahoo", h.SetRiderWahooCredentials)
 	h.mux.HandleFunc("DELETE /v1/settings/rider/credentials/wahoo", h.DeleteRiderWahooCredentials)
 	h.mux.HandleFunc("DELETE /v1/settings/rider/connections/wahoo", h.DisconnectWahoo)

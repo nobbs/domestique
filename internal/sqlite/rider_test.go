@@ -553,6 +553,35 @@ func TestRiderZwiftCredentialsReadsBothNames(t *testing.T) {
 	assert.Equal(t, []byte("hunter2"), password)
 }
 
+// Either platform's pair holds a head unit's ride back; half a pair does not.
+func TestHoldsIndoorAccountNeedsOneWholePair(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct {
+		names []rider.CredentialName
+		want  bool
+	}{
+		"nothing":    {},
+		"an email":   {names: []rider.CredentialName{rider.CredentialMyWhooshEmail}},
+		"two halves": {names: []rider.CredentialName{rider.CredentialMyWhooshEmail, rider.CredentialZwiftPassword}},
+		"zwift":      {names: []rider.CredentialName{rider.CredentialZwiftEmail, rider.CredentialZwiftPassword}, want: true},
+		"mywhoosh":   {names: []rider.CredentialName{rider.CredentialMyWhooshEmail, rider.CredentialMyWhooshPassword}, want: true},
+	} {
+		store := openTestStore(t, testKey(1))
+		credentials := map[rider.CredentialName]rider.Credential{}
+		for _, each := range test.names {
+			credentials[each] = rider.NewCredential([]byte("x"))
+		}
+		require.NoError(t, store.SetRiderCredentials(t.Context(), "rider-a", credentials), name)
+		holds, err := store.HoldsIndoorAccount(t.Context(), "rider-a")
+		require.NoError(t, err, name)
+		assert.Equal(t, test.want, holds, name)
+
+		require.NoError(t, store.Close(), name)
+		_, err = store.HoldsIndoorAccount(t.Context(), "rider-a")
+		require.Error(t, err, name)
+	}
+}
+
 // rideAt stores one ride starting at starts, held steady for twenty-five
 // minutes at the given heart rate and power.
 func rideAt(t *testing.T, store *Store, id int64, starts time.Time, heartRate, power float64) {

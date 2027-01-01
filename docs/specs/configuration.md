@@ -356,7 +356,8 @@ the poll's own schedule alone.
 A credential that belongs to one rider rather than to the deployment is held
 against the subject a session is issued for, encrypted under the state key
 exactly as a deployment credential is, with the subject **and** the name as
-associated data. They are `zwift.email` and `zwift.password`, and
+associated data. They are `zwift.email` and `zwift.password`,
+`mywhoosh.email` and `mywhoosh.password`, and
 `wahoo.email` and `wahoo.password`, which sign in to the Wahoo device API only
 to set each route's `provider_id`
 ([sync-lifecycle.md](sync-lifecycle.md#device-route-identity)). They are
@@ -374,6 +375,13 @@ issued, kept because the device API can neither refresh nor end one; and
 `wahoo.refused`, which marks the pair refused by the last sign-in. Neither is
 ever served, apart from the refusal being reported as a flag, and saving or
 removing the Wahoo pair clears both.
+
+Three more are held beside the MyWhoosh pair on the same terms:
+`mywhoosh.session`, the session and refresh token the last sign-in issued;
+`mywhoosh.status`, what the last check came to, which is served; and
+`mywhoosh.device`, the random id MyWhoosh knows this service by. The first two
+count only for the pair they were found with. Saving the pair clears the status
+and keeps the device id; removing it clears all three.
 
 ### Sources
 

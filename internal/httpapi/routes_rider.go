@@ -135,6 +135,7 @@ func (h *Handler) writeRiderProfile(writer http.ResponseWriter, request *http.Re
 			PasswordSet:   credentials[rider.CredentialWahooPassword].IsSet(),
 			SignInRefused: rider.WahooRefused(credentials),
 		},
+		Mywhoosh: myWhooshState(credentials),
 	})
 }
 
@@ -189,6 +190,56 @@ func (h *Handler) SetRiderWahooCredentials(writer http.ResponseWriter, request *
 // the device session they earned.
 func (h *Handler) DeleteRiderWahooCredentials(writer http.ResponseWriter, request *http.Request) {
 	h.clearRiderCredentials(writer, request, rider.WahooCredentialNames()...)
+}
+
+// SetRiderMyWhooshCredentials writes only the caller's own MyWhoosh credentials
+// that were typed, forgets what the last check came to, and checks the account
+// now. A body naming neither asks for another check alone, which is how a rider
+// who has approved the sign-in by email resumes it.
+func (h *Handler) SetRiderMyWhooshCredentials(writer http.ResponseWriter, request *http.Request) {
+	body, ok := settingsBody[openapi.RiderMyWhooshCredentialsUpdate](h, writer, request)
+	if !ok {
+		return
+	}
+	credentials := riderCredentialsSubmitted(map[rider.CredentialName]*string{
+		rider.CredentialMyWhooshEmail:    body.Email,
+		rider.CredentialMyWhooshPassword: body.Password,
+	})
+	credentials[rider.CredentialMyWhooshStatus] = rider.Credential{}
+	ctx := request.Context()
+	if err := h.state.SetRiderCredentials(ctx, identityOf(ctx).Subject, credentials); err != nil {
+		h.unavailable(writer)
+
+		return
+	}
+	// Saved either way: a check that cannot start now is the schedule's to make.
+	if targetIDs, err := h.ownTargetIDs(ctx); err == nil {
+		for _, targetID := range targetIDs {
+			h.tasks.Request(TaskMyWhooshPoll, targetID)
+		}
+	}
+	writer.WriteHeader(http.StatusNoContent)
+}
+
+// DeleteRiderMyWhooshCredentials removes the caller's own MyWhoosh credentials,
+// session and device id.
+func (h *Handler) DeleteRiderMyWhooshCredentials(writer http.ResponseWriter, request *http.Request) {
+	h.clearRiderCredentials(writer, request, rider.MyWhooshCredentialNames()...)
+}
+
+// myWhooshState is what the account page is told: what is set, and what the last
+// check came to, never whether a session is held.
+func myWhooshState(credentials map[rider.CredentialName]rider.Credential) openapi.RiderMyWhooshCredentialState {
+	state := openapi.RiderMyWhooshCredentialState{
+		EmailSet:    credentials[rider.CredentialMyWhooshEmail].IsSet(),
+		PasswordSet: credentials[rider.CredentialMyWhooshPassword].IsSet(),
+	}
+	if status, checkedAt, found := rider.StoredMyWhooshStatus(credentials); found {
+		lastCheck := openapi.RiderMyWhooshCredentialState_LastCheck(status)
+		state.LastCheck, state.CheckedAt = &lastCheck, &checkedAt
+	}
+
+	return state
 }
 
 // clearRiderCredentials removes only the named credentials of the caller, so

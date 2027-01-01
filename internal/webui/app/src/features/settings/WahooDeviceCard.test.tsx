@@ -31,6 +31,7 @@ describe("WahooDeviceCard", () => {
       profile: {},
       suggestions: {},
       zwift,
+      mywhoosh: { emailSet: false, passwordSet: false },
       wahoo: { emailSet: true, passwordSet: false, signInRefused: false },
     });
 
@@ -43,6 +44,7 @@ describe("WahooDeviceCard", () => {
       profile: {},
       suggestions: {},
       zwift,
+      mywhoosh: { emailSet: false, passwordSet: false },
       wahoo: { emailSet: true, passwordSet: true, signInRefused: false },
     };
     const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) =>
@@ -71,6 +73,7 @@ describe("WahooDeviceCard", () => {
       profile: {},
       suggestions: {},
       zwift,
+      mywhoosh: { emailSet: false, passwordSet: false },
       wahoo: { emailSet: true, passwordSet: true, signInRefused: false },
     };
     const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) =>
@@ -95,6 +98,7 @@ describe("WahooDeviceCard", () => {
       profile: {},
       suggestions: {},
       zwift,
+      mywhoosh: { emailSet: false, passwordSet: false },
       wahoo: { emailSet: true, passwordSet: true, signInRefused: true },
     });
 
@@ -106,6 +110,7 @@ describe("WahooDeviceCard", () => {
       profile: {},
       suggestions: {},
       zwift,
+      mywhoosh: { emailSet: false, passwordSet: false },
       wahoo: { emailSet: true, passwordSet: true, signInRefused: false },
     });
 

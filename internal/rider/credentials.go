@@ -29,6 +29,20 @@ const (
 	// CredentialWahooRefused marks the pair the last sign-in refused; see
 	// NewWahooRefusal.
 	CredentialWahooRefused CredentialName = "wahoo.refused"
+	// CredentialMyWhooshEmail is the rider's own MyWhoosh account email.
+	CredentialMyWhooshEmail CredentialName = "mywhoosh.email"
+	// CredentialMyWhooshPassword is the rider's own MyWhoosh account password.
+	CredentialMyWhooshPassword CredentialName = "mywhoosh.password"
+	// CredentialMyWhooshDevice is the id MyWhoosh knows this service by. It
+	// outlives a changed password, because an account holds only a few devices
+	// and the rider approves each one.
+	CredentialMyWhooshDevice CredentialName = "mywhoosh.device"
+	// CredentialMyWhooshSession is the grant the last sign-in or refresh issued;
+	// see NewMyWhooshSession.
+	CredentialMyWhooshSession CredentialName = "mywhoosh.session"
+	// CredentialMyWhooshStatus is what the last check came to; see
+	// NewMyWhooshStatus.
+	CredentialMyWhooshStatus CredentialName = "mywhoosh.status"
 )
 
 // WahooCredentialNames are every name a Wahoo save or removal resets, so new
@@ -69,10 +83,15 @@ func WahooRefused(credentials map[CredentialName]Credential) bool {
 }
 
 func wahooPairFingerprint(credentials map[CredentialName]Credential) string {
+	return pairFingerprint(credentials[CredentialWahooEmail], credentials[CredentialWahooPassword])
+}
+
+// pairFingerprint names one email and password pair without holding either.
+func pairFingerprint(email, password Credential) string {
 	digest := sha256.New()
-	digest.Write(credentials[CredentialWahooEmail].value)
+	digest.Write(email.value)
 	digest.Write([]byte{0})
-	digest.Write(credentials[CredentialWahooPassword].value)
+	digest.Write(password.value)
 
 	return hex.EncodeToString(digest.Sum(nil))
 }

@@ -78,6 +78,7 @@ function renderPage(
     profile: {},
     suggestions: {},
     zwift: { emailSet: false, passwordSet: false },
+    mywhoosh: { emailSet: false, passwordSet: false },
     wahoo: { emailSet: false, passwordSet: false, signInRefused: false },
   });
 
@@ -177,11 +178,11 @@ describe("AccountPage", () => {
     expect(screen.queryByText("Wahoo application")).not.toBeInTheDocument();
   });
 
-  it("drops the rider profile and the Zwift account while rides are switched off", () => {
+  it("drops the rider profile and the indoor accounts while rides are switched off", () => {
     renderPage("/account/accounts", [target()], false, false);
 
     expect(screen.queryByRole("tab", { name: "Rider profile" })).not.toBeInTheDocument();
-    expect(screen.queryByText(/Zwift/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Zwift|MyWhoosh/)).not.toBeInTheDocument();
     expect(screen.getAllByText(/Wahoo/).length).toBeGreaterThan(0);
   });
 });

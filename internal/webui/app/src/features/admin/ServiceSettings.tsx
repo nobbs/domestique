@@ -698,7 +698,7 @@ function Features({ settings }: { settings: Settings }) {
         </FormRow>
         <FormRow
           label="Rides and fitness"
-          hint="Recorded rides, training load, Zwift and ride analysis. Routes keep the moving times from the last calibration."
+          hint="Recorded rides, training load, Zwift, MyWhoosh and ride analysis. Routes keep the moving times from the last calibration."
         >
           <Switch
             checked={values.rides}

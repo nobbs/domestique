@@ -178,6 +178,11 @@ describe("RideFigures", () => {
     expect(screen.queryByText(/completed/)).not.toBeInTheDocument();
   });
 
+  it("badges a MyWhoosh ride", () => {
+    render(<RideFigures ride={ride(undefined, { provider: "mywhoosh" })} />);
+    expect(screen.getByText("MyWhoosh")).toBeInTheDocument();
+  });
+
   it("shows no name line for a Zwift ride without one", () => {
     render(<RideFigures ride={ride(undefined, { provider: "zwift" })} />);
     expect(screen.queryByText(/completed/)).not.toBeInTheDocument();

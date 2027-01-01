@@ -16,6 +16,7 @@ function Seeded({ wahoo }: { wahoo: RiderProfile["wahoo"] }): ReactNode {
       profile: {},
       suggestions: {},
       zwift: { emailSet: false, passwordSet: false },
+      mywhoosh: { emailSet: false, passwordSet: false },
       wahoo,
     } satisfies RiderProfile);
 

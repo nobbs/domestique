@@ -239,13 +239,14 @@ export interface SyncRunPage {
 export type ActivityID = string;
 
 /**
- * Which upstream this service read the ride from, not where it was ridden: an indoor ride recorded by a Wahoo head unit still answers wahoo, not zwift.
+ * Which upstream this service read the ride from, not where it was ridden: an indoor ride recorded by a Wahoo head unit still answers wahoo, not zwift or mywhoosh.
  */
 export type ActivityProvider = (typeof ActivityProvider)[keyof typeof ActivityProvider];
 
 export const ActivityProvider = {
   wahoo: "wahoo",
   zwift: "zwift",
+  mywhoosh: "mywhoosh",
 } as const;
 
 /**
@@ -446,7 +447,7 @@ export interface Activity {
   locationId: number;
   /** Whether the ride was ridden over no ground, as its workout type says: a trainer or virtual ride, whichever upstream recorded it. */
   indoor: boolean;
-  /** Which upstream this service read the ride from, not where it was ridden: an indoor ride recorded by a Wahoo head unit still answers wahoo, not zwift. */
+  /** Which upstream this service read the ride from, not where it was ridden: an indoor ride recorded by a Wahoo head unit still answers wahoo, not zwift or mywhoosh. */
   provider: ActivityProvider;
   /** The ride's name as Zwift lists it, from its own single-activity response: a structured workout's name, or a free ride's route. Absent for every other provider. */
   workoutName?: string;
@@ -1428,6 +1429,33 @@ export interface RiderCredentialState {
 }
 
 /**
+ * Absent until the stored pair has been checked. After `refused`, a sign-in MyWhoosh refused, and `approval`, one that waits for the rider to approve this service through MyWhoosh's email, nothing is tried again until the rider saves or asks. `busy` is another device being signed in, which is never signed out; `unreachable` is no answer; `changed` is an answer this service does not understand.
+ */
+export type RiderMyWhooshCredentialStateLastCheck =
+  (typeof RiderMyWhooshCredentialStateLastCheck)[keyof typeof RiderMyWhooshCredentialStateLastCheck];
+
+export const RiderMyWhooshCredentialStateLastCheck = {
+  connected: "connected",
+  refused: "refused",
+  approval: "approval",
+  busy: "busy",
+  unreachable: "unreachable",
+  changed: "changed",
+} as const;
+
+/**
+ * Whether the rider's own MyWhoosh email and password are stored, and what the last check of the account came to. Never the values themselves, nor whether a session is held.
+ */
+export interface RiderMyWhooshCredentialState {
+  emailSet: boolean;
+  passwordSet: boolean;
+  /** Absent until the stored pair has been checked. After `refused`, a sign-in MyWhoosh refused, and `approval`, one that waits for the rider to approve this service through MyWhoosh's email, nothing is tried again until the rider saves or asks. `busy` is another device being signed in, which is never signed out; `unreachable` is no answer; `changed` is an answer this service does not understand. */
+  lastCheck?: RiderMyWhooshCredentialStateLastCheck;
+  /** When lastCheck was found, present exactly with it. */
+  checkedAt?: string;
+}
+
+/**
  * Whether the rider's own Wahoo email and password are stored, and whether the last device sign-in refused them. Never the values themselves, nor whether a device session is held.
  */
 export interface RiderWahooCredentialState {
@@ -1440,6 +1468,7 @@ export interface RiderProfile {
   profile: RiderParameters;
   suggestions: RiderSuggestions;
   zwift: RiderCredentialState;
+  mywhoosh: RiderMyWhooshCredentialState;
   wahoo: RiderWahooCredentialState;
 }
 
@@ -1447,6 +1476,14 @@ export interface RiderProfile {
  * A save carries only what was typed: a field left out keeps whatever is stored, unlike the rider's parameters below, which a save replaces whole.
  */
 export interface RiderZwiftCredentialsUpdate {
+  email?: string;
+  password?: string;
+}
+
+/**
+ * A save carries only what was typed: a field left out keeps whatever is stored.
+ */
+export interface RiderMyWhooshCredentialsUpdate {
   email?: string;
   password?: string;
 }
@@ -10498,6 +10535,261 @@ export const useDeleteRiderZwiftCredentials = <
   TContext
 > => {
   return useMutation(getDeleteRiderZwiftCredentialsMutationOptions(options), queryClient);
+};
+
+export type setRiderMyWhooshCredentialsResponse204 = {
+  data: NoContentResponse;
+  status: 204;
+};
+
+export type setRiderMyWhooshCredentialsResponse400 = {
+  data: InvalidRequestResponse;
+  status: 400;
+};
+
+export type setRiderMyWhooshCredentialsResponse401 = {
+  data: UnauthorizedResponse;
+  status: 401;
+};
+
+export type setRiderMyWhooshCredentialsResponse403 = {
+  data: ForbiddenResponse;
+  status: 403;
+};
+
+export type setRiderMyWhooshCredentialsResponse503 = {
+  data: UnavailableResponse;
+  status: 503;
+};
+
+export type setRiderMyWhooshCredentialsResponseSuccess = setRiderMyWhooshCredentialsResponse204 & {
+  headers: Headers;
+};
+export type setRiderMyWhooshCredentialsResponseError = (
+  | setRiderMyWhooshCredentialsResponse400
+  | setRiderMyWhooshCredentialsResponse401
+  | setRiderMyWhooshCredentialsResponse403
+  | setRiderMyWhooshCredentialsResponse503
+) & {
+  headers: Headers;
+};
+
+export const getSetRiderMyWhooshCredentialsUrl = () => {
+  return `/v1/settings/rider/credentials/mywhoosh`;
+};
+
+/**
+ * Writes the caller's own MyWhoosh email and password, over their own subject alone, and checks the account now. A field left out of the body keeps whatever is stored, so an empty body only asks for another check; the value is never returned in any form.
+ */
+export const setRiderMyWhooshCredentials = async (
+  riderMyWhooshCredentialsUpdate: RiderMyWhooshCredentialsUpdate,
+  options?: Parameters<typeof domestiqueRequest>[1],
+): Promise<setRiderMyWhooshCredentialsResponseSuccess> => {
+  return domestiqueRequest<setRiderMyWhooshCredentialsResponseSuccess>(
+    getSetRiderMyWhooshCredentialsUrl(),
+    {
+      ...options,
+      method: "PUT",
+      headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
+      body: JSON.stringify(riderMyWhooshCredentialsUpdate),
+    },
+  );
+};
+
+export const getSetRiderMyWhooshCredentialsMutationKey = () =>
+  ["setRiderMyWhooshCredentials"] as const;
+
+export const getSetRiderMyWhooshCredentialsMutationOptions = <
+  TError = ErrorType<
+    InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
+  >,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setRiderMyWhooshCredentials>>,
+    TError,
+    SetRiderMyWhooshCredentialsMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof domestiqueRequest>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setRiderMyWhooshCredentials>>,
+  TError,
+  SetRiderMyWhooshCredentialsMutationVariables,
+  TContext
+> => {
+  const mutationKey = getSetRiderMyWhooshCredentialsMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setRiderMyWhooshCredentials>>,
+    SetRiderMyWhooshCredentialsMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return setRiderMyWhooshCredentials(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetRiderMyWhooshCredentialsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setRiderMyWhooshCredentials>>
+>;
+export type SetRiderMyWhooshCredentialsMutationBody = RiderMyWhooshCredentialsUpdate;
+export type SetRiderMyWhooshCredentialsMutationError = ErrorType<
+  InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
+>;
+export type SetRiderMyWhooshCredentialsMutationVariables = { data: RiderMyWhooshCredentialsUpdate };
+
+/** Writes the caller's own MyWhoosh email and password, over their own subject alone, and checks the account now. A field left out of the body keeps whatever is stored, so an empty body only asks for another check; the value is never returned in any form. */
+export const useSetRiderMyWhooshCredentials = <
+  TError = ErrorType<
+    InvalidRequestResponse | UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
+  >,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof setRiderMyWhooshCredentials>>,
+      TError,
+      SetRiderMyWhooshCredentialsMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof domestiqueRequest>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof setRiderMyWhooshCredentials>>,
+  TError,
+  SetRiderMyWhooshCredentialsMutationVariables,
+  TContext
+> => {
+  return useMutation(getSetRiderMyWhooshCredentialsMutationOptions(options), queryClient);
+};
+
+export type deleteRiderMyWhooshCredentialsResponse204 = {
+  data: NoContentResponse;
+  status: 204;
+};
+
+export type deleteRiderMyWhooshCredentialsResponse401 = {
+  data: UnauthorizedResponse;
+  status: 401;
+};
+
+export type deleteRiderMyWhooshCredentialsResponse403 = {
+  data: ForbiddenResponse;
+  status: 403;
+};
+
+export type deleteRiderMyWhooshCredentialsResponse503 = {
+  data: UnavailableResponse;
+  status: 503;
+};
+
+export type deleteRiderMyWhooshCredentialsResponseSuccess =
+  deleteRiderMyWhooshCredentialsResponse204 & {
+    headers: Headers;
+  };
+export type deleteRiderMyWhooshCredentialsResponseError = (
+  | deleteRiderMyWhooshCredentialsResponse401
+  | deleteRiderMyWhooshCredentialsResponse403
+  | deleteRiderMyWhooshCredentialsResponse503
+) & {
+  headers: Headers;
+};
+
+export const getDeleteRiderMyWhooshCredentialsUrl = () => {
+  return `/v1/settings/rider/credentials/mywhoosh`;
+};
+
+/**
+ * Removes the caller's own MyWhoosh email, password, session and device id, over their own subject alone. Rides already stored are kept.
+ */
+export const deleteRiderMyWhooshCredentials = async (
+  options?: Parameters<typeof domestiqueRequest>[1],
+): Promise<deleteRiderMyWhooshCredentialsResponseSuccess> => {
+  return domestiqueRequest<deleteRiderMyWhooshCredentialsResponseSuccess>(
+    getDeleteRiderMyWhooshCredentialsUrl(),
+    {
+      ...options,
+      method: "DELETE",
+    },
+  );
+};
+
+export const getDeleteRiderMyWhooshCredentialsMutationKey = () =>
+  ["deleteRiderMyWhooshCredentials"] as const;
+
+export const getDeleteRiderMyWhooshCredentialsMutationOptions = <
+  TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteRiderMyWhooshCredentials>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof domestiqueRequest>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteRiderMyWhooshCredentials>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = getDeleteRiderMyWhooshCredentialsMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteRiderMyWhooshCredentials>>,
+    void
+  > = () => {
+    return deleteRiderMyWhooshCredentials(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteRiderMyWhooshCredentialsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteRiderMyWhooshCredentials>>
+>;
+
+export type DeleteRiderMyWhooshCredentialsMutationError = ErrorType<
+  UnauthorizedResponse | ForbiddenResponse | UnavailableResponse
+>;
+
+/** Removes the caller's own MyWhoosh email, password, session and device id, over their own subject alone. Rides already stored are kept. */
+export const useDeleteRiderMyWhooshCredentials = <
+  TError = ErrorType<UnauthorizedResponse | ForbiddenResponse | UnavailableResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof deleteRiderMyWhooshCredentials>>,
+      TError,
+      void,
+      TContext
+    >;
+    request?: SecondParameter<typeof domestiqueRequest>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof deleteRiderMyWhooshCredentials>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getDeleteRiderMyWhooshCredentialsMutationOptions(options), queryClient);
 };
 
 export type setRiderWahooCredentialsResponse204 = {

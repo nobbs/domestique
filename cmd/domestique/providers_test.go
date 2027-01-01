@@ -19,6 +19,8 @@ import (
 	"github.com/nobbs/domestique/internal/activity"
 	"github.com/nobbs/domestique/internal/auth0"
 	"github.com/nobbs/domestique/internal/claude"
+	"github.com/nobbs/domestique/internal/mywhoosh"
+	"github.com/nobbs/domestique/internal/rider"
 	"github.com/nobbs/domestique/internal/runtimeconfig"
 	"github.com/nobbs/domestique/internal/session"
 	"github.com/nobbs/domestique/internal/sqlite"
@@ -699,4 +701,74 @@ func TestWahooDeviceProviderRelaysTheDeviceAPI(t *testing.T) {
 
 	_, err = provider.Routes(t.Context(), "stale")
 	assert.True(t, provider.IsUnauthorized(err))
+}
+
+func TestMyWhooshProviderReadsAnAccountInTheActivityVocabulary(t *testing.T) {
+	t.Parallel()
+
+	//nolint:gosec // G101: fixture answers, not credentials
+	answers := map[string]string{
+		"/http-service/api/login":                  `{"Success":true,"AccessToken":"one","RefreshToken":"r","WhooshId":"w"}`,
+		"/http-service/api/tokens/generate":        `{"Success":true,"AccessToken":"two"}`,
+		"/v2/rider/profile/download-activity-file": `{"error":true,"code":404}`,
+		"/v2/rider/profile/activities": `{"code":200,"data":{"totalPages":1,"results":[
+			{"id":"ride","sportType":"cycling","startDatetime":"2026-12-30T18:00:00Z","rideDuration":"01:00:00",
+			 "activityFileId":"file","distance":30,"elevation":120},
+			{"id":"run","sportType":"running","startDatetime":"2026-12-29T18:00:00Z"}]}}`,
+	}
+	server := httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		_, err := writer.Write([]byte(answers[request.URL.Path]))
+		assert.NoError(t, err)
+	}))
+	defer server.Close()
+	client, err := mywhoosh.New(&mywhoosh.Options{
+		Transport: server.Client().Transport, AuthBaseURL: server.URL, APIBaseURL: server.URL,
+	})
+	require.NoError(t, err)
+	provider := myWhooshProvider{client: client}
+
+	grant, err := provider.SignIn(t.Context(), provider.NewDeviceID(), []byte("rider@example.test"), []byte("hunter2"))
+	require.NoError(t, err)
+	grant, err = provider.Refresh(t.Context(), grant)
+	require.NoError(t, err)
+	assert.Equal(t, rider.MyWhooshSession{AccessToken: "two", RefreshToken: "r", WhooshID: "w"}, grant)
+
+	page, err := provider.ListActivities(t.Context(), grant, 1, 30)
+	require.NoError(t, err)
+	assert.True(t, page.Last)
+	require.Len(t, page.Rides, 1, "only the ride is recorded")
+	ride := page.Rides[0]
+	assert.True(t, ride.HasFile)
+	assert.Equal(t, wahoo.WorkoutTypeBikingIndoorVirtual, ride.Listing.TypeID)
+	assert.Equal(t, activity.ProviderMyWhoosh, ride.Listing.Provider)
+	assert.InDelta(t, 30_000, ride.Listing.Summary.DistanceMetres, 1e-9)
+	assert.InDelta(t, 3_600, ride.Listing.Summary.MovingSeconds, 1e-9)
+	assert.InDelta(t, 3_600, ride.Listing.Summary.ElapsedSeconds, 1e-9)
+
+	_, err = provider.DownloadActivityFIT(t.Context(), grant, *ride.Listing.Summary)
+	assert.Equal(t, activity.MyWhooshUnreadable, provider.ProblemOf(err))
+	_, err = provider.DownloadActivityFIT(t.Context(), grant, activity.Summary{Raw: []byte(`{}`)})
+	require.ErrorIs(t, err, activity.ErrNoActivityFile)
+
+	server.Close()
+	_, err = provider.SignIn(t.Context(), "device", []byte("a"), []byte("b"))
+	require.Error(t, err)
+	_, err = provider.Refresh(t.Context(), grant)
+	require.Error(t, err)
+	_, err = provider.ListActivities(t.Context(), grant, 1, 30)
+	assert.Equal(t, activity.MyWhooshUnreachable, provider.ProblemOf(err))
+}
+
+func TestMyWhooshProviderNamesEveryProblem(t *testing.T) {
+	t.Parallel()
+
+	for err, want := range map[error]activity.MyWhooshProblem{
+		mywhoosh.ErrUnauthorized:    activity.MyWhooshUnauthorized,
+		mywhoosh.ErrSessionBusy:     activity.MyWhooshBusy,
+		mywhoosh.ErrDeviceApproval:  activity.MyWhooshUnapproved,
+		mywhoosh.ErrActivityRefused: activity.MyWhooshUnreadable,
+		mywhoosh.ErrUnexpected:      activity.MyWhooshChanged,
+	} {
+		assert.Equal(t, want, myWhooshProvider{}.ProblemOf(fmt.Errorf("wrapped: %w", err)), err.Error())
+	}
 }

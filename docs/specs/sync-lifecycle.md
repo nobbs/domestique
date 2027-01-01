@@ -993,7 +993,8 @@ The OAuth start, callback, the protected `POST /v1/tasks` triggers, the protecte
 `PUT /v1/tasks/{name}/schedule` switch, the protected
 `POST /v1/providers/{provider}/sourceRoutes/{source-route-id}/routes/{stage-order}/reprocess`
 request, the protected `PUT /v1/settings/*` section writes, a rider's own
-`DELETE /v1/settings/rider/credentials/zwift` and
+`DELETE /v1/settings/rider/credentials/zwift`,
+`DELETE /v1/settings/rider/credentials/mywhoosh` and
 `DELETE /v1/settings/rider/connections/wahoo`, and the admin-only `/v1/plans`
 operations — the preview `POST`, create, replace and delete — are the only
 state-changing endpoints. A settings write changes what the service

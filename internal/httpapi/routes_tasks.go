@@ -35,6 +35,10 @@ const TaskActivityPoll = "activity:poll"
 // RunTask checks its argument the same way.
 const TaskZwiftPoll = "zwift:poll"
 
+// TaskMyWhooshPoll is the registered name of the task that reads a rider's own
+// MyWhoosh rides, on the same terms. Saving the account starts it.
+const TaskMyWhooshPoll = "mywhoosh:poll"
+
 // TaskActivityDerive works out what each stored ride says about how hard it
 // was. Named here because a rider's own profile write starts it.
 const TaskActivityDerive = "activity:derive"
@@ -139,11 +143,11 @@ func (h *Handler) registers(name string) bool {
 }
 
 // RunTask starts one attempt of a named task, over an argument when the path
-// carries one. A non-admin may run two things, each over their own subject:
-// sync:target, activity:poll and zwift:poll. Naming another subject's target, or
-// none, stays not found rather than forbidden, so the surface never confirms
+// carries one. A non-admin may run four things, each over their own subject:
+// sync:target, activity:poll, zwift:poll and mywhoosh:poll. Naming another
+// subject's target, or none, stays not found rather than forbidden, so the surface never confirms
 // which targets exist. An admin may name any target, and may leave the argument
-// of those three empty to mean every target; sync:clear has no such meaning and
+// of those four empty to mean every target; sync:clear has no such meaning and
 // is refused as invalid without one. No API token may start sync:clear.
 func (h *Handler) RunTask(writer http.ResponseWriter, request *http.Request) {
 	name := request.PathValue("name")
@@ -166,7 +170,8 @@ func (h *Handler) RunTask(writer http.ResponseWriter, request *http.Request) {
 
 		return
 	}
-	if name == TaskSyncTarget || name == TaskSyncClear || name == TaskActivityPoll || name == TaskZwiftPoll {
+	ownTarget := name == TaskSyncTarget || name == TaskActivityPoll || name == TaskZwiftPoll || name == TaskMyWhooshPoll
+	if ownTarget || name == TaskSyncClear {
 		if !identity.Admin && argument != identity.Subject {
 			h.notFound(writer)
 
@@ -179,8 +184,7 @@ func (h *Handler) RunTask(writer http.ResponseWriter, request *http.Request) {
 		}
 	}
 	// Every other task is service administration, and so is clearing a target.
-	if !identity.Admin &&
-		((name != TaskSyncTarget && name != TaskActivityPoll && name != TaskZwiftPoll) || argument != identity.Subject) {
+	if !identity.Admin && !ownTarget {
 		h.forbidden(writer)
 
 		return

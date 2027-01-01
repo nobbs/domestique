@@ -29,6 +29,7 @@ describe("ZwiftAccountCard", () => {
       profile: {},
       suggestions: {},
       zwift: { emailSet: true, passwordSet: false },
+      mywhoosh: { emailSet: false, passwordSet: false },
       wahoo: { emailSet: false, passwordSet: false, signInRefused: false },
     });
 
@@ -41,6 +42,7 @@ describe("ZwiftAccountCard", () => {
       profile: {},
       suggestions: {},
       zwift: { emailSet: false, passwordSet: false },
+      mywhoosh: { emailSet: false, passwordSet: false },
       wahoo: { emailSet: false, passwordSet: false, signInRefused: false },
     });
 
@@ -54,6 +56,7 @@ describe("ZwiftAccountCard", () => {
       profile: {},
       suggestions: {},
       zwift: { emailSet: true, passwordSet: true },
+      mywhoosh: { emailSet: false, passwordSet: false },
       wahoo: { emailSet: false, passwordSet: false, signInRefused: false },
     };
     const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) =>
@@ -82,6 +85,7 @@ describe("ZwiftAccountCard", () => {
       profile: {},
       suggestions: {},
       zwift: { emailSet: true, passwordSet: true },
+      mywhoosh: { emailSet: false, passwordSet: false },
       wahoo: { emailSet: false, passwordSet: false, signInRefused: false },
     };
     const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) =>
@@ -106,6 +110,7 @@ describe("ZwiftAccountCard", () => {
       profile: {},
       suggestions: {},
       zwift: { emailSet: true, passwordSet: true },
+      mywhoosh: { emailSet: false, passwordSet: false },
       wahoo: { emailSet: false, passwordSet: false, signInRefused: false },
     };
     vi.stubGlobal(
@@ -120,6 +125,7 @@ describe("ZwiftAccountCard", () => {
       profile: {},
       suggestions: {},
       zwift: { emailSet: false, passwordSet: false },
+      mywhoosh: { emailSet: false, passwordSet: false },
       wahoo: { emailSet: false, passwordSet: false, signInRefused: false },
     });
 
@@ -143,6 +149,7 @@ describe("ZwiftAccountCard", () => {
       profile: {},
       suggestions: {},
       zwift: { emailSet: true, passwordSet: true },
+      mywhoosh: { emailSet: false, passwordSet: false },
       wahoo: { emailSet: false, passwordSet: false, signInRefused: false },
     });
 

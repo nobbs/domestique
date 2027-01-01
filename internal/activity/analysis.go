@@ -33,8 +33,9 @@ const (
 	analysisRidesPerRun = 5
 	// analysisContextAnalyses is how many earlier analyses a prompt carries.
 	analysisContextAnalyses = 5
-	// trainerCopyHold is one zwift:poll interval and an hour past a ride's end:
-	// a head unit's indoor ride inside it may still be replaced by the Zwift copy.
+	// trainerCopyHold is one interval of zwift:poll or mywhoosh:poll and an hour
+	// past a ride's end: a head unit's indoor ride inside it may still be replaced
+	// by the platform's own copy.
 	trainerCopyHold = 7 * time.Hour
 	// recentRideHistoryDays and recentRideHistoryLimit bound the "recent rides"
 	// section of the prompt, and analysisSplitMetres its splits table.
@@ -150,9 +151,9 @@ type Asker interface {
 type AnalyseStore interface {
 	TargetOwner(ctx context.Context, targetID string) (string, error)
 	RiderProfile(ctx context.Context, subject string) (rider.Profile, error)
-	// RiderZwiftCredentials are the rider's own Zwift email and password, each
-	// empty when it has not been entered.
-	RiderZwiftCredentials(ctx context.Context, subject string) (email, password []byte, err error)
+	// HoldsIndoorAccount reports whether the rider has entered the email and
+	// password of an indoor platform whose rides replace a head unit's.
+	HoldsIndoorAccount(ctx context.Context, subject string) (bool, error)
 	// ActivitiesAwaitingAnalysis lists derived, unanalysed rides started at or
 	// after since, oldest first, leaving out a head unit's ride of heldTypeIDs
 	// that ended at or after heldSince.
@@ -398,14 +399,14 @@ func (a *Analyser) buildBundle(
 	return b, nil
 }
 
-// heldTypes is the indoor types a rider with Zwift credentials has held back
-// for the Zwift copy; a rider without them has nothing held.
+// heldTypes is the indoor types a rider with a Zwift or MyWhoosh account has
+// held back for that platform's copy; a rider without one has nothing held.
 func (a *Analyser) heldTypes(ctx context.Context, subject string) ([]int, error) {
-	email, password, err := a.store.RiderZwiftCredentials(ctx, subject)
+	holds, err := a.store.HoldsIndoorAccount(ctx, subject)
 	if err != nil {
 		return nil, err //nolint:wrapcheck // Reported as FailureState; the error itself is never shown.
 	}
-	if len(email) == 0 || len(password) == 0 {
+	if !holds {
 		return nil, nil
 	}
 

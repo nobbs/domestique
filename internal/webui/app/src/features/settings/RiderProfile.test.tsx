@@ -34,6 +34,7 @@ describe("RiderProfile", () => {
       },
       suggestions: {},
       zwift: { emailSet: false, passwordSet: false },
+      mywhoosh: { emailSet: false, passwordSet: false },
       wahoo: { emailSet: false, passwordSet: false, signInRefused: false },
     });
 
@@ -51,6 +52,7 @@ describe("RiderProfile", () => {
       profile: {},
       suggestions: { maxHeartRateBpm: 183.4 },
       zwift: { emailSet: false, passwordSet: false },
+      mywhoosh: { emailSet: false, passwordSet: false },
       wahoo: { emailSet: false, passwordSet: false, signInRefused: false },
     });
 
@@ -64,6 +66,7 @@ describe("RiderProfile", () => {
       profile: { riderMassKg: 74.5, maxHeartRateBpm: 188 },
       suggestions: {},
       zwift: { emailSet: false, passwordSet: false },
+      mywhoosh: { emailSet: false, passwordSet: false },
       wahoo: { emailSet: false, passwordSet: false, signInRefused: false },
     });
     const field = (label: string) => {
@@ -85,6 +88,7 @@ describe("RiderProfile", () => {
       profile: {},
       suggestions: { maxHeartRateBpm: 183.4 },
       zwift: { emailSet: false, passwordSet: false },
+      mywhoosh: { emailSet: false, passwordSet: false },
       wahoo: { emailSet: false, passwordSet: false, signInRefused: false },
     });
 
@@ -106,6 +110,7 @@ describe("RiderProfile", () => {
         zwift: { functionalThresholdPowerWatts: 249, readAt: "2026-09-27T12:00:00Z" },
       },
       zwift: { emailSet: true, passwordSet: true },
+      mywhoosh: { emailSet: false, passwordSet: false },
       wahoo: { emailSet: false, passwordSet: false, signInRefused: false },
     });
 
@@ -135,6 +140,7 @@ describe("RiderProfile", () => {
       profile: { maxHeartRateBpm: 188, bikeMassKg: 8.4 },
       suggestions: {},
       zwift: { emailSet: false, passwordSet: false },
+      mywhoosh: { emailSet: false, passwordSet: false },
       wahoo: { emailSet: false, passwordSet: false, signInRefused: false },
     });
 
@@ -194,6 +200,7 @@ describe("RiderProfile", () => {
       profile: { maxHeartRateBpm: 188 },
       suggestions: {},
       zwift: { emailSet: false, passwordSet: false },
+      mywhoosh: { emailSet: false, passwordSet: false },
       wahoo: { emailSet: false, passwordSet: false, signInRefused: false },
     });
 

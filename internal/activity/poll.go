@@ -43,12 +43,13 @@ const RecordsVersion = 3
 // stored ride, never a guard: what a ride is asked about follows its workout
 // type, so a Wahoo trainer ride and a Zwift one are treated alike.
 const (
-	ProviderWahoo = "wahoo"
-	ProviderZwift = "zwift"
+	ProviderWahoo    = "wahoo"
+	ProviderZwift    = "zwift"
+	ProviderMyWhoosh = "mywhoosh"
 )
 
 // trainerCopyWindow is how close two starts must be for one to be the head
-// unit's copy of an indoor ride Zwift also recorded. One ride, two recorders
+// unit's copy of an indoor ride Zwift or MyWhoosh also recorded. One ride, two recorders
 // started by hand seconds apart.
 const trainerCopyWindow = time.Minute
 
@@ -108,8 +109,9 @@ var ErrNoActivityFile = errors.New("activity: the summary names no file")
 // PendingActivity is one stored activity whose FIT records are still absent,
 // carrying the provider's summary document so its file can be found again.
 type PendingActivity struct {
-	Summary Summary
-	ID      int64
+	StartedAt time.Time
+	Summary   Summary
+	ID        int64
 }
 
 // Stored is one recorded activity as the read model serves it: the listing and
@@ -209,8 +211,8 @@ type Store interface {
 // can hold.
 type listingStore interface {
 	KnownActivityIDs(ctx context.Context, targetID, provider string) ([]int64, error)
-	// IndoorRideStarts are the start times of the target's stored Zwift rides,
-	// which is what tells a Wahoo listing that is the head unit's copy of one.
+	// IndoorRideStarts are the start times of the target's Zwift and MyWhoosh
+	// rides, but for those whose file could not be read, which is what tells a Wahoo listing that is the head unit's copy of one.
 	IndoorRideStarts(ctx context.Context, targetID string) ([]time.Time, error)
 	// ActivityStored reports one activity's presence without listing the rest.
 	ActivityStored(ctx context.Context, targetID string, id int64, provider string) (bool, error)
@@ -432,11 +434,11 @@ func (p *Poller) fillRecords(ctx context.Context, targetID string) (stored, unre
 	}
 	deadline := p.now().Add(RecordsBudgetPerPoll)
 
-	for _, pendingActivity := range pending {
+	for index := range pending {
 		if !p.now().Before(deadline) {
 			break
 		}
-		filled, marked, failure := p.fill(ctx, targetID, pendingActivity)
+		filled, marked, failure := p.fill(ctx, targetID, &pending[index])
 		stored, unreadable = stored+filled, unreadable+marked
 		if failure != FailureNone {
 			return stored, unreadable, failure
@@ -448,7 +450,7 @@ func (p *Poller) fillRecords(ctx context.Context, targetID string) (stored, unre
 
 // fill downloads and decodes one stored activity's FIT file and stores its
 // samples, or marks the activity unreadable when the file is its own fault.
-func (p *Poller) fill(ctx context.Context, targetID string, pending PendingActivity) (stored, unreadable int, failure Failure) {
+func (p *Poller) fill(ctx context.Context, targetID string, pending *PendingActivity) (stored, unreadable int, failure Failure) {
 	raw, downloadErr := p.source.DownloadActivityFIT(ctx, pending.Summary)
 	if downloadErr != nil && !errors.Is(downloadErr, ErrNoActivityFile) {
 		// A download that failed for anything but this file's own sake stops the

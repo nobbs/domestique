@@ -115,14 +115,16 @@ describe("the ride list", () => {
     expect(rideLinks()[0]).toHaveTextContent("30.0 km");
   });
 
-  it("marks a Zwift ride and no other, and names each ride's ground", () => {
+  it("marks a Zwift and a MyWhoosh ride and no other, and names each ride's ground", () => {
     show([
       activity(1, "2026-08-19T08:00:00Z", { provider: "zwift", indoor: true }),
       activity(2, "2026-08-26T08:00:00Z"),
+      activity(3, "2026-08-27T08:00:00Z", { provider: "mywhoosh", indoor: true }),
     ]);
 
     expect(screen.getAllByText("Zwift")).toHaveLength(1);
-    expect(screen.getByRole("img", { name: "Indoor" })).toBeInTheDocument();
+    expect(screen.getAllByText("MyWhoosh")).toHaveLength(1);
+    expect(screen.getAllByRole("img", { name: "Indoor" })).toHaveLength(2);
     expect(screen.getByRole("img", { name: "Outdoor" })).toBeInTheDocument();
   });
 
