@@ -60,7 +60,7 @@ const (
 	// any other error.
 	CategoryUnavailable Category = "unavailable"
 	// CategoryUnusable means the model declined, was cut off, said nothing or
-	// was still answering at the client's timeout: each may be billed. A caller
+	// left the first try unanswered until the timeout: each may be billed. A caller
 	// holding an answer to a stricter bound reports its breach under it too.
 	CategoryUnusable Category = "unusable"
 )
@@ -158,12 +158,13 @@ func (c *Client) Ask(ctx context.Context, request *Request) (Answer, error) {
 	asking, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 
-	message, err := c.messages.New(asking, *params)
+	failedBefore := false
+	message, err := c.messages.New(asking, *params, option.WithMiddleware(noteFailure(&failedBefore)))
 	if err != nil {
 		category := errorCategory(err)
-		// An API that cannot be reached fails well before the timeout, so reaching
-		// it is an accepted prompt still unanswered.
-		if ctx.Err() == nil && errorStatus(err) == 0 && errors.Is(asking.Err(), context.DeadlineExceeded) {
+		// A first try still unanswered at the timeout is the prompt's own doing;
+		// after a failed one the API is at fault.
+		if !failedBefore && ctx.Err() == nil && errors.Is(asking.Err(), context.DeadlineExceeded) {
 			category = CategoryUnusable
 		}
 
@@ -278,6 +279,18 @@ func refuseLongWait(request *http.Request, next option.MiddlewareNext) (*http.Re
 	}
 
 	return response, nil
+}
+
+// noteFailure sets failed once a try of one prompt fails before its deadline.
+func noteFailure(failed *bool) option.Middleware {
+	return func(request *http.Request, next option.MiddlewareNext) (*http.Response, error) {
+		response, err := next(request)
+		if request.Context().Err() == nil && (err != nil || response.StatusCode >= http.StatusBadRequest) {
+			*failed = true
+		}
+
+		return response, err
+	}
 }
 
 // boundResponse fails the read of a body longer than any answer.

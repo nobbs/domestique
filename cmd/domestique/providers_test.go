@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
@@ -668,6 +670,27 @@ func TestClaudeAskerAsksUnderTheAnalysisSchema(t *testing.T) {
 	status = http.StatusUnauthorized
 	_, _, err = asker.Ask(t.Context(), "prompt")
 	assert.Equal(t, activity.FailureToken, asker.FailureOf(err))
+}
+
+func TestClaudeAskerReportsATimeoutAsUnusable(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		client, err := claude.New(&claude.Options{
+			APIKey: []byte("key"),
+			Transport: claudeTransport(func(request *http.Request) (*http.Response, error) {
+				<-request.Context().Done()
+
+				return nil, request.Context().Err()
+			}),
+		})
+		require.NoError(t, err)
+		asker := claudeAsker{client: client}
+
+		_, _, err = asker.Ask(t.Context(), "prompt")
+		require.ErrorIs(t, err, context.DeadlineExceeded)
+		assert.Equal(t, activity.FailureUnusable, asker.FailureOf(err))
+	})
 }
 
 // The device API's route reaches the sync service in its own vocabulary, and

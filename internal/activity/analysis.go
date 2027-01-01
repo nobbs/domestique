@@ -87,9 +87,10 @@ const (
 	FailureToken Failure = "token"
 	// FailureAllowance means a rate limit, a spend limit or missing credit.
 	FailureAllowance Failure = "allowance"
-	// FailureExecutable means the Claude API failed, was unreachable or timed out.
+	// FailureExecutable means the Claude API failed or was unreachable.
 	FailureExecutable Failure = "executable"
-	// FailureUnusable means an answer arrived empty or over the bound.
+	// FailureUnusable means an answer was empty, over the bound or not in the
+	// schema's form, or that none came before the request timed out.
 	FailureUnusable Failure = "unusable"
 )
 

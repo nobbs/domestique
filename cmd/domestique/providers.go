@@ -1120,6 +1120,8 @@ func (a claudeAsker) Ask(ctx context.Context, prompt string) (text, model string
 		if errors.As(err, &failure) && failure.Status != 0 {
 			slog.Warn("claude refused the request", "feature", "ride analysis",
 				"category", string(failure.Category), "status", failure.Status)
+		} else if ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded) {
+			slog.Warn("claude did not answer in time", "feature", "ride analysis")
 		}
 
 		return "", "", err //nolint:wrapcheck // FailureOf reads the adapter's own error type.
