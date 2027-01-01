@@ -699,7 +699,7 @@ The read-only JSON surface is small:
   no world, so the line itself is laid over each of them, first where that world
   is and then moved without being turned, because some rides are recorded
   hundreds of kilometres from the rest of theirs. Roads are served where the
-  ride is at least 4 km long and half of it runs within 16 m of a road. A ride
+  ride is at least 4 km long and half of it runs within 20 m of a road. A ride
   that had to be moved must also touch at least 50 different squares of 100 m,
   because laps of a short road fit some road in most worlds, and its median
   distance to the roads must be 1.8 times and 10 m smaller than at any other
