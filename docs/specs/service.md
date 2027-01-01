@@ -669,9 +669,17 @@ The read-only JSON surface is small:
   bicycle's otherwise — only the two masses gate whether an estimate exists at
   all. It is omitted entirely for a ride that measured its own power, one with
   no usable track, and one whose rider has not entered both their own mass and
-  their bicycle's mass. Nothing else the samples hold is served here, and the
-  estimate is never served as though it were a reading. It is scoped exactly
-  as the list above is. An activity
+  their bicycle's mass. The estimate is never served as though it were a
+  reading.
+
+  Beside them, for every ride served a line, `availableSeries` **names** the
+  series the series endpoint below would answer for it, so the page offers
+  those alone rather than learning of an absence by asking. It is empty for a
+  ride with none, and a prediction that could not be read is named rather than
+  passed off as absent. No reading is carried with a name: nothing else the
+  samples hold is served here.
+
+  The track is scoped exactly as the list above is. An activity
   with fewer than two positioned samples is served as an unlocated Feature — a
   null `geometry`
   and no box — whose `properties.state` says why: `pending` for samples not

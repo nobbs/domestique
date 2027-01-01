@@ -433,6 +433,15 @@ func (h *Handler) GetActivityTrack(writer http.ResponseWriter, request *http.Req
 	}
 
 	feature := activityTrackFeature(track, recordsState, steps)
+	if feature.Geometry != nil {
+		available, seriesErr := h.availableSeries(request.Context(), targetID, id)
+		if seriesErr != nil {
+			h.unavailable(writer)
+
+			return
+		}
+		feature.Properties.AvailableSeries = available
+	}
 	if platform != "" {
 		feature.Properties.State = trackStateIndoor
 		// A world is only worth naming beside a line to draw over it.
@@ -548,6 +557,25 @@ func (h *Handler) GetActivitySeries(writer http.ResponseWriter, request *http.Re
 		return
 	}
 	h.writeJSON(writer, http.StatusOK, activitySeriesView{Series: string(name), Values: seriesValues(readings)})
+}
+
+// availableSeries names the series GetActivitySeries would serve for one ride.
+// A prediction that cannot be read is still named, so a reader who asks for it
+// learns that it failed rather than that the ride has none.
+func (h *Handler) availableSeries(
+	ctx context.Context, targetID string, id int64,
+) ([]activities.SeriesName, error) {
+	rows, err := h.state.ActivitySeries(ctx, targetID, id)
+	if err != nil {
+		return nil, fmt.Errorf("reading which series a ride holds: %w", err)
+	}
+	available := activities.RecordedSeries(rows)
+	_, present, predictionErr := h.aheadOfPrediction(ctx, targetID, id, len(rows))
+	if present || predictionErr != nil {
+		available = append(available, activities.SeriesAheadOfPrediction)
+	}
+
+	return available, nil
 }
 
 // aheadOfPrediction reads one ride's clock along its matched route against that

@@ -1543,6 +1543,12 @@ type ActivityTrackProperties struct {
 	// usable track, and one whose rider has not entered both their own mass and
 	// their bicycle's mass.
 	EstimatedPowerWatts []*float64 `json:"estimatedPowerWatts,omitempty"`
+	// The series the series endpoint would serve for this ride, so a reader can
+	// offer those alone without asking for each. Names only, never a reading.
+	// Present, and empty where there are none, for every ride served a line;
+	// omitted for one that is not. A series whose availability could not be worked
+	// out is named.
+	AvailableSeries []ActivitySeriesName `json:"availableSeries,omitempty"`
 }
 
 // ActivitySeriesName is a series of a ride's samples. Every one but `speed`

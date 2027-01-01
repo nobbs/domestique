@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 	"time"
 
@@ -214,6 +215,74 @@ func TestGetActivitySeriesReportsAnUnreadableRouteClockOrStage(t *testing.T) {
 			assert.Equal(t, http.StatusServiceUnavailable, code)
 		})
 	}
+}
+
+// What the track names is what the series endpoint answers: a name for every
+// series it would serve, and none for one it would call not found.
+func TestGetActivityTrackNamesTheSeriesTheRideHolds(t *testing.T) {
+	t.Parallel()
+
+	everySeries := []activities.SeriesName{
+		activities.SeriesHeartRate, activities.SeriesCadence, activities.SeriesSpeed,
+		activities.SeriesTemperature, activities.SeriesPower, activities.SeriesTargetPower,
+		activities.SeriesAheadOfPrediction,
+	}
+	for name, test := range map[string]struct {
+		state *fakeState
+		want  []activities.SeriesName
+	}{
+		"sensors and a prediction": {
+			state: predictionState("rider-a"),
+			want: []activities.SeriesName{
+				activities.SeriesHeartRate, activities.SeriesCadence, activities.SeriesSpeed,
+				activities.SeriesAheadOfPrediction,
+			},
+		},
+		"no prediction": {
+			state: seriesState("rider-a"),
+			want: []activities.SeriesName{
+				activities.SeriesHeartRate, activities.SeriesCadence, activities.SeriesSpeed,
+			},
+		},
+		"positions alone": {state: trackState("rider-a"), want: []activities.SeriesName{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			handler := activityHandler(t, test.state, nonAdminSessions("rider-a"))
+
+			code, view := getTrack(t, handler, "/v1/activities/1/track")
+			require.Equal(t, http.StatusOK, code)
+			assert.Equal(t, test.want, view.Properties.AvailableSeries, "empty is served, never omitted")
+			for _, series := range everySeries {
+				code, _ := getSeries(t, handler, "/v1/activities/1/series/"+string(series))
+				assert.Equal(t, slices.Contains(test.want, series), code == http.StatusOK, string(series))
+			}
+		})
+	}
+}
+
+// Left out, it would read as a route with no prediction; named, the page can
+// ask and say that it could not be read. The map is served either way.
+func TestGetActivityTrackNamesAPredictionItCouldNotRead(t *testing.T) {
+	t.Parallel()
+
+	state := predictionState("rider-a")
+	state.routeClockErr = assert.AnError
+	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
+
+	code, view := getTrack(t, handler, "/v1/activities/1/track")
+	require.Equal(t, http.StatusOK, code)
+	assert.Contains(t, view.Properties.AvailableSeries, activities.SeriesAheadOfPrediction)
+}
+
+func TestGetActivityTrackReportsUnreadableSamples(t *testing.T) {
+	t.Parallel()
+
+	state := seriesState("rider-a")
+	state.sampleRowsErr = assert.AnError
+	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
+
+	code, _ := getTrack(t, handler, "/v1/activities/1/track")
+	assert.Equal(t, http.StatusServiceUnavailable, code)
 }
 
 func TestGetActivitySeriesReportsAnUnreadableStage(t *testing.T) {

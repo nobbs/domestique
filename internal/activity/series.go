@@ -1,6 +1,9 @@
 package activity
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 // SeriesName is one of the recorded series a ride's samples can be read as,
 // spelled as the served surface names it.
@@ -89,6 +92,20 @@ func Series(rows []SampleRow, name SeriesName) (readings []Reading, present bool
 	}
 
 	return readings, present
+}
+
+// RecordedSeries names every series Series can read off a ride's samples, in a
+// fixed order. SeriesAheadOfPrediction is never among them: no sample carries it.
+func RecordedSeries(rows []SampleRow) []SeriesName {
+	names := []SeriesName{
+		SeriesHeartRate, SeriesCadence, SeriesSpeed, SeriesTemperature, SeriesPower, SeriesTargetPower,
+	}
+
+	return slices.DeleteFunc(names, func(name SeriesName) bool {
+		_, present := Series(rows, name)
+
+		return !present
+	})
 }
 
 // speedSeries is how fast the rider was travelling at each sample, in

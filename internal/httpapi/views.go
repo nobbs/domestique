@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"time"
 
+	activities "github.com/nobbs/domestique/internal/activity"
 	openapi "github.com/nobbs/domestique/internal/httpapi/contract"
 )
 
@@ -130,6 +131,9 @@ type activityTrackPropertyView struct {
 	// bicycle carrying no meter, indexed the same way. Its own field rather than
 	// a power field, so nothing can serve it as a measurement.
 	EstimatedPowerWatts []*float64 `json:"estimatedPowerWatts,omitempty"`
+	// AvailableSeries names the series the series endpoint would serve for this
+	// ride: empty for none, and nil, which omits it, for a ride with no line.
+	AvailableSeries []activities.SeriesName `json:"availableSeries,omitzero"`
 	// Weather is what the ride was actually ridden through, one row per step of
 	// it rather than one per coordinate: the provider answers by the hour or the
 	// quarter hour, and a ride keeps whichever step it was first given.
