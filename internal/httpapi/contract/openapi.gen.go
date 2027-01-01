@@ -1462,6 +1462,15 @@ type ActivityTrack struct {
 	Properties ActivityTrackProperties  `json:"properties"`
 }
 
+type ActivityTrackRoads struct {
+	// The world's name.
+	World string `json:"world"`
+	// One line per stretch of road, longitude first, in the coordinates of the
+	// ride's own line: moved there where MyWhoosh recorded the ride away from the
+	// rest of its world.
+	Lines [][][]float64 `json:"lines"`
+}
+
 // ActivityTrackWorld_Bounds is the world's corners in degrees, which the
 // coordinates of a ride in it fall between. Virtual coordinates: Watopia sits
 // in open ocean.
@@ -1504,6 +1513,10 @@ type ActivityTrackProperties_World struct {
 	ActivityTrackWorld
 }
 
+type ActivityTrackProperties_Roads struct {
+	ActivityTrackRoads
+}
+
 type ActivityTrackProperties struct {
 	// indoor names a ride recorded over no ground. It carries a line only where a
 	// virtual platform recorded one, whose coordinates are that world's and must
@@ -1519,6 +1532,7 @@ type ActivityTrackProperties struct {
 	// about.
 	Weather []RideWeatherStep              `json:"weather,omitempty"`
 	World   *ActivityTrackProperties_World `json:"world,omitempty"`
+	Roads   *ActivityTrackProperties_Roads `json:"roads,omitempty"`
 	// Power this service worked out from the track itself, for a bicycle carrying
 	// no meter, indexed 1:1 with the coordinates; null where no estimate was made.
 	// Deliberately not `powerWatts`: it is an estimate from a physics model over

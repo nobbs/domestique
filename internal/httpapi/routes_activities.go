@@ -398,17 +398,17 @@ func (h *Handler) GetActivityTrack(writer http.ResponseWriter, request *http.Req
 	// the world to draw it over where this service knows its map; any other
 	// gets the same no-geometry shape as a ride whose samples are not stored.
 	var (
-		world  *activityWorldView
-		indoor bool
+		world    *activityWorldView
+		platform string
 	)
 	if slices.Contains(h.indoorTypes, typeID) {
-		ridden, virtual, worldErr := h.rideWorld(request.Context(), targetID, id)
+		ridden, recordedBy, worldErr := h.rideWorld(request.Context(), targetID, id)
 		if worldErr != nil {
 			h.unavailable(writer)
 
 			return
 		}
-		if !virtual {
+		if recordedBy == "" {
 			writer.Header().Set("Content-Type", "application/geo+json")
 			h.writeJSON(writer, http.StatusOK, activityTrackView{
 				Type:       "Feature",
@@ -417,7 +417,7 @@ func (h *Handler) GetActivityTrack(writer http.ResponseWriter, request *http.Req
 
 			return
 		}
-		indoor, world = true, ridden
+		platform, world = recordedBy, ridden
 	}
 	track, trackErr := h.state.ActivityTrack(request.Context(), targetID, id)
 	if trackErr != nil {
@@ -433,39 +433,51 @@ func (h *Handler) GetActivityTrack(writer http.ResponseWriter, request *http.Req
 	}
 
 	feature := activityTrackFeature(track, recordsState, steps)
-	if indoor {
+	if platform != "" {
 		feature.Properties.State = trackStateIndoor
 		// A world is only worth naming beside a line to draw over it.
 		if feature.Geometry != nil {
 			feature.Properties.World = world
+			feature.Properties.Roads = h.rideRoads(platform, feature.Geometry.Coordinates)
 		}
 	}
 	writer.Header().Set("Content-Type", "application/geo+json")
 	h.writeJSON(writer, http.StatusOK, feature)
 }
 
-// rideWorld reports whether a virtual platform recorded one indoor ride, and the
-// world it was ridden in. view is nil for a world this service knows no map of,
-// which is every MyWhoosh one.
+// rideRoads are the roads of the MyWhoosh world a line was ridden in, or nil
+// where no world is found under it: a MyWhoosh summary names none.
+func (h *Handler) rideRoads(platform string, line [][2]float64) *activityRoadsView {
+	if platform != activities.ProviderMyWhoosh || h.virtualRoads == nil {
+		return nil
+	}
+	roads, found := h.virtualRoads(line)
+	if !found {
+		return nil
+	}
+
+	return &activityRoadsView{World: roads.World, Lines: roads.Lines}
+}
+
+// rideWorld names the virtual platform that recorded one indoor ride, empty for
+// none, and the world it was ridden in. view is nil for a world this service
+// has no artwork of, which is every MyWhoosh one.
 func (h *Handler) rideWorld(
 	ctx context.Context, targetID string, id int64,
-) (view *activityWorldView, virtual bool, err error) {
+) (view *activityWorldView, platform string, err error) {
 	provider, summary, err := h.state.ActivityProviderSummary(ctx, targetID, id)
 	if err != nil {
-		return nil, false, fmt.Errorf("reading which provider recorded a ride: %w", err)
+		return nil, "", fmt.Errorf("reading which provider recorded a ride: %w", err)
 	}
-	if provider == activities.ProviderMyWhoosh {
-		return nil, true, nil
+	if provider != activities.ProviderZwift && provider != activities.ProviderMyWhoosh {
+		return nil, "", nil
 	}
-	if provider != activities.ProviderZwift {
-		return nil, false, nil
-	}
-	if h.zwiftWorldOf == nil {
-		return nil, true, nil
+	if provider == activities.ProviderMyWhoosh || h.zwiftWorldOf == nil {
+		return nil, provider, nil
 	}
 	world, found := h.zwiftWorldOf(summary)
 	if !found {
-		return nil, true, nil
+		return nil, provider, nil
 	}
 
 	return &activityWorldView{
@@ -476,7 +488,7 @@ func (h *Handler) rideWorld(
 		},
 		MapURL:            "/v1/zwift/worlds/" + strconv.FormatInt(world.ID, 10) + "/map",
 		ImageQuarterTurns: world.ImageQuarterTurns,
-	}, true, nil
+	}, provider, nil
 }
 
 // GetActivitySeries serves one named series of one activity's samples, scoped

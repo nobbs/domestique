@@ -75,6 +75,8 @@ LABEL org.opencontainers.image.source="https://github.com/nobbs/domestique"
 COPY --from=build --chown=65532:65532 /out/domestique /usr/local/bin/domestique
 COPY --from=build --chown=65532:65532 /out/etc/domestique /etc/domestique
 COPY --from=build --chown=65532:65532 /out/var/lib/domestique /var/lib/domestique
+# The binary embeds the Bilifit project's roads, whose licence travels with them.
+COPY --from=build /src/internal/mywhoosh/roads/LICENSE /usr/share/licenses/bilifit/LICENSE
 
 USER 65532:65532
 WORKDIR /var/lib/domestique

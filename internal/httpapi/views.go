@@ -119,6 +119,8 @@ type activityTrackPropertyView struct {
 	// one this service knows the map of. Its line is a world's coordinates, not
 	// the ground's, so it is drawn over that world's artwork and nothing else.
 	World *activityWorldView `json:"world,omitempty"`
+	// Roads are those of a world without artwork, in the line's own coordinates.
+	Roads *activityRoadsView `json:"roads,omitempty"`
 	// State is why a ride carries no line, and is "stored" where it carries one.
 	State string `json:"state"`
 	// AltitudeMetres is the altitude at each coordinate, indexed 1:1 with them;
@@ -132,6 +134,12 @@ type activityTrackPropertyView struct {
 	// it rather than one per coordinate: the provider answers by the hour or the
 	// quarter hour, and a ride keeps whichever step it was first given.
 	Weather []openapi.RideWeatherStep `json:"weather,omitempty"`
+}
+
+// activityRoadsView is the roads of one virtual world, longitude first.
+type activityRoadsView struct {
+	World string         `json:"world"`
+	Lines [][][2]float64 `json:"lines"`
 }
 
 // activityWorldView names one virtual world, the box its coordinates fall in,

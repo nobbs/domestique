@@ -5,9 +5,15 @@
 
 import { IconArrowsMaximize, IconArrowsMinimize } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 import { Layer, Source } from "react-map-gl/maplibre";
 import { webUIConfigQuery } from "../../api/queries";
-import type { ActivityTrackWorld, BoundingBox, Position } from "../../api/types";
+import type {
+  ActivityTrackRoads,
+  ActivityTrackWorld,
+  BoundingBox,
+  Position,
+} from "../../api/types";
 import { Button } from "../../components/Button";
 import { CartographyProvider } from "../../components/map/CartographyContext";
 import { MapControls } from "../../components/map/MapControls";
@@ -34,6 +40,11 @@ const TRACK_MAX_ZOOM = 15;
 const BLANK_STYLE: MapStyle = { version: 8, sources: {}, layers: [] };
 
 const WORLD_ARTWORK_SOURCE_ID = "zwift-world-artwork";
+
+const WORLD_ROADS_SOURCE_ID = "virtual-world-roads";
+
+/** Quieter than the ride in either theme, on the ground colour behind it. */
+const ROAD_COLOURS = { light: "#b9b4aa", dark: "#57534c" } as const;
 
 /** The corners of an image source, in the order it wants them. */
 type Corner = [number, number];
@@ -92,6 +103,8 @@ export interface ActivityMapProps {
    * is drawn on a plain ground, never over a basemap.
    */
   virtual?: boolean;
+  /** The roads of that world, drawn beneath the ride where they are known. */
+  roads?: ActivityTrackRoads | undefined;
 }
 
 export function ActivityMap({
@@ -108,6 +121,7 @@ export function ActivityMap({
   onExpandedChange,
   world = null,
   virtual = false,
+  roads,
 }: ActivityMapProps) {
   const groundless = world !== null || virtual;
   // A ride over no ground needs no basemap, so no config read.
@@ -118,6 +132,18 @@ export function ActivityMap({
   const dark = resolvesDark(themeChoice, prefersDark);
   const basemap = config.data ? basemapFor(config.data, dark, basemapChoice) : null;
 
+  const roadLines = useMemo(
+    () =>
+      roads
+        ? {
+            type: "Feature" as const,
+            properties: {},
+            geometry: { type: "MultiLineString" as const, coordinates: roads.lines },
+          }
+        : null,
+    [roads],
+  );
+
   // The route accent picks its light-basemap colours against a world's own
   // artwork unconditionally: that art is a bright illustration regardless of
   // the reader's own theme, unlike a real basemap that actually has a dark
@@ -125,7 +151,11 @@ export function ActivityMap({
   const cartography = world
     ? { dark: false, styleUrl: BLANK_STYLE, ariaLabel: `Recorded track in ${world.name}` }
     : virtual
-      ? { dark, styleUrl: BLANK_STYLE, ariaLabel: "Recorded track in a virtual world" }
+      ? {
+          dark,
+          styleUrl: BLANK_STYLE,
+          ariaLabel: `Recorded track in ${roads?.world ?? "a virtual world"}`,
+        }
       : basemap
         ? { dark: basemap.dark, styleUrl: basemap.styleUrl, ariaLabel: "Recorded track" }
         : null;
@@ -169,6 +199,19 @@ export function ActivityMap({
             coordinates={artworkCorners(world)}
           >
             <Layer id={`${WORLD_ARTWORK_SOURCE_ID}-layer`} type="raster" />
+          </Source>
+        ) : null}
+        {roadLines ? (
+          <Source id={WORLD_ROADS_SOURCE_ID} type="geojson" data={roadLines}>
+            <Layer
+              id={`${WORLD_ROADS_SOURCE_ID}-layer`}
+              type="line"
+              layout={{ "line-cap": "round", "line-join": "round" }}
+              paint={{
+                "line-color": dark ? ROAD_COLOURS.dark : ROAD_COLOURS.light,
+                "line-width": 3,
+              }}
+            />
           </Source>
         ) : null}
         <RouteOverlay

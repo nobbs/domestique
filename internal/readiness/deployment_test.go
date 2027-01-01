@@ -31,6 +31,16 @@ func TestTheImageExposesTheReadinessPort(t *testing.T) {
 	assert.Contains(t, expose, "8080", "the served port must stay exposed")
 }
 
+// The binary embeds the Bilifit project's roads, and its licence asks to travel
+// with every copy.
+func TestTheImageCarriesTheLicenceOfTheEmbeddedRoads(t *testing.T) {
+	const licence = "internal/mywhoosh/roads/LICENSE"
+
+	assert.Contains(t, readRepositoryFile(t, licence), "MIT License")
+	assert.Contains(t, readRepositoryFile(t, "Dockerfile"),
+		"COPY --from=build /src/"+licence+" /usr/share/licenses/")
+}
+
 // Loopback only, on the file an operator starts from. A readiness probe
 // published on a public address would be the one unauthenticated endpoint on the
 // internet.

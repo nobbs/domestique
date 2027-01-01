@@ -654,6 +654,8 @@ The runtime image:
 
 - contains the binary and only the certificate roots and runtime files it
   genuinely needs;
+- carries the licence of the road data the binary embeds, at
+  `/usr/share/licenses/bilifit/LICENSE`;
 - runs as an unprivileged non-root user;
 - has a declared persistent volume for `/var/lib/domestique`, which holds the
   SQLite database and the routing segments when a planner is configured;

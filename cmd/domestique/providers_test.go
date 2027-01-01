@@ -608,6 +608,15 @@ func TestZwiftWorldOfAdaptsTheWorldTable(t *testing.T) {
 	assert.False(t, found, "a world the table does not name")
 }
 
+func TestVirtualRoadsAdaptsTheRoadFinder(t *testing.T) {
+	t.Parallel()
+
+	roads, err := mywhoosh.NewRoads()
+	require.NoError(t, err)
+	_, found := virtualRoads(roads)([][2]float64{{0, 0}, {0, 0.001}})
+	assert.False(t, found, "a ride too short to place")
+}
+
 func writeTestJSON(t *testing.T, writer http.ResponseWriter, body any) {
 	t.Helper()
 	writer.Header().Set("Content-Type", "application/json")

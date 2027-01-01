@@ -611,6 +611,16 @@ type ZwiftWorld struct {
 // the world is one this service knows. The composition root supplies it.
 type ZwiftWorldOf func(summary []byte) (ZwiftWorld, bool)
 
+// WorldRoads are the roads of one virtual world, longitude first, in the frame of
+// the line they were asked for.
+type WorldRoads struct {
+	World string
+	Lines [][][2]float64
+}
+
+// VirtualRoads finds the roads of the world a MyWhoosh line was ridden in.
+type VirtualRoads func(line [][2]float64) (WorldRoads, bool)
+
 // ZwiftWorldMaps serves Zwift's published world map artwork from this origin,
 // so the browser never reaches a CDN that would refuse it anyway. Satisfied by
 // internal/zwift's relay.

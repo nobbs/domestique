@@ -919,6 +919,42 @@ func TestGetActivityTrackServesNoWorldForAnUnknownOne(t *testing.T) {
 	}
 }
 
+// A MyWhoosh ride names no world, so its roads are found under its line; the
+// finder is asked about no other ride.
+func TestGetActivityTrackServesTheRoadsUnderAMyWhooshRide(t *testing.T) {
+	t.Parallel()
+
+	roads := WorldRoads{World: "Arabia", Lines: [][][2]float64{{{8.1, 49.1}, {8.2, 49.2}}}}
+	for name, expected := range map[string]struct {
+		want     *activityRoadsView
+		provider string
+		found    bool
+	}{
+		"MyWhoosh":          {&activityRoadsView{World: roads.World, Lines: roads.Lines}, activities.ProviderMyWhoosh, true},
+		"MyWhoosh, no fit":  {nil, activities.ProviderMyWhoosh, false},
+		"Zwift, no artwork": {nil, activities.ProviderZwift, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			state := trackState("rider-a")
+			state.recordsStateTypes = map[string]int{"rider-a/1": 68}
+			state.providerSummaries = map[string]fakeProviderSummary{"rider-a/1": {provider: expected.provider, summary: []byte(`{}`)}}
+			handler := activityHandler(t, state, nonAdminSessions("rider-a"))
+			handler.indoorTypes = []int{68}
+			handler.virtualRoads = func(line [][2]float64) (WorldRoads, bool) {
+				assert.Len(t, line, len(state.tracks["rider-a/1"]))
+
+				return roads, expected.found
+			}
+
+			code, view := getTrack(t, handler, "/v1/activities/1/track")
+			require.Equal(t, http.StatusOK, code)
+			require.NotNil(t, view.Geometry)
+			assert.Equal(t, expected.want, view.Properties.Roads)
+		})
+	}
+}
+
 // A store that cannot say which provider recorded the ride is a failure, not a
 // ride without a world.
 func TestGetActivityTrackReportsAFailedWorldRead(t *testing.T) {

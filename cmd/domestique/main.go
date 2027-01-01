@@ -209,6 +209,10 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("creating the Zwift client: %w", err)
 	}
+	myWhooshRoads, err := mywhoosh.NewRoads()
+	if err != nil {
+		return fmt.Errorf("loading the MyWhoosh roads: %w", err)
+	}
 	// The world map relay reads Zwift's CDN rather than its API, so it is a
 	// client of its own.
 	zwiftWorldMaps, err := zwift.NewWorldMaps(&zwift.WorldMapOptions{})
@@ -315,6 +319,7 @@ func run(ctx context.Context) error {
 			IndoorTypes:      wahoo.IndoorWorkoutTypes(),
 			ZwiftWorldMaps:   zwiftWorldMaps,
 			ZwiftWorldOf:     zwiftWorldOf,
+			VirtualRoads:     virtualRoads(myWhooshRoads),
 			BuildRevision:    buildInfo.Revision,
 			BuildImageDigest: buildInfo.ImageDigest,
 			Sessions:         sessions,

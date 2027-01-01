@@ -877,6 +877,15 @@ func zwiftWorldOf(summary []byte) (httpapi.ZwiftWorld, bool) {
 	}, true
 }
 
+// virtualRoads adapts the MyWhoosh adapter's road finder to the HTTP surface.
+func virtualRoads(roads *mywhoosh.Roads) httpapi.VirtualRoads {
+	return func(line [][2]float64) (httpapi.WorldRoads, bool) {
+		under, found := roads.Under(line)
+
+		return httpapi.WorldRoads(under), found
+	}
+}
+
 // SignIn signs in with a rider's own credentials and resolves their player id,
 // the handle every listing request addresses them by. The grant lives in the
 // reader for the length of one poll and reaches no store.

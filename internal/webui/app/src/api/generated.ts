@@ -629,6 +629,17 @@ export interface ActivityTrackWorld {
   imageQuarterTurns: number;
 }
 
+export interface ActivityTrackRoads {
+  /** The world's name. */
+  world: string;
+  /**
+   * One line per stretch of road, longitude first, in the coordinates of the ride's own line: moved there where MyWhoosh recorded the ride away from the rest of its world.
+   * @items.items.minItems 2
+   * @items.items.maxItems 2
+   */
+  lines: number[][][];
+}
+
 export interface ActivityTrackProperties {
   /** indoor names a ride recorded over no ground. It carries a line only where a virtual platform recorded one, whose coordinates are that world's and must never be drawn over a basemap. */
   state: ActivityTrackPropertiesState;
@@ -638,6 +649,8 @@ export interface ActivityTrackProperties {
   weather?: RideWeatherStep[];
   /** The virtual world an indoor ride was ridden in, present only for a ride whose world this service knows the map of. Such a ride keeps `state: indoor` — it was ridden over no ground — but carries its line, which is drawn over the world's own artwork and never over a basemap. */
   world?: ActivityTrackWorld;
+  /** The roads of the world a MyWhoosh ride was ridden in, drawn beneath its line in place of a map. Present only where the line itself fits one world whose roads this service holds. */
+  roads?: ActivityTrackRoads;
   /** Power this service worked out from the track itself, for a bicycle carrying no meter, indexed 1:1 with the coordinates; null where no estimate was made. Deliberately not `powerWatts`: it is an estimate from a physics model over position, altitude and time, never a measurement, and nothing may present it as one. Omitted entirely for a ride that carries real power, one with no usable track, and one whose rider has not entered both their own mass and their bicycle's mass. */
   estimatedPowerWatts?: (number | null)[];
 }

@@ -5436,6 +5436,31 @@ components:
             - type: 'null'
         properties:
           $ref: '#/components/schemas/ActivityTrackProperties'
+    ActivityTrackRoads:
+      type: object
+      additionalProperties: false
+      required:
+        - world
+        - lines
+      properties:
+        world:
+          type: string
+          description: The world's name.
+        lines:
+          type: array
+          description: >-
+            One line per stretch of road, longitude first, in the coordinates of
+            the ride's own line: moved there where MyWhoosh recorded the ride
+            away from the rest of its world.
+          items:
+            type: array
+            items:
+              type: array
+              minItems: 2
+              maxItems: 2
+              items:
+                type: number
+                format: double
     ActivityTrackWorld:
       type: object
       additionalProperties: false
@@ -5536,6 +5561,12 @@ components:
             line, which is drawn over the world's own artwork and never over a
             basemap.
           $ref: '#/components/schemas/ActivityTrackWorld'
+        roads:
+          description: >-
+            The roads of the world a MyWhoosh ride was ridden in, drawn beneath
+            its line in place of a map. Present only where the line itself fits
+            one world whose roads this service holds.
+          $ref: '#/components/schemas/ActivityTrackRoads'
         estimatedPowerWatts:
           description: >-
             Power this service worked out from the track itself, for a bicycle
