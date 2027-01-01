@@ -22,7 +22,7 @@ const (
 	// model is the one this service's browser bundle ever asks for. Fixed here
 	// rather than taken from a caller, so the object key this package builds
 	// can never be pointed at another path in the bucket.
-	model = "dwd_icon_d2"
+	model = "dwd_icon_d2_native"
 
 	// validStampFormat has no zone suffix: the bucket's own filenames drop it,
 	// keeping only the two digits of the minute (always "00" in practice).

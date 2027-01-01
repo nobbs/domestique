@@ -362,16 +362,19 @@ build artefact. A second style may be configured for a dark system colour scheme
 must be on **its own basemap's** origin.
 
 The map's own weather overlays — wind, temperature, rain, cloud — are the one
-exception to "only what the operator configured names an origin," and are not
-an exception to "the browser never reaches a third party directly." Their data
-is Open-Meteo's spatial forecast files, relayed byte-for-byte through this
+exception to "only what the operator configured names an origin," and are not an
+exception to "the browser never reaches a third party directly." Their data is
+Open-Meteo's spatial forecast files, relayed byte-for-byte through this
 service's own `/v1/weather-grid/*` routes rather than fetched by the browser
-from Open-Meteo's bucket. The browser's own reader still decodes those bytes
-with a WebAssembly module, so the policy grants `'wasm-unsafe-eval'` — fixed,
-not following an operator's configuration, because it names no origin at all,
-only what the page's own bundle may run. The manifest those routes relay may
-be answered from a copy fetched within the last minute, shared across every
-rider.
+from Open-Meteo's bucket. The files hold DWD's ICON-D2 on the model's own
+triangular grid; a table in the page's own bundle names the nearest cell for
+each point of the regular grid the overlays draw, and a file with another number
+of cells is refused rather than drawn in the wrong place. The browser's own
+reader still decodes those bytes with a WebAssembly module, so the policy grants
+`'wasm-unsafe-eval'` — fixed, not following an operator's configuration, because
+it names no origin at all, only what the page's own bundle may run. The manifest
+those routes relay may be answered from a copy fetched within the last minute,
+shared across every rider.
 
 The reader's pick is remembered in the browser's own storage, under one key
 holding the chosen basemap's name and nothing else. It is never sent anywhere:

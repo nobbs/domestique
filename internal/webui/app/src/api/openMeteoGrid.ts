@@ -21,16 +21,15 @@ import {
   getWeatherGridLatest,
   type WeatherGridManifest,
 } from "./generated";
+import { GRID, gridCells, MODEL_CELLS } from "./iconD2Grid";
 import { unwrap } from "./request";
 
-// From the layer package's domain table; the .om file carries no georeference.
-const GRID = { lonMin: -3.94, latMin: 43.18, dx: 0.02, dy: 0.02, nx: 1215, ny: 746 } as const;
-/** Slices are cut on the file's 32-cell chunks, so a small pan re-reads nothing. */
-const CHUNK = 32;
+/** Slices are cut on 32-point steps, so a small pan keeps the same one. */
+const STEP = 32;
 /**
- * Reads go through aligned blocks rather than one range per chunk row: a
- * variable is under half a megabyte for the whole domain, and a plain range
- * backend spends twenty seconds on a hundred sequential requests for it.
+ * Reads go through aligned blocks rather than one range per chunk: a variable
+ * is under half a megabyte for the whole domain, and a plain range backend
+ * spends twenty seconds on hundreds of sequential requests for it.
  */
 const BLOCK_BYTES = 256 * 1024;
 const BLOCKS_HELD = 64;
@@ -106,12 +105,12 @@ export function nearestValidTime(first: string, rest: readonly string[], at: Dat
   );
 }
 
-/** The slice of the model grid covering `bbox`, aligned to chunk edges. */
+/** The slice of the grid covering `bbox`, aligned to `STEP`. */
 export function gridWindow(bbox: Bbox): { x0: number; x1: number; y0: number; y1: number } {
   const down = (value: number, max: number) =>
-    Math.min(Math.max(Math.floor(value / CHUNK) * CHUNK, 0), max);
+    Math.min(Math.max(Math.floor(value / STEP) * STEP, 0), max);
   const up = (value: number, max: number) =>
-    Math.min(Math.max(Math.ceil(value / CHUNK) * CHUNK, 0), max);
+    Math.min(Math.max(Math.ceil(value / STEP) * STEP, 0), max);
 
   return {
     x0: down((bbox[0] - GRID.lonMin) / GRID.dx, GRID.nx),
@@ -121,26 +120,45 @@ export function gridWindow(bbox: Bbox): { x0: number; x1: number; y0: number; y1
   };
 }
 
-async function readSlice(
-  root: OmFileReader,
-  name: string,
-  window: ReturnType<typeof gridWindow>,
-): Promise<Float32Array> {
+/** One variable over the whole model, in its own cell order: a map view is no contiguous run of it. */
+async function readCells(root: OmFileReader, name: string): Promise<Float32Array> {
   const variable = await root.getChildByName(name);
   if (!variable) {
     throw new Error(`${name} missing from the model`);
   }
   try {
+    const [rows, cells] = variable.getDimensions();
+    if (rows !== 1 || cells !== MODEL_CELLS) {
+      throw new Error(`${name} is not on the grid this reader knows`);
+    }
+
     return await variable.read({
       type: OmDataType.FloatArray,
       ranges: [
-        { start: window.y0, end: window.y1 },
-        { start: window.x0, end: window.x1 },
+        { start: 0, end: 1 },
+        { start: 0, end: MODEL_CELLS },
       ],
     });
   } finally {
     variable.dispose();
   }
+}
+
+/** The window's values, each from the model cell nearest it; NaN outside the model. */
+function toGrid(
+  values: Float32Array,
+  cells: Int32Array,
+  window: ReturnType<typeof gridWindow>,
+): Float32Array {
+  const nx = window.x1 - window.x0;
+  const grid = new Float32Array(nx * (window.y1 - window.y0));
+  for (let at = 0; at < grid.length; at++) {
+    const row = window.y0 + Math.floor(at / nx);
+    const cell = cells[row * GRID.nx + window.x0 + (at % nx)] ?? -1;
+    grid[at] = values[cell] ?? Number.NaN;
+  }
+
+  return grid;
 }
 
 /** The named variables for the valid hour nearest `at`, over `bbox`; null when the bbox misses the model. */
@@ -153,7 +171,7 @@ async function readSlices(
   if (window.x1 <= window.x0 || window.y1 <= window.y0) {
     return null;
   }
-  const latest = await fetchLatest();
+  const [latest, cells] = await Promise.all([fetchLatest(), gridCells()]);
   const [firstValidTime, ...restValidTimes] = latest.valid_times;
   if (!firstValidTime) {
     throw new Error("the model's latest.json has no valid times");
@@ -163,7 +181,7 @@ async function readSlices(
     nearestValidTime(firstValidTime, restValidTimes, at),
   );
   const values = await backends.withReader(url, blocks, (root) =>
-    Promise.all(names.map((name) => readSlice(root, name, window))),
+    Promise.all(names.map(async (name) => toGrid(await readCells(root, name), cells, window))),
   );
 
   return {
