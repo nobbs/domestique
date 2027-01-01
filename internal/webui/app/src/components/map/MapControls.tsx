@@ -11,7 +11,7 @@
  */
 
 import { IconCurrentLocation, IconMinus, IconPlus } from "@tabler/icons-react";
-import { type ReactNode, useState } from "react";
+import { type MouseEvent, type ReactNode, useState } from "react";
 import { Marker, useMap } from "react-map-gl/maplibre";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { LOCATION_ZOOM } from "../../lib/startupLocation";
@@ -31,17 +31,22 @@ export function MapControls({
   const [location, setLocation] = useState<{ longitude: number; latitude: number } | null>(null);
   const geolocationAvailable = typeof navigator !== "undefined" && "geolocation" in navigator;
 
-  const locate = () => {
+  // A press is the reader moving the map as much as a drag is, so each move says
+  // which event it answers, as MapLibre's own gestures do.
+  const locate = (event: MouseEvent) => {
     if (!geolocationAvailable || !map) {
       return;
     }
 
     navigator.geolocation.getCurrentPosition(({ coords }) => {
       setLocation({ longitude: coords.longitude, latitude: coords.latitude });
-      map.flyTo({
-        center: [coords.longitude, coords.latitude],
-        zoom: Math.max(map.getZoom(), LOCATION_ZOOM),
-      });
+      map.flyTo(
+        {
+          center: [coords.longitude, coords.latitude],
+          zoom: Math.max(map.getZoom(), LOCATION_ZOOM),
+        },
+        { originalEvent: event.nativeEvent },
+      );
     });
   };
 
@@ -85,7 +90,7 @@ export function MapControls({
           <Button
             variant="ghost"
             icon={<IconPlus stroke={2} />}
-            onClick={() => map?.zoomIn()}
+            onClick={(event) => map?.zoomIn({}, { originalEvent: event.nativeEvent })}
             disabled={!map}
             aria-label="Zoom in"
             title="Zoom in"
@@ -93,7 +98,7 @@ export function MapControls({
           <Button
             variant="ghost"
             icon={<IconMinus stroke={2} />}
-            onClick={() => map?.zoomOut()}
+            onClick={(event) => map?.zoomOut({}, { originalEvent: event.nativeEvent })}
             disabled={!map}
             aria-label="Zoom out"
             title="Zoom out"

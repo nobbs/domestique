@@ -109,4 +109,17 @@ test.describe("on a narrow viewport", () => {
     const content = page.locator('[data-slot="drawer-content"]');
     expect(await content.evaluate((node) => getComputedStyle(node).userSelect)).toBe("none");
   });
+
+  test("every admin tab fits, and the open one shows its name", async ({ offlinePage: page }) => {
+    await page.goto("/admin/tokens");
+    const tabs = page.getByRole("tablist", { name: "Admin sections" }).getByRole("tab");
+    await expect(tabs).toHaveCount(6);
+    for (const tab of await tabs.all()) {
+      await expect(tab).toBeInViewport({ ratio: 1 });
+    }
+    const width = async (name: string) =>
+      (await page.getByRole("tab", { name }).boundingBox())?.width ?? 0;
+    expect(await width("API tokens")).toBeGreaterThan(80);
+    expect(await width("Tasks")).toBeLessThan(50);
+  });
 });

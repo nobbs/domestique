@@ -47,7 +47,10 @@ describe("CompassButton", () => {
 
     await userEvent.click(button);
 
-    expect(map.easeTo).toHaveBeenCalledWith({ bearing: 0, pitch: 0, duration: 600 });
+    expect(map.easeTo).toHaveBeenCalledWith(
+      { bearing: 0, pitch: 0, duration: 600 },
+      { originalEvent: expect.any(MouseEvent) },
+    );
   });
 
   it("flattens the ring as the camera tilts", () => {

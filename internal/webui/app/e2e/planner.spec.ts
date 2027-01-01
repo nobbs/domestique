@@ -103,3 +103,32 @@ test("a plan is drawn, reshaped and read on the map", async ({ offlinePage: page
       .toBeGreaterThan(2_500);
   });
 });
+
+test.describe("without a location", () => {
+  test.use({ permissions: [] });
+
+  test("a view chosen with the zoom button survives folding the elevation panel", async ({
+    offlinePage: page,
+  }) => {
+    await page.route("**/v1/settings", async (route) => {
+      const response = await route.fetch();
+      const settings = await response.json();
+      settings.surface.regions = ["europe/germany/baden-wuerttemberg"];
+      await route.fulfill({ response, json: settings });
+    });
+    const scale = page.locator(".maplibregl-ctrl-scale");
+    await page.goto("/plan");
+    // The region fills the map, where a world map's scale reads thousands.
+    await expect(scale).toHaveText("30 km");
+    await settleMap(page);
+
+    await page.getByRole("button", { name: "Zoom in" }).click();
+    await expect(scale).not.toHaveText("30 km");
+    await settleMap(page);
+    const chosen = await scale.innerText();
+
+    await page.getByRole("button", { name: "Hide the route detail" }).click();
+    await settleMap(page);
+    await expect(scale).toHaveText(chosen);
+  });
+});

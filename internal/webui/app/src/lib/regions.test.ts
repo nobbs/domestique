@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { insideRegions, outsideShape } from "./regions";
+import { insideRegions, outsideShape, regionsBox } from "./regions";
 
 const square = (west: number, south: number, east: number, north: number) => [
   [west, south],
@@ -48,5 +48,20 @@ describe("outsideShape", () => {
   it("covers the whole world where no region has a border", () => {
     expect(outsideShape([])?.border).toEqual([]);
     expect(outsideShape([])?.area).toHaveLength(1);
+  });
+});
+
+describe("regionsBox", () => {
+  it("holds every polygon of every region", () => {
+    expect(
+      regionsBox([
+        { region: "a", polygons: [[square(5, 40, 10, 50)], [square(12, 41, 13, 42)]] },
+        { region: "b", polygons: [[square(-2, 45, 1, 55)]] },
+      ]),
+    ).toEqual([-2, 40, 13, 55]);
+  });
+
+  it("is null where no region has a border", () => {
+    expect(regionsBox([])).toBeNull();
   });
 });

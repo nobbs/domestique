@@ -2477,6 +2477,34 @@ describe("the enabled regions", () => {
     },
   });
 
+  it("frames a blank draft until the rider's own position arrives", async () => {
+    let found: (position: { coords: { latitude: number; longitude: number } }) => void = () => {};
+    vi.stubGlobal("navigator", {
+      geolocation: {
+        getCurrentPosition: (answer: typeof found) => {
+          found = answer;
+        },
+      },
+    });
+    const viewport = () => screen.getByTestId("plan-viewport");
+    try {
+      const { unmount } = renderPage("/plan", {}, regions);
+      expect(viewport()).toHaveTextContent("[7.5,48.5,8.5,49.5]");
+
+      act(() => found({ coords: { latitude: 49, longitude: 8 } }));
+      expect(viewport()).toHaveTextContent("[7.99,48.99,8.01,49.01]");
+
+      // A position answered once the map has been moved leaves it alone.
+      unmount();
+      renderPage("/plan", {}, regions);
+      fireEvent.click(screen.getByRole("button", { name: "Pan map" }));
+      act(() => found({ coords: { latitude: 49, longitude: 8 } }));
+      expect(viewport()).toHaveTextContent("[7.5,48.5,8.5,49.5]");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("greys out the map outside them, and nothing while none is chosen", () => {
     const { unmount } = renderPage("/plan", {}, regions);
     const shade = () =>

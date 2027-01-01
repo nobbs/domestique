@@ -38,9 +38,9 @@ function cadenceLabel(task: Task): string {
   return task.scheduled ? formatCadence(task.intervalSeconds) : "On demand";
 }
 
-/** Absent both while the task's own scheduled run is under way and for a task nothing schedules. */
+/** Absent while the task's own scheduled run is under way, and for a task nothing schedules or whose switch is off. */
 function nextDueLabel(task: Task): string {
-  return task.nextRunAt ? formatTimestamp(task.nextRunAt) : "—";
+  return task.enabled && task.nextRunAt ? formatTimestamp(task.nextRunAt) : "—";
 }
 
 function errorMessage(error: unknown, fallback: string): string {

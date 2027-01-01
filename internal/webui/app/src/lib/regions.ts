@@ -1,7 +1,7 @@
 /** The enabled regions as the planner's map needs them: what lies outside, and whether a point does. */
 
 import polygonClipping from "polygon-clipping";
-import type { RegionBorder } from "../api/types";
+import type { BoundingBox, RegionBorder } from "../api/types";
 
 type Pair = [number, number];
 type MultiPolygon = Pair[][][];
@@ -58,4 +58,21 @@ export function outsideShape(borders: RegionBorder[]): OutsideShape | null {
   } catch {
     return null;
   }
+}
+
+/** The box around all of the regions, or null where none has a border. */
+export function regionsBox(borders: RegionBorder[]): BoundingBox | null {
+  // A polygon's first ring is its outline; the later ones are holes inside it.
+  const outline = borders.flatMap(({ polygons }) => polygons.flatMap(([ring = []]) => ring));
+  if (outline.length === 0) {
+    return null;
+  }
+  const box: BoundingBox = [180, 90, -180, -90];
+  for (const [longitude = 0, latitude = 0] of outline) {
+    box[0] = Math.min(box[0], longitude);
+    box[1] = Math.min(box[1], latitude);
+    box[2] = Math.max(box[2], longitude);
+    box[3] = Math.max(box[3], latitude);
+  }
+  return box;
 }
