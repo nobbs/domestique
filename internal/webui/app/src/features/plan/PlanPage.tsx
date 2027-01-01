@@ -42,6 +42,7 @@ import type {
   BoundingBox,
   Plan,
   PlanRoutePreview,
+  PlanTurn,
   PlanWindow,
   Position,
   SnappedPlace,
@@ -59,7 +60,7 @@ import { ButtonGroup } from "../../components/ui/button-group";
 import { basemapFor, useBasemapChoice, usePrefersDarkScheme } from "../../lib/basemap";
 import { ROUTE_MAX_ZOOM } from "../../lib/cartography";
 import { formatAscent, formatDistance, formatDuration } from "../../lib/format";
-import { useNarrowViewport } from "../../lib/mediaQuery";
+import { useLowViewport, useNarrowViewport } from "../../lib/mediaQuery";
 import { groundSegments, steepnessEntries, surfaceEntries } from "../../lib/mix";
 import {
   buildProfile,
@@ -118,6 +119,7 @@ import {
 } from "./RouteProgress";
 import { provisionalLegs, RouteTransition, routedLegs, samePlace } from "./RouteTransition";
 import { TraceFinished, type TracePause, TraceStatus } from "./TraceStatus";
+import { TurnCamera, TurnCard, TurnsOnMap } from "./TurnPreview";
 
 function positions(preview: PlanRoutePreview | null): Position[] {
   return (preview?.geometry.coordinates ?? []).flatMap(([longitude, latitude, elevation]) => {
@@ -188,6 +190,14 @@ interface PreviewError {
   message: string;
   outside: boolean;
 }
+
+/** Where a shown turn stands from the map's centre, in pixels, clear of its card. */
+const TURN_OFFSET: Record<"cardBelow" | "cardAbove", [number, number]> = {
+  cardBelow: [0, -40],
+  cardAbove: [0, 80],
+};
+
+const NO_TURNS: readonly PlanTurn[] = [];
 
 /** How long a trace waits between routing rounds. */
 const TRACE_ROUND_MS = 1000;
@@ -809,6 +819,14 @@ export function PlanPage() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [activeMetres, setActiveMetres] = useState<number | null>(null);
   const [dockOpen, setDockOpen] = useState(true);
+  const [turnsOpen, setTurnsOpen] = useState(false);
+  const [selectedTurn, setSelectedTurn] = useState<number | null>(null);
+  // Counts the turns left again, each of which frames the whole plan.
+  const [turnsLeft, setTurnsLeft] = useState(0);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawerTrigger = useRef<HTMLButtonElement>(null);
+  const turnCard = useRef<HTMLElement>(null);
+  const turnRow = useRef<HTMLElement>(null);
   const [avoidArmed, setAvoidArmed] = useState(false);
   const [focusId, setFocusId] = useState<number | null>(null);
   const [hiddenRun, setHiddenRun] = useState<HiddenRun | null>(null);
@@ -854,6 +872,7 @@ export function PlanPage() {
   useEscapeKey(avoidArmed, () => setAvoidArmed(false));
   // Below the breakpoint the strip lives in the Drawer, so it never resizes the map.
   const narrow = useNarrowViewport();
+  const low = useLowViewport();
   const [savedPlan, setSavedPlan] = useState<Plan | null>(null);
   const { mutate: previewRoute } = usePreviewPlanRoute();
   const loaded = useRef<string | null>(null);
@@ -908,6 +927,10 @@ export function PlanPage() {
       next.profile !== state.profile
     ) {
       setTraceSummary(null);
+      // The turn at that place in the list may be another one now.
+      closeTurn();
+    } else if (!next.cues) {
+      closeTurn();
     }
     dispatch(action);
   };
@@ -966,6 +989,8 @@ export function PlanPage() {
     setActiveMetres(null);
     setFocusId(null);
     setHiddenRun(null);
+    setTurnsOpen(false);
+    setSelectedTurn(null);
     setRoutedFor(null);
     setMorphing(false);
   }, [copySeed, planId, handedError]);
@@ -1092,6 +1117,11 @@ export function PlanPage() {
   }, [tracePause]);
 
   const line = useMemo(() => positions(preview), [preview]);
+  // A plan still routed as it was saved shows its stored turns, which are the ones in its course.
+  const asSaved = loadedPlan !== undefined && sameRouting(state, loadedPlan);
+  const turns = (asSaved ? loadedPlan.turns : preview?.turns) ?? NO_TURNS;
+  const turnsShown = turnsOpen && state.cues && turns.length > 0;
+  const shownTurn = turnsShown && selectedTurn !== null ? turns[selectedTurn] : undefined;
   // Once per routed line, not per redraw: the layer remounts on every settle.
   const strayed = useMemo(
     () => (copiedRoute ? deviationStretches(copiedRoute, line) : []),
@@ -1321,6 +1351,28 @@ export function PlanPage() {
     });
     setFocusId(state.nextWaypointID);
   };
+  const turnCardOpen = shownTurn !== undefined && !tracing;
+  const selectTurn = (index: number, row?: HTMLElement) => {
+    if (row) {
+      turnRow.current = row;
+    }
+    setSelectedTurn(index);
+    setActiveMetres(turns[index]?.distanceMetres ?? null);
+    cameraTaken.current = true;
+    setDrawerOpen(false);
+  };
+  const closeTurn = () => {
+    if (shownTurn) {
+      if (turnCard.current?.contains(document.activeElement)) {
+        // A phone's list went with its Drawer, which leaves the control that opens it.
+        (turnRow.current?.isConnected ? turnRow.current : drawerTrigger.current)?.focus();
+      }
+      setSelectedTurn(null);
+      setActiveMetres(null);
+      setTurnsLeft((left) => left + 1);
+    }
+  };
+  useEscapeKey(turnCardOpen, closeTurn);
   const progress = useRouteProgress(outdated && !tracing, change);
   const stale = progress?.phase === "updating";
   const saving = create.isPending || replace.isPending;
@@ -1357,6 +1409,10 @@ export function PlanPage() {
     <Layout
       drawerLabel="Plan a route"
       drawerTitle="Route planner"
+      drawerOpen={drawerOpen}
+      onDrawerOpenChange={setDrawerOpen}
+      drawerFinalFocus={() => turnCard.current ?? true}
+      drawerTriggerRef={drawerTrigger}
       workspaceLabel="Route planner controls"
       workspace="sidebar"
       map={
@@ -1425,13 +1481,16 @@ export function PlanPage() {
                   </>
                 }
                 cursor={
-                  locked || (state.waypoints.length === MAX_PLAN_WAYPOINTS && !avoidArmed)
+                  locked ||
+                  (turnCardOpen && !avoidArmed) ||
+                  (state.waypoints.length === MAX_PLAN_WAYPOINTS && !avoidArmed)
                     ? ""
                     : "crosshair"
                 }
                 onMouseDown={(event) => {
                   if (
                     locked ||
+                    turnCardOpen ||
                     avoidArmed ||
                     state.waypoints.length >= MAX_PLAN_WAYPOINTS ||
                     event.originalEvent.button !== 0 ||
@@ -1462,7 +1521,8 @@ export function PlanPage() {
                 }}
                 onClick={(event) => {
                   setPressed(null);
-                  if (locked || onMarker(event.originalEvent)) {
+                  // With a turn's card open, a press on the map is a look around.
+                  if (locked || (turnCardOpen && !avoidArmed) || onMarker(event.originalEvent)) {
                     return;
                   }
                   const point = unwrapped({
@@ -1515,7 +1575,8 @@ export function PlanPage() {
                     }
                     profile={profile}
                     activeProfile={profile}
-                    activeMetres={activeMetres}
+                    // The chosen turn has its own mark there, which the position's would cover.
+                    activeMetres={activeMetres === shownTurn?.distanceMetres ? null : activeMetres}
                     onActiveChange={setActiveMetres}
                     showTerminals={false}
                   />
@@ -1542,6 +1603,15 @@ export function PlanPage() {
                     routedFor={routedFor}
                   />
                 ) : null}
+                {turnsShown && settled ? (
+                  <TurnsOnMap line={line} turns={turns} shown={shownTurn} />
+                ) : null}
+                <TurnCamera
+                  line={line}
+                  turn={settled ? shownTurn : undefined}
+                  left={turnsLeft}
+                  offset={narrow || low ? TURN_OFFSET.cardBelow : TURN_OFFSET.cardAbove}
+                />
                 <AvoidAreasLayer
                   areas={shownAvoid.map((area) =>
                     area.id === resizing?.id
@@ -1669,6 +1739,29 @@ export function PlanPage() {
               </MapWidget>
             </CartographyProvider>
           ) : null}
+          {turnCardOpen && selectedTurn !== null ? (
+            <div
+              className={cn(
+                "absolute z-20",
+                low
+                  ? "bottom-[calc(0.75rem+env(safe-area-inset-bottom))] w-96"
+                  : narrow
+                    ? "right-[calc(0.75rem+env(safe-area-inset-right))] bottom-[calc(4rem+env(safe-area-inset-bottom))]"
+                    : "-translate-x-1/2 top-16 left-1/2 w-[26rem] max-w-[calc(100%-7.5rem)]",
+                // Beside the foot bar on a phone, and short of the map's controls in a slim window.
+                low && (narrow ? "max-w-[calc(100%-10rem)]" : "left-3 max-w-[calc(100%-1.5rem)]"),
+                narrow && "left-[calc(0.75rem+env(safe-area-inset-left))]",
+              )}
+            >
+              <TurnCard
+                ref={turnCard}
+                turns={turns}
+                index={selectedTurn}
+                onSelect={selectTurn}
+                onClose={closeTurn}
+              />
+            </div>
+          ) : null}
           {tracing ? (
             <TraceStatus
               phase={tracePhase}
@@ -1688,10 +1781,11 @@ export function PlanPage() {
           {traceSummary && !tracing ? (
             <TraceFinished summary={traceSummary} onDismiss={() => setTraceSummary(null)} />
           ) : null}
-          {progress && engineBusy === null && previewError === null ? (
+          {/* They share the card's place, so they wait for it to close. */}
+          {progress && !turnCardOpen && engineBusy === null && previewError === null ? (
             <RouteProgressBar progress={progress} profile={state.profile} />
           ) : null}
-          {engineBusy ? (
+          {engineBusy && !turnCardOpen ? (
             <EngineBusy {...engineBusy} onRetry={() => setPreviewRetry((retry) => retry + 1)} />
           ) : null}
           {previewError && !previewError.outside && tracePause !== "busy" ? (
@@ -1706,16 +1800,19 @@ export function PlanPage() {
         </div>
       }
       dock={
-        <PlannerDock
-          open={dockOpen}
-          onOpenChange={setDockOpen}
-          stale={stale}
-          preview={preview}
-          profile={profile}
-          line={line}
-          activeMetres={activeMetres}
-          onActiveChange={setActiveMetres}
-        />
+        // On a low screen the strip leaves no room for a turn and its card.
+        turnCardOpen && low && !narrow ? undefined : (
+          <PlannerDock
+            open={dockOpen}
+            onOpenChange={setDockOpen}
+            stale={stale}
+            preview={preview}
+            profile={profile}
+            line={line}
+            activeMetres={activeMetres}
+            onActiveChange={setActiveMetres}
+          />
+        )
       }
     >
       <PlannerSidebar
@@ -1732,7 +1829,15 @@ export function PlanPage() {
         focusId={focusId}
         routedFor={routedFor}
         stale={stale}
-        {...(loadedPlan?.turnCount === undefined ? {} : { turnCount: loadedPlan.turnCount })}
+        turns={turns}
+        turnsOpen={turnsShown}
+        turnsStale={outdated && !asSaved}
+        onTurnsOpenChange={(open) => {
+          closeTurn();
+          setTurnsOpen(open);
+        }}
+        selectedTurn={selectedTurn}
+        onSelectTurn={selectTurn}
         onSave={(published) => void save(published)}
         onDelete={() => void deletePlan()}
         onHighlight={setHiddenRun}

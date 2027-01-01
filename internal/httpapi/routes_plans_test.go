@@ -301,6 +301,49 @@ func TestPreviewPlanRouteReturnsGeometryDistanceAndAscent(t *testing.T) {
 	assert.InDelta(t, elevationMetres, body.Geometry.Coordinates[1][2], 0)
 }
 
+// Both answers word and place a turn through the one function they are given,
+// which is the encoder's own in a running service.
+func TestPlanAnswersCarryTheTurnsTheirCourseWould(t *testing.T) {
+	t.Parallel()
+	line := []route.Point{{Longitude: 8, Latitude: 49}, {Longitude: 8.1, Latitude: 49.1}}
+	cues := []route.Cue{{Turn: route.TurnLeft, Name: "Mill Lane", Metres: 11}}
+	plans := &fakePlans{
+		measured:  plan.Measured{Geometry: line, Turns: cues, DistanceMetres: 12},
+		stored:    plan.Plan{ID: 7, Name: "Loop", Profile: plan.Trekking, Geometry: line, Turns: cues, Version: 1},
+		hasStored: true,
+	}
+	handler := plansHandler(t, newFakeSessions(), plans)
+	requests := map[string]*http.Request{
+		"preview": planRequest(http.MethodPost, planRoutePath, validPlanRouteBody, ""),
+		"plan":    planRequest(http.MethodGet, "/v1/plans/7", "", ""),
+	}
+	answered := func(name string) []openapi.PlanTurn {
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, requests[name].Clone(t.Context()))
+		require.Equal(t, http.StatusOK, response.Code, response.Body.String())
+		var body struct {
+			Turns []openapi.PlanTurn `json:"turns"`
+		}
+		require.NoError(t, json.Unmarshal(response.Body.Bytes(), &body))
+
+		return body.Turns
+	}
+	assert.Empty(t, answered("plan"), "a build that cannot word turns leaves them out")
+
+	handler.cuePoints = func(geometry []route.Point, given []route.Cue) []CuePoint {
+		assert.Equal(t, line, geometry, "geometry")
+		assert.Equal(t, cues, given, "cues")
+
+		return []CuePoint{{Turn: route.TurnLeft, Text: "Left onto Mill Lane", Index: 1, Metres: 12}}
+	}
+	requests["preview"] = planRequest(http.MethodPost, planRoutePath, validPlanRouteBody, "")
+	for name := range requests {
+		assert.Equal(t, []openapi.PlanTurn{{
+			Turn: openapi.PlanTurn_TurnLeft, Text: "Left onto Mill Lane", DistanceMetres: 12, Longitude: 8.1, Latitude: 49.1,
+		}}, answered(name), name)
+	}
+}
+
 func TestPreviewPlanRouteCarriesThePredictedTimePerWaypoint(t *testing.T) {
 	t.Parallel()
 

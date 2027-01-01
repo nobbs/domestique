@@ -82,7 +82,16 @@ func (e *Encoder) EncodeWithCues(ctx context.Context, stage route.Route, cues []
 		}
 		course.Records = append(course.Records, record)
 	}
-	course.CoursePoints = coursePoints(course.Records, cues)
+	for _, point := range CoursePoints(geometry, cues) {
+		record := course.Records[point.Index]
+		course.CoursePoints = append(course.CoursePoints, mesgdef.NewCoursePoint(nil).
+			SetTimestamp(record.Timestamp).
+			SetPositionLat(record.PositionLat).
+			SetPositionLong(record.PositionLong).
+			SetDistance(record.Distance).
+			SetType(point.kind).
+			SetName(point.Text))
+	}
 
 	encoded := course.ToFIT(nil)
 	var buffer bytes.Buffer
@@ -93,33 +102,42 @@ func (e *Encoder) EncodeWithCues(ctx context.Context, stage route.Route, cues []
 	return buffer.Bytes(), nil
 }
 
-// coursePoints places each cue on the record nearest its distance, so a
-// device reaches it at the same moment as that point of the line.
-func coursePoints(records []*mesgdef.Record, cues []route.Cue) []*mesgdef.CoursePoint {
-	if len(records) == 0 {
+// CoursePoint is one cue as a course file carries it.
+type CoursePoint struct {
+	Turn route.Turn
+	// Text is what the file names the point, its street already cut to length.
+	Text string
+	// Index is the geometry point, and so the record, the cue sits on.
+	Index int
+	// Metres is how far along the line that point is.
+	Metres float64
+	kind   typedef.CoursePoint
+}
+
+// CoursePoints places each cue on the point nearest its distance, so a device
+// reaches it at the same moment as that point of the line. EncodeWithCues
+// writes exactly these.
+func CoursePoints(geometry []route.Point, cues []route.Cue) []CoursePoint {
+	if len(geometry) == 0 || len(cues) == 0 {
 		return nil
 	}
-	points := make([]*mesgdef.CoursePoint, 0, len(cues))
+	along := make([]float64, len(geometry))
+	for index := 1; index < len(geometry); index++ {
+		along[index] = along[index-1] + measure.HaversineMetres(geometry[index-1].Coordinate(), geometry[index].Coordinate())
+	}
+	points := make([]CoursePoint, 0, len(cues))
 	for _, cue := range cues {
 		kind, text, known := cuePoint(cue)
 		if !known {
 			continue
 		}
-		index := sort.Search(len(records), func(index int) bool {
-			return records[index].DistanceScaled() >= cue.Metres
-		})
-		if index == len(records) || (index > 0 &&
-			cue.Metres-records[index-1].DistanceScaled() < records[index].DistanceScaled()-cue.Metres) {
+		index := sort.SearchFloat64s(along, cue.Metres)
+		if index == len(along) || (index > 0 && cue.Metres-along[index-1] < along[index]-cue.Metres) {
 			index--
 		}
-		record := records[index]
-		points = append(points, mesgdef.NewCoursePoint(nil).
-			SetTimestamp(record.Timestamp).
-			SetPositionLat(record.PositionLat).
-			SetPositionLong(record.PositionLong).
-			SetDistance(record.Distance).
-			SetType(kind).
-			SetName(cueText(text, cue)))
+		points = append(points, CoursePoint{
+			Turn: cue.Turn, Text: cueText(text, cue), Index: index, Metres: along[index], kind: kind,
+		})
 	}
 
 	return points

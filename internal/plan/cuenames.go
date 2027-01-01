@@ -3,7 +3,6 @@ package plan
 import (
 	"context"
 	"math"
-	"slices"
 	"sort"
 
 	"github.com/nobbs/domestique/internal/measure"
@@ -31,21 +30,18 @@ type WayNamer interface {
 	WayNames(ctx context.Context, spots []Spot) []string
 }
 
-// namedTurns is a measured line's turns, each with the street it leads onto.
-func (s *Service) namedTurns(ctx context.Context, measured *Measured) []route.Cue {
-	if s.namer == nil || len(measured.Turns) == 0 || len(measured.spots) != len(measured.Turns) {
-		return measured.Turns
+// nameTurns gives each turn the street read at its spot.
+func (s *Service) nameTurns(ctx context.Context, turns []route.Cue, spots []Spot) {
+	if s.namer == nil || len(turns) == 0 {
+		return
 	}
-	names := s.namer.WayNames(ctx, measured.spots)
-	if len(names) != len(measured.Turns) {
-		return measured.Turns
+	names := s.namer.WayNames(ctx, spots)
+	if len(names) != len(turns) {
+		return
 	}
-	turns := slices.Clone(measured.Turns)
 	for index := range turns {
 		turns[index].Name = names[index]
 	}
-
-	return turns
 }
 
 // cueSpots is where along the engine's line each turn's street is read: past

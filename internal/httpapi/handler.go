@@ -125,6 +125,10 @@ type Options struct {
 	// as unconfigured — the shape a build with no routing engine takes.
 	Plans Plans
 
+	// CuePoints optionally words and places a plan's turns as its course does. Nil
+	// leaves them out of every plan answer.
+	CuePoints CuePoints
+
 	// PlanDeliveries optionally reports each rider's copy of a plan. Nil leaves
 	// the address unregistered.
 	PlanDeliveries PlanDeliveries
@@ -228,6 +232,7 @@ type Handler struct {
 	alerts              Alerts
 	tasks               Tasks
 	plans               Plans
+	cuePoints           CuePoints
 	planDeliveries      PlanDeliveries
 	places              Places
 	snapper             Snapper
@@ -305,6 +310,7 @@ func New(
 		rideModelStatus:     options.RideModelStatusFunc,
 		now:                 time.Now,
 		plans:               options.Plans,
+		cuePoints:           options.CuePoints,
 		planDeliveries:      options.PlanDeliveries,
 		places:              options.Places,
 		snapper:             options.Snapper,

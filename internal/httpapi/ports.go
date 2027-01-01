@@ -135,6 +135,18 @@ type SurfaceClassifier interface {
 	Classify(ctx context.Context, points []route.Point) (*SurfaceClassification, error)
 }
 
+// CuePoint is one turn instruction as a course file carries it: on a geometry
+// point, in the file's own words.
+type CuePoint struct {
+	Turn   route.Turn
+	Text   string
+	Index  int
+	Metres float64
+}
+
+// CuePoints answers what a course over geometry would carry for cues.
+type CuePoints func(geometry []route.Point, cues []route.Cue) []CuePoint
+
 // OAuth performs the protected Wahoo onboarding flow.
 type OAuth interface {
 	Start(ctx context.Context, callerLogin, targetID string) (string, error)

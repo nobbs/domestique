@@ -511,6 +511,14 @@ func TestHTTPAPIPlanDeliveriesFollowThePlanner(t *testing.T) {
 	assert.NotNil(t, httpapiPlanDeliveries(&plan.Service{}, nil), "with a planner")
 }
 
+func TestCourseCuePointsAreTheEncodersOwn(t *testing.T) {
+	line := []route.Point{{Longitude: 8.4, Latitude: 49}, {Longitude: 8.41, Latitude: 49.01}}
+
+	points := courseCuePoints(line, []route.Cue{{Turn: route.TurnLeft, Metres: 10, Name: "Mill Lane"}})
+
+	assert.Equal(t, []httpapi.CuePoint{{Turn: route.TurnLeft, Text: "Left onto Mill Lane"}}, points)
+}
+
 type fakePlanGetter struct {
 	err   error
 	found plan.Plan

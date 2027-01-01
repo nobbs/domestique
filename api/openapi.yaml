@@ -3868,6 +3868,48 @@ components:
             $ref: '#/components/schemas/PlanWaypoint'
         avoid:
           $ref: '#/components/schemas/PlanAvoidList'
+    PlanTurn:
+      type: object
+      additionalProperties: false
+      description: >-
+        One turn instruction as the plan's course file carries it, placed on the
+        file's own record and worded as the file words it.
+      required:
+        - turn
+        - text
+        - distanceMetres
+        - longitude
+        - latitude
+      properties:
+        turn:
+          type: string
+          enum:
+            - straight
+            - left
+            - slight_left
+            - sharp_left
+            - right
+            - slight_right
+            - sharp_right
+            - keep_left
+            - keep_right
+            - u_turn
+            - roundabout
+        text:
+          type: string
+          description: >-
+            The instruction's whole text, with the street it leads onto where
+            the map names one, shortened as the file shortens it.
+        distanceMetres:
+          type: number
+          format: double
+          description: How far along the line the instruction is.
+        longitude:
+          type: number
+          format: double
+        latitude:
+          type: number
+          format: double
     PlanRoutePreview:
       type: object
       additionalProperties: false
@@ -3914,6 +3956,14 @@ components:
             is refused while it does. Absent where it stays inside.
           items:
             $ref: '#/components/schemas/PlanExcursion'
+        turns:
+          type: array
+          description: >-
+            The turn instructions a save of these waypoints would give the
+            plan's course, in riding order, whether or not its course is to
+            carry them. Absent where there are none.
+          items:
+            $ref: '#/components/schemas/PlanTurn'
         surface:
           $ref: '#/components/schemas/SurfaceClassification'
     PlanWrite:
@@ -3988,6 +4038,14 @@ components:
           description: >-
             How many turn instructions the routing engine gave for the line,
             whether or not the course carries them.
+        turns:
+          type: array
+          description: >-
+            The turn instructions the plan's course carries while `cues` is on,
+            in riding order, answered whether or not it is. Absent where there
+            are none.
+          items:
+            $ref: '#/components/schemas/PlanTurn'
         version:
           type: integer
           format: int64
