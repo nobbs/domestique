@@ -39,6 +39,12 @@ type ActivityAnalysis struct {
 	Document       sql.NullString
 }
 
+type ActivityAnalysisAttempt struct {
+	TargetSlot string
+	WorkoutID  int64
+	Unusable   int64
+}
+
 type ActivityBestEffort struct {
 	TargetSlot            string
 	WorkoutID             int64

@@ -63,7 +63,7 @@ private to this service.
 │   ├── zwift/                      Zwift authentication, activity and world-map HTTP adapter
 │   ├── sqlite/                     encrypted durable-state adapter
 │   ├── pushover/                   notification adapter
-│   ├── claude/                     bundled claude executable adapter, one prompt per run
+│   ├── claude/                     Claude API adapter, one prompt per request, shared by every feature that asks
 │   ├── build/                      revision and image digest, stamped at link
 │   ├── demo/                       synthetic library, reached only from dev/
 │   └── webui/                      embedded browser UI
@@ -115,7 +115,7 @@ owns a distinct responsibility in this tree.
 | osmindex | downloading regional OSM extracts, packing them into a cell-partitioned surface index, the rebuild schedule, serving the ways near a route and their names | classification rules, SQL of the state store, what a route is |
 | region | the published regions' borders, embedded in the binary; whether a point, and every piece of a line, lies inside a chosen set of them | which regions are chosen, what is refused outside them, HTTP, SQL |
 | ridemodel | the calibrated coefficient pair and its built-in default, fitting the pair from recorded rides, the forward model — distance and ascent priced by those two terms — that turns a route's geometry into a predicted moving time, caching that prediction against geometry and coefficient fingerprints | reading the rides to fit (SQL), HTTP routing, how a route's surface is classified |
-| activity | decoded activity FIT values and their validation, polling a target's activity summaries into the store, and composing the prompt one ride's analysis is asked with and the schema its answer is held to | SQL, Wahoo URLs, OAuth, scheduling, HTTP routing, how the `claude` executable is run |
+| activity | decoded activity FIT values and their validation, polling a target's activity summaries into the store, and composing the prompt one ride's analysis is asked with and the schema its answer is held to | SQL, Wahoo URLs, OAuth, scheduling, HTTP routing, how the Claude API is asked |
 | veloplanner | login, listing, detail decoding, route conversion | SQLite and Wahoo concerns |
 | komoot | login, listing, detail decoding, route conversion | SQLite and Wahoo concerns |
 | plan | plan validation, routing a plan's waypoints on preview and save through the same measuring path, the local source over published plans | SQL, HTTP routing, the engine's wire format |
@@ -125,7 +125,7 @@ owns a distinct responsibility in this tree.
 | wahoo | authorisation URL, exchange, refresh, user lookup, FIT route and activity reads, rate headers | route-source parsing, SQLite queries, Pushover |
 | sqlite | migrations, encrypted token storage, snapshots and commits | Wahoo, VeloPlanner, or Komoot HTTP |
 | pushover | delivery of an already safe notification | run aggregation or secret resolution |
-| claude | running the bundled `claude` executable for one prompt over `os/exec`: the child's environment and arguments, a bounded timeout, decoding its JSON answer and the document it validated against a caller's schema, mapping its failures to a stable category | what a prompt says, SQL, HTTP routing, scheduling, anything about rides |
+| claude | asking the Claude API one prompt over its official SDK: the model, the key, a bounded timeout, a per-request effort, token bound and answer schema, mapping failures to a stable category | what a prompt says or which feature asks it, SQL, HTTP routing, scheduling, anything about rides |
 | session | the sign-in flow's one-time state, nonce, and PKCE verifier; the sessions it issues; their expiry and revocation; the allowed-subject check; issuing, checking and revoking API tokens | HTTP routing, SQL, how the issuer is spoken to |
 | auth0 | building the authorisation URL, exchanging the code, validating the ID token Auth0 returns | routing, sessions, who is allowed |
 | openmeteo | the forecast HTTP adapter: requesting points along a route and decoding the reply | which points are worth asking about, caching, or what the UI draws |

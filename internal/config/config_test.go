@@ -496,45 +496,45 @@ func TestLoadReadsAConfiguredReadinessListener(t *testing.T) {
 	assert.Equal(t, ":9090", settings.HTTP.ReadinessAddress, "HTTP.ReadinessAddress")
 }
 
-func TestLoadLeavesTheAnalysisOffWithoutAToken(t *testing.T) {
+func TestLoadLeavesClaudeOffWithoutAKey(t *testing.T) {
 	configPath, _ := writeValidConfiguration(t, t.TempDir())
 	t.Setenv(configFileEnv, configPath)
 
 	settings, err := Load()
 	require.NoError(t, err)
-	assert.False(t, settings.Analysis.Enabled(), "Analysis.Enabled()")
-	assert.Empty(t, settings.Analysis.ClaudeToken(), "Analysis.ClaudeToken()")
+	assert.False(t, settings.Claude.Enabled(), "Claude.Enabled()")
+	assert.Empty(t, settings.Claude.APIKey(), "Claude.APIKey()")
 }
 
-func TestLoadReadsTheClaudeTokenFromAFile(t *testing.T) {
+func TestLoadReadsTheClaudeKeyFromAFile(t *testing.T) {
 	directory := t.TempDir()
 	configPath, _ := writeValidConfiguration(t, directory)
-	tokenPath := writeSecretFile(t, directory, "claude-token", "claude-token-value")
-	appendToFile(t, configPath, fmt.Sprintf("\n[analysis]\nclaude_token_file = %q\n", tokenPath))
+	keyPath := writeSecretFile(t, directory, "claude-key", "claude-key-value")
+	appendToFile(t, configPath, fmt.Sprintf("\n[claude]\napi_key_file = %q\n", keyPath))
 	t.Setenv(configFileEnv, configPath)
 
 	settings, err := Load()
 	require.NoError(t, err)
-	assert.True(t, settings.Analysis.Enabled(), "Analysis.Enabled()")
-	assert.Equal(t, []byte("claude-token-value"), settings.Analysis.ClaudeToken(), "Analysis.ClaudeToken()")
-	assert.Equal(t, DefaultClaudeExecutable, settings.Analysis.ClaudeExecutable, "Analysis.ClaudeExecutable")
+	assert.True(t, settings.Claude.Enabled(), "Claude.Enabled()")
+	assert.Equal(t, []byte("claude-key-value"), settings.Claude.APIKey(), "Claude.APIKey()")
+	assert.False(t, settings.RetiredAnalysis, "RetiredAnalysis")
 }
 
-func TestLoadClearsTheDirectClaudeToken(t *testing.T) {
+func TestLoadClearsTheDirectClaudeKey(t *testing.T) {
 	configPath, _ := writeValidConfiguration(t, t.TempDir())
 	t.Setenv(configFileEnv, configPath)
-	t.Setenv(envPrefix+"ANALYSIS__CLAUDE_TOKEN", "direct-claude-token")
+	t.Setenv(envPrefix+"CLAUDE__API_KEY", "direct-claude-key")
 
 	settings, err := Load()
 	require.NoError(t, err)
-	assert.Equal(t, []byte("direct-claude-token"), settings.Analysis.ClaudeToken(), "Analysis.ClaudeToken()")
-	_, found := os.LookupEnv(envPrefix + "ANALYSIS__CLAUDE_TOKEN")
+	assert.Equal(t, []byte("direct-claude-key"), settings.Claude.APIKey(), "Claude.APIKey()")
+	_, found := os.LookupEnv(envPrefix + "CLAUDE__API_KEY")
 	assert.False(t, found, "the direct secret environment value remains after Load()")
 }
 
-func TestLoadRejectsALiteralClaudeToken(t *testing.T) {
+func TestLoadRejectsALiteralClaudeKey(t *testing.T) {
 	configPath, _ := writeValidConfiguration(t, t.TempDir())
-	appendToFile(t, configPath, "\n[analysis]\nclaude_token = \"not-allowed\"\n")
+	appendToFile(t, configPath, "\n[claude]\napi_key = \"not-allowed\"\n")
 	t.Setenv(configFileEnv, configPath)
 
 	_, err := Load()
@@ -542,34 +542,34 @@ func TestLoadRejectsALiteralClaudeToken(t *testing.T) {
 	assert.NotContains(t, err.Error(), "not-allowed", "Load() exposed the literal secret")
 }
 
-func TestLoadRejectsAmbiguousClaudeTokenInputs(t *testing.T) {
+func TestLoadRejectsAmbiguousClaudeKeyInputs(t *testing.T) {
 	directory := t.TempDir()
 	configPath, _ := writeValidConfiguration(t, directory)
 	t.Setenv(configFileEnv, configPath)
-	t.Setenv(envPrefix+"ANALYSIS__CLAUDE_TOKEN", "direct-claude-token")
-	t.Setenv(envPrefix+"ANALYSIS__CLAUDE_TOKEN_FILE", writeSecretFile(t, directory, "claude-token", "file-token"))
+	t.Setenv(envPrefix+"CLAUDE__API_KEY", "direct-claude-key")
+	t.Setenv(envPrefix+"CLAUDE__API_KEY_FILE", writeSecretFile(t, directory, "claude-key", "file-key"))
 
 	_, err := Load()
 	require.ErrorContains(t, err, "both direct and file environment")
-	assert.NotContains(t, err.Error(), "direct-claude-token", "Load() exposed the direct secret")
+	assert.NotContains(t, err.Error(), "direct-claude-key", "Load() exposed the direct secret")
 }
 
-func TestLoadRejectsAnEmptyClaudeTokenFileInTOML(t *testing.T) {
+func TestLoadRejectsAnEmptyClaudeKeyFileInTOML(t *testing.T) {
 	configPath, _ := writeValidConfiguration(t, t.TempDir())
-	appendToFile(t, configPath, "\n[analysis]\nclaude_token_file = \"\"\n")
+	appendToFile(t, configPath, "\n[claude]\napi_key_file = \"\"\n")
 	t.Setenv(configFileEnv, configPath)
 
 	_, err := Load()
-	require.ErrorContains(t, err, "claude token is not configured")
+	require.ErrorContains(t, err, "claude api key is not configured")
 }
 
-func TestLoadRejectsAnEmptyClaudeTokenFileOverride(t *testing.T) {
+func TestLoadRejectsAnEmptyClaudeKeyFileOverride(t *testing.T) {
 	configPath, _ := writeValidConfiguration(t, t.TempDir())
 	t.Setenv(configFileEnv, configPath)
-	t.Setenv(envPrefix+"ANALYSIS__CLAUDE_TOKEN_FILE", "")
+	t.Setenv(envPrefix+"CLAUDE__API_KEY_FILE", "")
 
 	_, err := Load()
-	require.ErrorContains(t, err, "claude token is not configured")
+	require.ErrorContains(t, err, "claude api key is not configured")
 }
 
 func TestLoadLeavesThePlanningOffWithoutTheSection(t *testing.T) {
@@ -681,35 +681,26 @@ func TestLoadAcceptsTheExampleConfigurationsPlanningTiles(t *testing.T) {
 		[]string{"E5_N45", "E10_N45", "E5_N50", "E10_N50"}, settings.Planning.Segments, "Planning.Segments")
 }
 
-func TestLoadTakesAnotherClaudeExecutable(t *testing.T) {
+// A deploy replaces the image before anyone edits the host's file, so the
+// section a file already carries must not stop the service.
+func TestLoadIgnoresTheRetiredAnalysisSection(t *testing.T) {
 	configPath, _ := writeValidConfiguration(t, t.TempDir())
 	t.Setenv(configFileEnv, configPath)
-	appendToFile(t, configPath, "\n[analysis]\nclaude_executable = \"/opt/claude/claude\"\n")
+	appendToFile(t, configPath,
+		"\n[analysis]\nclaude_token_file = \"/run/secrets/gone\"\nclaude_executable = \"/usr/local/bin/claude\"\n")
 
 	settings, err := Load()
 	require.NoError(t, err)
-	assert.Equal(t, "/opt/claude/claude", settings.Analysis.ClaudeExecutable, "Analysis.ClaudeExecutable")
+	assert.True(t, settings.RetiredAnalysis, "RetiredAnalysis")
+	assert.False(t, settings.Claude.Enabled(), "Claude.Enabled()")
 }
 
-func TestLoadRefusesAClaudeExecutableThatIsNotAbsolute(t *testing.T) {
-	for name, value := range map[string]string{"relative": "claude", "empty": ""} {
-		t.Run(name, func(t *testing.T) {
-			configPath, _ := writeValidConfiguration(t, t.TempDir())
-			t.Setenv(configFileEnv, configPath)
-			appendToFile(t, configPath, fmt.Sprintf("\n[analysis]\nclaude_executable = %q\n", value))
-
-			_, err := Load()
-			require.ErrorContains(t, err, "claude_executable")
-		})
-	}
-}
-
-func TestLoadTakesTheClaudeExecutableFromTheEnvironment(t *testing.T) {
+func TestLoadRefusesTheRetiredClaudeTokenVariable(t *testing.T) {
 	configPath, _ := writeValidConfiguration(t, t.TempDir())
 	t.Setenv(configFileEnv, configPath)
-	t.Setenv("DOMESTIQUE_ANALYSIS__CLAUDE_EXECUTABLE", "/opt/claude/claude")
+	t.Setenv(envPrefix+"ANALYSIS__CLAUDE_TOKEN", "retired-claude-token")
 
-	settings, err := Load()
-	require.NoError(t, err)
-	assert.Equal(t, "/opt/claude/claude", settings.Analysis.ClaudeExecutable, "Analysis.ClaudeExecutable")
+	_, err := Load()
+	require.ErrorContains(t, err, "claude_token")
+	assert.NotContains(t, err.Error(), "retired-claude-token", "Load() exposed the secret")
 }

@@ -160,6 +160,18 @@ encoder, since the normaliser returns it unchanged, and the ascent the
 adapter sends for such a course is the better of the two answers a device
 could display. The loop stays, on purpose; this entry is the record of why.
 
+## 22. The ride analysis's alert codes name the setup before the API
+
+`internal/activity/analysis.go` reports a refused Claude API key as `token`, a
+rate limit, a spend limit or missing credit as `allowance`, and an API that
+failed or could not be reached as `executable`. The three date from when the
+analysis ran a bundled executable on a subscription token. `internal/claude`
+already calls them `key`, `limit` and `unavailable`.
+
+**Proposed:** those three words, in one change with a migration: the codes are
+stored with each run and with each alert decision an admin has made, and the
+interface keys its texts on them.
+
 ## Suggested order
 
 1. Item 16's comments, which touch no contract and need no compiler.

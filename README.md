@@ -38,7 +38,7 @@ the API to a locally running service. See [CONTRIBUTING.md](CONTRIBUTING.md) for
 the contributor workflow. Copy [`config.example.toml`](config.example.toml)
 outside the repository when preparing a local deployment; it names two secret
 files, the state encryption key and the Auth0 client secret, plus an optional
-third, the Claude Code OAuth token that enables ride analysis, and never
+third, the Claude API key that enables ride analysis, and never
 embeds a secret value. Everything else the service is configured with is entered on its
 own settings page once it is running.
 

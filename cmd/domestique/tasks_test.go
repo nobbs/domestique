@@ -1585,8 +1585,8 @@ func TestTheActivityGraphResolvesWithAndWithoutTheAnalysis(t *testing.T) {
 	assert.NoError(t, err, "with the analysis")
 }
 
-// Targets share one subscription: a run over all of them stops at a failure the
-// next target would only meet again, but not at one target's unreadable state.
+// Targets share one key: a run over all of them stops at a failure the next
+// target would only meet again, but not at one target's own.
 func TestActivityAnalyseTaskStopsEveryTargetAtASharedFailure(t *testing.T) {
 	t.Parallel()
 
@@ -1606,7 +1606,7 @@ func TestActivityAnalyseTaskStopsEveryTargetAtASharedFailure(t *testing.T) {
 
 	local := &fakeAnalyser{results: map[string]activity.Result{
 		"rider-a": {Outcome: activity.Failed, Failure: activity.FailureState},
-		"rider-b": {Outcome: activity.Unchanged},
+		"rider-b": {Outcome: activity.Failed, Failure: activity.FailureUnusable},
 		"rider-c": {Outcome: activity.Unchanged},
 	}}
 	activityAnalyseTask(local, allEnabled, three).Run.Run(t.Context(), task.Invocation{Task: taskActivityAnalyse})

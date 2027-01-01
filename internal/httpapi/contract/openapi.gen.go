@@ -224,8 +224,8 @@ type ActivityAnalysis_Document struct {
 
 // ActivityAnalysis What a language model made of this ride. Absent for a ride
 // not yet analysed, for one whose derivation yielded nothing, and everywhere
-// on a deployment that never configured a token. Text for the rider to read;
-// never an input to any figure served here.
+// on a deployment that never configured a Claude API key. Text for the rider
+// to read; never an input to any figure served here.
 type ActivityAnalysis struct {
 	// Plain text, never empty, at most 2000 characters.
 	Text string `json:"text"`

@@ -107,18 +107,6 @@
     },
   ],
 
-  // The claude executable is pinned by a Dockerfile ARG the docker manager
-  // cannot see. Its native builds share their version with the npm package.
-  customManagers: [
-    {
-      customType: "regex",
-      managerFilePatterns: ["/(^|/)Dockerfile$/"],
-      matchStrings: [
-        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+ARG CLAUDE_VERSION=(?<currentValue>\\S+)",
-      ],
-    },
-  ],
-
   packageRules: [
     {
       description: "Everything Renovate opens is a dependency update.",
@@ -177,12 +165,8 @@
     },
 
     {
-      description: [
-        "The runtime base and the Alpine stage its musl libraries are copied ",
-        "from have to be the same Alpine release, which no check compares. ",
-        "Their digests automerge; a tag is moved by a person, on both at once.",
-      ],
-      matchPackageNames: ["dhi.io/static", "dhi.io/alpine-base"],
+      description: "The runtime base's digests automerge; a person moves its tag.",
+      matchPackageNames: ["dhi.io/static"],
       matchUpdateTypes: ["major", "minor", "patch"],
       automerge: false,
       dependencyDashboardApproval: true,
@@ -341,16 +325,6 @@
       ],
       matchUpdateTypes: ["minor", "patch"],
       groupName: "OpenAPI for Go",
-    },
-
-    {
-      description: [
-        "The claude executable is what the ride analysis contract rests on, and ",
-        "no test here asks it anything, so a person reads every move of it.",
-      ],
-      matchDepNames: ["@anthropic-ai/claude-code"],
-      automerge: false,
-      dependencyDashboardApproval: true,
     },
 
     {

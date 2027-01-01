@@ -22,6 +22,7 @@ var errFakeAnalyseStore = errors.New("fake analyse store")
 type fakeAnalyseStore struct {
 	metrics         map[int64]RideMetrics
 	stored          map[int64]Analysis
+	unusable        map[int64]int
 	started         map[int64]time.Time
 	rides           map[int64]Stored
 	recentRides     []Stored
@@ -35,6 +36,7 @@ type fakeAnalyseStore struct {
 	ownerErr        error
 	pendingErr      error
 	storeErr        error
+	countErr        error
 	contextErr      error
 	earlierErr      error
 	metricsErr      error
@@ -130,6 +132,15 @@ func (s *fakeAnalyseStore) StoreActivityAnalysis(_ context.Context, _ string, id
 	s.stored[id] = analysis
 
 	return nil
+}
+
+func (s *fakeAnalyseStore) CountUnusableAnalysis(_ context.Context, _ string, id int64) (int, error) {
+	if s.unusable == nil {
+		s.unusable = map[int64]int{}
+	}
+	s.unusable[id]++
+
+	return s.unusable[id], s.countErr
 }
 
 func (s *fakeAnalyseStore) ActivitiesBetween(
@@ -630,6 +641,31 @@ func TestAnalyseCutsHistoryAtTheRidesStart(t *testing.T) {
 	assert.NotContains(t, asker.prompts[0], ",1.7,") // the later attempt's 100 s would be the best
 }
 
+// Only an unusable answer says anything about the ride: an API that is down or
+// out of credit must not use up its chances, nor must a request made by hand.
+func TestAnalyseCountsOnlyUnusableAnswersAgainstTheRide(t *testing.T) {
+	t.Parallel()
+	for failure, want := range map[Failure]int{
+		FailureUnusable: 1, FailureToken: 0, FailureAllowance: 0, FailureExecutable: 0,
+	} {
+		store := newFakeAnalyseStore(PendingAnalysis{ID: 1, StartedAt: analyseNow().Add(-3 * time.Hour)})
+		result := newTestAnalyser(t, store, &fakeAsker{answers: []string{""}, failure: failure}).Analyse(t.Context(), "rider-a")
+		assert.Equal(t, Result{Outcome: Failed, Failure: failure}, result)
+		assert.Equal(t, want, store.unusable[1], string(failure))
+	}
+
+	byHand := newFakeAnalyseStore(PendingAnalysis{ID: 1, StartedAt: analyseNow().Add(-3 * time.Hour)})
+	byHand.started = map[int64]time.Time{1: analyseNow().Add(-3 * time.Hour)}
+	result := newTestAnalyser(t, byHand, &fakeAsker{answers: []string{"not JSON"}}).Reanalyse(t.Context(), "rider-a", 1)
+	assert.Equal(t, FailureUnusable, result.Failure)
+	assert.Empty(t, byHand.unusable)
+
+	uncounted := newFakeAnalyseStore(PendingAnalysis{ID: 1, StartedAt: analyseNow().Add(-3 * time.Hour)})
+	uncounted.countErr = errFakeAnalyseStore
+	result = newTestAnalyser(t, uncounted, &fakeAsker{answers: []string{"not JSON"}}).Analyse(t.Context(), "rider-a")
+	assert.Equal(t, FailureState, result.Failure)
+}
+
 // The schema is what keeps an answer short: a rider reads it on a phone.
 func TestAnalysisSchemaBoundsEveryFieldOfTheAnswer(t *testing.T) {
 	t.Parallel()
@@ -637,7 +673,6 @@ func TestAnalysisSchemaBoundsEveryFieldOfTheAnswer(t *testing.T) {
 		Items      *bound           `json:"items"`
 		Properties map[string]bound `json:"properties"`
 		MaxLength  int              `json:"maxLength"`
-		MaxItems   int              `json:"maxItems"`
 	}
 	var schema bound
 	require.NoError(t, json.Unmarshal(AnalysisSchema(), &schema))
@@ -646,9 +681,31 @@ func TestAnalysisSchemaBoundsEveryFieldOfTheAnswer(t *testing.T) {
 	assert.Equal(t, 700, fields["summary"].MaxLength)
 	assert.Equal(t, 300, fields["load_effect"].MaxLength)
 	for _, list := range []string{"highlights", "concerns", "data_gaps"} {
-		assert.Equal(t, 3, fields[list].MaxItems, list)
 		require.NotNil(t, fields[list].Items, list)
 		assert.Equal(t, 120, fields[list].Items.MaxLength, list)
 	}
 	assert.Equal(t, 300, fields["next_session"].Properties["advice"].MaxLength)
+	for _, refused := range []string{"maxItems", "minimum", "maximum"} {
+		assert.NotContains(t, string(AnalysisSchema()), refused, "the API refuses a schema holding it")
+	}
+}
+
+// The schema can only ask for these sizes, so an answer over them is cut back.
+func TestAnalyseBoundsTheListsAndTheRestDays(t *testing.T) {
+	t.Parallel()
+	for days, want := range map[int]int{-1: 0, 0: 0, 7: 7, 30: 7} {
+		store := newFakeAnalyseStore(PendingAnalysis{ID: 1, StartedAt: analyseNow().Add(-3 * time.Hour)})
+		asker := &fakeAsker{answers: []string{fmt.Sprintf(
+			`{"ride_type":"endurance","headline":"h","summary":"s","load_effect":"l","highlights":["a","b","c","d"],`+
+				`"concerns":["a"],"next_session":{"advice":"a","suggested_rest_days":%d},"data_gaps":["a","b","c","d","e"]}`, days)}}
+
+		result := newTestAnalyser(t, store, asker).Analyse(t.Context(), "rider-a")
+
+		require.Equal(t, Result{Outcome: Polled, Analysed: 1}, result)
+		stored := store.stored[1].Document
+		assert.Equal(t, []string{"a", "b", "c"}, stored.Highlights)
+		assert.Equal(t, []string{"a"}, stored.Concerns)
+		assert.Equal(t, []string{"a", "b", "c"}, stored.DataGaps)
+		assert.Equal(t, want, stored.NextSession.SuggestedRestDays)
+	}
 }

@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/nobbs/domestique/internal/activity"
+	"github.com/nobbs/domestique/internal/claude"
 	"github.com/nobbs/domestique/internal/config"
 	"github.com/nobbs/domestique/internal/httpapi"
 	"github.com/nobbs/domestique/internal/openmeteo"
@@ -832,10 +833,10 @@ func TestConfiguredStyleURLsCoversBothColourSchemes(t *testing.T) {
 	assert.Empty(t, configuredStyleURLs(nil), "an unconfigured list")
 }
 
-func TestStartAnalysisRegistersNothingWithoutAToken(t *testing.T) {
+func TestStartAnalysisRegistersNothingWithoutAClient(t *testing.T) {
 	t.Parallel()
 
-	definitions, err := startAnalysis(t.Context(), &config.Settings{}, nil, nil, allEnabled, twoTargets)
+	definitions, err := startAnalysis(t.Context(), nil, nil, nil, allEnabled, twoTargets)
 	require.NoError(t, err)
 	assert.Empty(t, definitions)
 }
@@ -881,26 +882,38 @@ func TestSignInClientGoesToTheConfiguredConnection(t *testing.T) {
 	require.Error(t, err, "a service that cannot authenticate anyone was still built")
 }
 
-// With a token the analysis is registered, its home made beside the state, and
-// the instant it was enabled recorded once.
-func TestStartAnalysisRegistersTheTaskWithAToken(t *testing.T) {
-	directory := t.TempDir()
-	store := testStore(t, directory)
-	configureForTest(t, directory)
-	t.Setenv("DOMESTIQUE_ANALYSIS__CLAUDE_TOKEN", "claude-token")
+func TestNewClaudeClientNeedsAKey(t *testing.T) {
+	configureForTest(t, t.TempDir())
 	settings, err := config.Load()
 	require.NoError(t, err, "config.Load()")
+	settings.RetiredAnalysis = true
+	client, err := newClaudeClient(settings)
+	require.NoError(t, err, "a file still naming the retired section starts")
+	assert.Nil(t, client)
+
+	configureForTest(t, t.TempDir())
+	t.Setenv("DOMESTIQUE_CLAUDE__API_KEY", "claude-key")
+	settings, err = config.Load()
+	require.NoError(t, err, "config.Load()")
+	client, err = newClaudeClient(settings)
+	require.NoError(t, err)
+	assert.NotNil(t, client)
+}
+
+// The analysis registers both its tasks and records the instant it was first
+// enabled once.
+func TestStartAnalysisRegistersItsTasks(t *testing.T) {
+	store := testStore(t, t.TempDir())
+	client, err := claude.New(&claude.Options{APIKey: []byte("claude-key")})
+	require.NoError(t, err)
 
 	before := time.Now().Add(-time.Minute)
-	definitions, err := startAnalysis(t.Context(), settings, testSettings(t, store), store, allEnabled, twoTargets)
+	definitions, err := startAnalysis(t.Context(), client, testSettings(t, store), store, allEnabled, twoTargets)
 	require.NoError(t, err)
 	require.Len(t, definitions, 2)
 	assert.Equal(t, taskActivityAnalyse, definitions[0].Name)
 	assert.Equal(t, taskActivityReanalyse, definitions[1].Name, "registered with the analysis, or not at all")
 
-	info, err := os.Stat(filepath.Join(directory, "claude"))
-	require.NoError(t, err, "the claude home")
-	assert.True(t, info.IsDir())
 	since, err := store.RecordAnalysisEnabled(t.Context(), time.Now().Add(time.Hour))
 	require.NoError(t, err)
 	assert.True(t, since.After(before) && since.Before(time.Now()), "the first start recorded the instant")

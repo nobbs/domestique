@@ -78,12 +78,14 @@ const DESCRIPTIONS: Descriptions = {
   "activity:analyse": {
     recovered:
       "A ride was analysed after a check that failed or had no ride waiting. Sent at most once every 6 hours per rider, so not for every ride.",
-    token: "Claude no longer accepts the service's token. Rides wait until it is replaced.",
+    token:
+      "Create a new key in the Claude Console and put it on the server. Rides wait until then.",
     allowance:
-      "The Claude subscription has no allowance left for now. Waiting rides are tried again later.",
-    executable: "The Claude program failed or took too long. The ride is tried again later.",
+      "Check the credit and the spend limit in the Claude Console. Waiting rides are tried again later.",
+    executable:
+      "The Claude API could not be reached, failed or refused the request. The ride is tried again later. If this repeats, check the service's log.",
     unusable:
-      "The answer was empty, too long or not in the expected form. The ride is tried again later.",
+      "The answer was empty, too long or not in the expected form. A ride is skipped after 3 such answers. To try it again, press Analyse on its page.",
     state: "The service could not read or save the ride data an analysis needs.",
   },
   "surface:index": {

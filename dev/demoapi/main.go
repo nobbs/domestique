@@ -378,14 +378,14 @@ func seed(ctx context.Context, store *sqlite.Store, slots []demo.Slot, planSourc
 	return nil
 }
 
-// demoAsker answers in place of the bundled claude executable, which the demo
-// has no token for and must never reach.
+// demoAsker answers in place of the Claude API, which the demo has no key for
+// and must never reach.
 type demoAsker struct{}
 
 func (demoAsker) Ask(context.Context, string) (text, model string, err error) {
 	return `{"ride_type":"endurance","headline":"A synthetic ride","summary":` +
 			`"A synthetic analysis: the demo has no model to ask, so every ride reads the same. ` +
-			`A real deployment with a Claude token writes a few short paragraphs about the ride here.",` +
+			`A real deployment with a Claude API key writes a few short paragraphs about the ride here.",` +
 			`"load_effect":"","highlights":[],"concerns":[],"next_session":{"advice":"","suggested_rest_days":0},"data_gaps":[]}`,
 		"demo", nil
 }
