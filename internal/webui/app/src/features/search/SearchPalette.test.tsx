@@ -258,6 +258,15 @@ describe("SearchPalette", () => {
     expect(screen.getByRole("searchbox", { name: "Search the route library" })).toBeVisible();
   });
 
+  it("puts a route's figures under its whole name on a phone", async () => {
+    show("/fitness");
+    await userEvent.click(screen.getByRole("button", { name: "Search" }));
+
+    const option = screen.getByRole("option", { name: /Rhine Traverse/ });
+    expect(option).toHaveTextContent("Rhine Traverse10.0 km · 100 m up");
+    expect(option.querySelector(".truncate")).toBeNull();
+  });
+
   it("narrows the list as the query is typed", async () => {
     show("/activities");
     await userEvent.click(screen.getByRole("button", { name: "Search" }));
