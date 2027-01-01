@@ -3,15 +3,15 @@
  *
  * Nothing is fetched until the rider asks for it. A ride can hold twenty
  * thousand samples, so five series fetched to draw none of them would cost the
- * page more than the track it is already showing; and most bicycles carry no
- * power meter, so most of what could be asked for is not there to draw.
+ * page more than the track it is already showing. The track names what there is
+ * to ask for, and only that is offered.
  */
 
 import { useQueries } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { activitySeriesQuery } from "../../api/queries";
 import { ApiError } from "../../api/request";
-import type { ActivitySeriesName, Position } from "../../api/types";
+import type { ActivitySeriesName, ActivityTrack, Position } from "../../api/types";
 import type { Profile } from "../../lib/profile";
 import { type AlignedSeries, alignSeries, formatSeriesReading } from "../../lib/rideSeries";
 
@@ -69,13 +69,9 @@ const ESTIMATED_POWER = {
   label: "Estimated power",
   unit: "W",
   decimals: 0,
-  // Not "not recorded": nothing records an estimate. A ride has none because it
-  // carries a real meter, because its track is unusable, or because the rider
-  // has entered no mass — and the last of those is theirs to fix in settings.
-  absentLabel: "not estimated",
 } as const satisfies SeriesDescriptor;
 
-/** Every chip the ride page shows, in the order they read. */
+/** Every chip the ride page can show, in the order they read. */
 const CHIPS = [...RIDE_SERIES, ESTIMATED_POWER] as const satisfies readonly SeriesDescriptor[];
 
 /** Its own token per series: five lines on one chart are a categorical encoding. */
@@ -190,7 +186,18 @@ export function useRideSeries(
   }, [results, shown, coordinates, profile, estimates]);
 }
 
+/** The series there is something to draw of, in the order the chips read. */
+export function offeredSeries(track: ActivityTrack | undefined): RideSeriesKey[] {
+  return CHIPS.map((series) => series.key).filter((key) =>
+    key === ESTIMATED_POWER.key
+      ? track?.estimatedPowerWatts !== undefined
+      : (track?.availableSeries?.includes(key) ?? false),
+  );
+}
+
 export interface SeriesChipsProps {
+  /** The series this ride holds. Any other has no chip. */
+  offered: readonly RideSeriesKey[];
   states: Record<RideSeriesKey, SeriesState>;
   drawn: AlignedSeries[];
   /** Which sample the shared cursor is on, or null when nothing is hovered. */
@@ -199,19 +206,18 @@ export interface SeriesChipsProps {
 }
 
 /**
- * One chip per series: what it is, in its own colour, and — with the shared
- * cursor somewhere on the ride — what it read there.
- *
- * The reading rides in the chip rather than in the chart's own footer, which
- * belongs to the profile and is shared with the route pages.
+ * One chip per series the ride holds: what it is, in its own colour. What it
+ * read under the shared cursor is shown by the chart's tooltip and only spoken
+ * here.
  */
-export function SeriesChips({ states, drawn, activeIndex, onToggle }: SeriesChipsProps) {
+export function SeriesChips({ offered, states, drawn, activeIndex, onToggle }: SeriesChipsProps) {
   return (
     <div className="flex flex-wrap gap-1.5">
-      {CHIPS.map((series) => {
+      {CHIPS.filter((series) => offered.includes(series.key)).map((series) => {
         const state = states[series.key];
         const drawing = drawn.find((one) => one.key === series.key);
         const value = drawing && activeIndex !== null ? drawing.values[activeIndex] : null;
+        const reading = chipReading(state, value, series);
 
         return (
           <button
@@ -222,7 +228,7 @@ export function SeriesChips({ states, drawn, activeIndex, onToggle }: SeriesChip
             // series turned out absent must not read as one never pressed,
             // since pressing it again is what puts it away.
             aria-pressed={state !== "off"}
-            className="flex items-center gap-1.5 rounded-full bg-[var(--muted)] px-2.5 py-1 text-[var(--ink-2)] text-xs hover:text-[var(--ink)] aria-pressed:font-medium"
+            className="relative flex items-center gap-1.5 rounded-full bg-[var(--muted)] px-2.5 py-1 text-[var(--ink-2)] text-xs hover:text-[var(--ink)] aria-pressed:font-medium"
             // Pressed, the chip is washed in its series' own colour, the way
             // the sensor tiles are; off, it sits on the muted ground.
             style={
@@ -250,10 +256,14 @@ export function SeriesChips({ states, drawn, activeIndex, onToggle }: SeriesChip
                 forcedColorAdjust: "none",
               }}
             />
-            <span>{series.label}</span>
-            <span className="text-[var(--ink-2)] tabular-nums">
-              {chipReading(state, value, series)}
-            </span>
+            <span>{series.label}</span>{" "}
+            {reading ? (
+              // The chart's tooltip shows the same reading but is hidden from
+              // assistive technology, so this is the only place it is spoken.
+              <span className={state === "drawn" ? "sr-only" : "text-[var(--ink-2)]"}>
+                {reading}
+              </span>
+            ) : null}
           </button>
         );
       })}

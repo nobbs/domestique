@@ -1,16 +1,14 @@
 /**
- * The chips that turn a ride's recorded series on, and what each one says.
- *
- * The reading is the point of the chip: with the cursor somewhere on the ride,
- * a chip that only named its series would leave the rider reading values off a
- * line by eye.
+ * The chips that turn a ride's series on: which a ride is offered, and what
+ * each one shows and speaks.
  */
 
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import type { ActivityTrack } from "../../api/types";
 import type { AlignedSeries } from "../../lib/rideSeries";
-import { type RideSeriesKey, SeriesChips, type SeriesState } from "./RideSeries";
+import { offeredSeries, type RideSeriesKey, SeriesChips, type SeriesState } from "./RideSeries";
 
 /** Every series off, which is where a ride page starts. */
 function allOff(): Record<RideSeriesKey, SeriesState> {
@@ -26,6 +24,8 @@ function allOff(): Record<RideSeriesKey, SeriesState> {
   };
 }
 
+const EVERY = Object.keys(allOff()) as RideSeriesKey[];
+
 function heartRate(values: (number | null)[]): AlignedSeries {
   return {
     key: "heartRate",
@@ -37,9 +37,48 @@ function heartRate(values: (number | null)[]): AlignedSeries {
 }
 
 describe("the ride's series chips", () => {
+  it("offers only the series the ride holds", () => {
+    render(
+      <SeriesChips
+        offered={["heartRate", "power"]}
+        states={allOff()}
+        drawn={[]}
+        activeIndex={null}
+        onToggle={vi.fn()}
+      />,
+    );
+
+    expect(screen.getAllByRole("button").map((chip) => chip.textContent?.trim())).toEqual([
+      "Heart rate",
+      "Power",
+    ]);
+  });
+
+  it("reads what a ride holds off its track", () => {
+    const track: ActivityTrack = { coordinates: [], state: "stored" };
+
+    expect(offeredSeries({ ...track, availableSeries: ["power", "heartRate"] })).toEqual([
+      "heartRate",
+      "power",
+    ]);
+    expect(
+      offeredSeries({ ...track, availableSeries: ["speed"], estimatedPowerWatts: [null, 214] }),
+    ).toEqual(["speed", "estimatedPower"]);
+    expect(offeredSeries({ ...track, availableSeries: [] })).toEqual([]);
+    expect(offeredSeries(undefined)).toEqual([]);
+  });
+
   it("offers every series and asks for the one that is pressed", async () => {
     const onToggle = vi.fn();
-    render(<SeriesChips states={allOff()} drawn={[]} activeIndex={null} onToggle={onToggle} />);
+    render(
+      <SeriesChips
+        offered={EVERY}
+        states={allOff()}
+        drawn={[]}
+        activeIndex={null}
+        onToggle={onToggle}
+      />,
+    );
 
     expect(screen.getAllByRole("button")).toHaveLength(8);
     await userEvent.click(screen.getByRole("button", { name: /Heart rate/ }));
@@ -47,9 +86,12 @@ describe("the ride's series chips", () => {
     expect(onToggle).toHaveBeenCalledWith("heartRate");
   });
 
-  it("reads the series at the shared cursor", () => {
+  // The chart's tooltip is hidden from assistive technology, so the chip has to
+  // speak the reading although it no longer shows it.
+  it("speaks the reading at the shared cursor without showing it", () => {
     render(
       <SeriesChips
+        offered={EVERY}
         states={{ ...allOff(), heartRate: "drawn" }}
         drawn={[heartRate([120, 148])]}
         activeIndex={1}
@@ -59,13 +101,15 @@ describe("the ride's series chips", () => {
 
     const chip = screen.getByRole("button", { name: /Heart rate/ });
     expect(chip).toHaveAttribute("aria-pressed", "true");
-    expect(chip.textContent).toContain("148 bpm");
+    expect(chip).toHaveAccessibleName("Heart rate 148 bpm");
+    expect(screen.getByText("148 bpm")).toHaveClass("sr-only");
   });
 
   // A gap under the cursor says nothing rather than reading as a zero.
   it("says nothing where the series has a gap", () => {
     render(
       <SeriesChips
+        offered={EVERY}
         states={{ ...allOff(), heartRate: "drawn" }}
         drawn={[heartRate([120, null])]}
         activeIndex={1}
@@ -81,6 +125,7 @@ describe("the ride's series chips", () => {
   it("says a series the ride never recorded is not there", () => {
     render(
       <SeriesChips
+        offered={EVERY}
         states={{ ...allOff(), power: "absent" }}
         drawn={[]}
         activeIndex={null}
@@ -97,6 +142,7 @@ describe("the ride's series chips", () => {
   it("reads the lead over the prediction with its sign", () => {
     render(
       <SeriesChips
+        offered={EVERY}
         states={{ ...allOff(), aheadOfPrediction: "drawn" }}
         drawn={[
           {
@@ -123,6 +169,7 @@ describe("the ride's series chips", () => {
   it("says a ride with no prediction to compare against was not compared", () => {
     render(
       <SeriesChips
+        offered={EVERY}
         states={{ ...allOff(), aheadOfPrediction: "absent" }}
         drawn={[]}
         activeIndex={null}
@@ -140,6 +187,7 @@ describe("the ride's series chips", () => {
   it("tells a series the ride never recorded from one it could not ask for", () => {
     render(
       <SeriesChips
+        offered={EVERY}
         states={{ ...allOff(), cadence: "unavailable" }}
         drawn={[]}
         activeIndex={null}
@@ -155,6 +203,7 @@ describe("the ride's series chips", () => {
   it("marks a series still being fetched as pressed", () => {
     render(
       <SeriesChips
+        offered={EVERY}
         states={{ ...allOff(), cadence: "loading" }}
         drawn={[]}
         activeIndex={null}
@@ -164,29 +213,13 @@ describe("the ride's series chips", () => {
 
     expect(screen.getByRole("button", { name: /Cadence/ })).toHaveAttribute("aria-pressed", "true");
   });
-  // The estimate is not a reading, and a ride without one has not "failed to
-  // record" it: it carries a real meter, has no usable track, or its rider has
-  // entered no mass.
-  it("says an estimate the ride has none of was not estimated", () => {
-    render(
-      <SeriesChips
-        states={{ ...allOff(), estimatedPower: "absent" }}
-        drawn={[]}
-        activeIndex={null}
-        onToggle={vi.fn()}
-      />,
-    );
-
-    const chip = screen.getByRole("button", { name: /Estimated power/ });
-    expect(chip.textContent).toContain("not estimated");
-    expect(chip.textContent).not.toContain("not recorded");
-  });
 
   // Its own chip and its own colour: an estimate from a physics model must
   // never be read as the measurement the power chip carries.
   it("keeps the estimate apart from measured power", () => {
     render(
       <SeriesChips
+        offered={EVERY}
         states={{ ...allOff(), estimatedPower: "drawn" }}
         drawn={[
           {

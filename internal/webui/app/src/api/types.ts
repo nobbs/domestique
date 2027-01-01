@@ -208,6 +208,8 @@ export interface ActivityTrack {
    * absent for a ride that has real power, no usable track, or no rider mass.
    */
   estimatedPowerWatts?: (number | null)[] | undefined;
+  /** The series this ride can be asked for, which are the only ones to offer. */
+  availableSeries?: ActivitySeriesName[] | undefined;
   /**
    * The virtual world an indoor ride was ridden in, where this service knows
    * one: its line is drawn over that world's artwork rather than over ground.
@@ -244,6 +246,7 @@ export function activityTrack(feature: GeneratedActivityTrack | ActivityTrack): 
     world: feature.properties.world,
     roads: feature.properties.roads,
     estimatedPowerWatts: feature.properties.estimatedPowerWatts,
+    availableSeries: feature.properties.availableSeries,
     coordinates: geometry.coordinates.map(([longitude = 0, latitude = 0], index) => {
       const altitude = altitudes?.[index];
 
