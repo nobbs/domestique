@@ -1225,7 +1225,10 @@ browser origin described above, and answer 403 without it.
   that was submitted as a credential appears in it.
 
 The browser UI is served from the same origin and the same listener: an
-application entry document and immutable hashed static assets. `/auth/login`
+application entry document and immutable hashed static assets. Scripts,
+stylesheets and WebAssembly are sent Brotli-compressed to a client that accepts
+it, from copies made at build time, and as they are to any other client or for
+a range request. No other answer is compressed by the service. `/auth/login`
 is the one unauthenticated browser entry route, and serves that same entry
 document: the sign-in form is the application's, and this service renders no
 HTML of its own. `/`, `/routes/{provider}/{source-route-id}/{stage-order}`,

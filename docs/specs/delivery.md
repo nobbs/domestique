@@ -33,7 +33,7 @@ The repository provides these stable tasks:
 | `mise run test` | Runs the normal deterministic test suite with `CGO_ENABLED=0` and writes its JUnit report to a gitignored directory. |
 | `mise run test-race` | Runs the same suite under the race detector with `CGO_ENABLED=1` and an explicit `-timeout`. Instruments a test binary only; nothing published is built with cgo. |
 | `mise run build` | Compiles the Linux service binary for `BUILD_ARCH`, the machine's own architecture unless overridden, with `CGO_ENABLED=0`, after building the browser UI. |
-| `mise run ui-build` | Builds the browser UI bundle that the binary embeds. |
+| `mise run ui-build` | Builds the browser UI bundle that the binary embeds, with a Brotli copy beside each script, stylesheet and WebAssembly file. |
 | `mise run ui-dev` | Runs the UI dev server, proxying the API to the local service. |
 | `mise run storybook` | Runs the component workshop on port 6006. |
 | `mise run storybook-build` | Builds the static component workshop. |
