@@ -43,6 +43,7 @@ const drawn = vi.hoisted(() => ({
   bounds: null as number[] | null,
   profiles: [] as Array<Profile | null>,
   series: [] as AlignedSeries[],
+  virtual: undefined as boolean | undefined,
 }));
 
 vi.mock("./ActivityMap", () => ({
@@ -51,8 +52,10 @@ vi.mock("./ActivityMap", () => ({
     bounds: number[];
     profile: Profile | null;
     expanded: boolean;
+    virtual?: boolean;
     onExpandedChange: (expanded: boolean) => void;
   }) => {
+    drawn.virtual = props.virtual;
     drawn.coordinates = props.coordinates;
     drawn.bounds = props.bounds;
 
@@ -532,6 +535,23 @@ describe("one ride's page", () => {
     expect(
       screen.queryByText("This ride was recorded indoors, so there is no map."),
     ).not.toBeInTheDocument();
+  });
+
+  // A MyWhoosh ride has no world map, but its graphs hang on its line.
+  it("draws a virtual ride without a world, with its graphs", () => {
+    show({
+      bbox: [55.1, 24.1, 55.12, 24.12],
+      coordinates: [
+        [55.1, 24.1, 10],
+        [55.11, 24.11, 30],
+        [55.12, 24.12, 20],
+      ],
+      state: "indoor",
+    });
+
+    expect(screen.getByTestId("activity-map")).toBeInTheDocument();
+    expect(drawn.virtual).toBe(true);
+    expect(screen.getByRole("heading", { name: "Profile" })).toBeInTheDocument();
   });
 
   it("requests no track for a non-integer activity id", () => {

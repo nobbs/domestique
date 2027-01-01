@@ -224,6 +224,7 @@ export function ActivityPage() {
                   coordinates={coordinates}
                   bounds={track.data.bbox}
                   world={track.data.world}
+                  virtual={track.data.state === "indoor"}
                   windowBounds={windowBounds}
                   profile={profile}
                   activeProfile={shownProfile}

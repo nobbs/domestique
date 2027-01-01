@@ -1487,8 +1487,9 @@ type ActivityTrackWorld struct {
 	ImageQuarterTurns int `json:"imageQuarterTurns"`
 }
 
-// ActivityTrackProperties_State indoor names a ride recorded over no ground:
-// never given a line, regardless of whether it stored any coordinates.
+// ActivityTrackProperties_State indoor names a ride recorded over no ground.
+// It carries a line only where a virtual platform recorded one, whose
+// coordinates are that world's and must never be drawn over a basemap.
 type ActivityTrackProperties_State string
 
 const (
@@ -1504,8 +1505,9 @@ type ActivityTrackProperties_World struct {
 }
 
 type ActivityTrackProperties struct {
-	// indoor names a ride recorded over no ground: never given a line, regardless
-	// of whether it stored any coordinates.
+	// indoor names a ride recorded over no ground. It carries a line only where a
+	// virtual platform recorded one, whose coordinates are that world's and must
+	// never be drawn over a basemap.
 	State ActivityTrackProperties_State `json:"state"`
 	// The altitude at each coordinate, indexed 1:1 with them; null where that
 	// sample recorded none. Omitted, never all null, when no positioned sample

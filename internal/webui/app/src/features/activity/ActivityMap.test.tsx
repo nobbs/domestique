@@ -59,7 +59,12 @@ const WORLD = {
   imageQuarterTurns: 0,
 };
 
-function show(expanded: boolean, onExpandedChange = vi.fn(), world?: typeof WORLD) {
+function show(
+  expanded: boolean,
+  onExpandedChange = vi.fn(),
+  world?: typeof WORLD,
+  virtual = false,
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
@@ -71,6 +76,7 @@ function show(expanded: boolean, onExpandedChange = vi.fn(), world?: typeof WORL
         <ActivityMap
           coordinates={[]}
           world={world ?? null}
+          virtual={virtual}
           bounds={[8.4, 49, 8.6, 49.2]}
           profile={null}
           activeMetres={null}
@@ -182,5 +188,22 @@ describe("ActivityMap in a virtual world", () => {
       [11, -1],
       [11, -2],
     ]);
+  });
+});
+
+// MyWhoosh publishes no map, so its rides are drawn on a plain background:
+// over a basemap the line would claim ground it never touched.
+describe("ActivityMap in a world without a map", () => {
+  it("draws no basemap and no artwork, and offers no geolocate button", () => {
+    artwork.coordinates = null;
+    show(false, vi.fn(), undefined, true);
+
+    expect(
+      screen.getByRole("region", { name: "Recorded track in a virtual world" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Recorded track" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Find my location" })).not.toBeInTheDocument();
+    expect(artwork.coordinates).toBeNull();
+    expect(framed.bounds).toEqual([8.4, 49, 8.6, 49.2]);
   });
 });

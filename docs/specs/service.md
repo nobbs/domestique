@@ -681,16 +681,18 @@ The read-only JSON surface is small:
   carries `stored`. Only an activity of another target, or one this service
   holds no summary for, is `404`.
 
-  An indoor ride Zwift recorded in a virtual world this service knows the
-  bounds of is the one `indoor` ride served a line. It keeps `state: indoor` —
-  it was ridden over no ground — and carries, beside the line, `properties.world`:
+  An indoor ride Zwift or MyWhoosh recorded is the one `indoor` ride served a
+  line, which its graphs are drawn along as well. It keeps `state: indoor` — it
+  was ridden over no ground, and its line is never drawn over a basemap. In a
+  Zwift world this service knows the bounds of it carries, beside the line, `properties.world`:
   the world's id and name, the corners its coordinates fall between, `mapUrl`,
   the route below that serves that world's map artwork, and
   `imageQuarterTurns`, how many quarter turns clockwise a reader turns that
   artwork by before those corners describe it — Zwift draws the newer worlds'
   minimaps a quarter turn from the frame their coordinates are quoted in. The
-  line is drawn over that artwork and never over a basemap. An indoor ride in
-  no world this service names carries neither, exactly as before.
+  line is drawn over that artwork. In any other world, which is every MyWhoosh
+  one, it carries no `properties.world` and is drawn on a plain background. An
+  indoor ride a head unit recorded carries neither.
 - `GET /v1/zwift/worlds/{worldId}/map` returns one Zwift world's published map
   artwork, relayed from Zwift's CDN through this origin: the CDN sends no CORS
   header, so a browser cannot read it directly, and relaying also keeps which
@@ -1649,12 +1651,13 @@ attributed to no library route, timed over no climb and shown no map of the
 ground — its coordinates are a virtual world's, and a real map, a real forecast
 or a real route matched against them would all be false. A Zwift ride in a
 world this service knows is drawn over that world's own artwork instead, which
-is the only map its coordinates are true against. Which rides those are follows
+is the only map its coordinates are true against, and a virtual ride in any other
+world on a plain background. Which rides those are follows
 from the recorded workout type, so a Wahoo trainer ride is treated the same as a
 Zwift one. Its samples, including power and heart rate, are stored and derived
 exactly as an outdoor ride's are. A MyWhoosh ride is stored under the same
-indoor type and has no artwork: MyWhoosh publishes no world this service could
-place it in.
+indoor type and has no artwork: MyWhoosh publishes no map this service could
+draw it over.
 
 Once a ride has been derived, and where the operator has configured a Claude
 API key, `activity:analyse` asks a language model what to make of it

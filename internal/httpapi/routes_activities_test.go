@@ -809,9 +809,8 @@ func TestGetActivityTrackNamesWhyItHasNoLine(t *testing.T) {
 	}
 }
 
-// An indoor ride is served no geometry regardless of what it stored, because
-// its coordinates, if any, belong to a virtual world and a map of them would
-// be false.
+// An indoor ride no virtual platform recorded is served no geometry, whatever
+// it stored: a trainer stands still.
 func TestGetActivityTrackServesNoGeometryForAnIndoorRide(t *testing.T) {
 	t.Parallel()
 
@@ -877,27 +876,44 @@ func TestGetActivityTrackNamesNoWorldWithoutALine(t *testing.T) {
 	assert.Nil(t, view.Properties.World, "no line, so no world to draw it over")
 }
 
-// An indoor ride in no world this service knows is served as it was before
-// there were any: no line, and nothing to draw it over.
+// A virtual ride in a world this service has no map of still carries its line,
+// which the page's graphs are drawn along, but no world. A head unit's own
+// indoor ride carries neither.
 func TestGetActivityTrackServesNoWorldForAnUnknownOne(t *testing.T) {
 	t.Parallel()
 
-	for name, summary := range map[string]fakeProviderSummary{
-		"another provider": {provider: "wahoo", summary: []byte(`{"worldId":9}`)},
-		"unknown world":    {provider: activities.ProviderZwift, summary: []byte(`{"worldId":99}`)},
+	for name, expected := range map[string]struct {
+		worldOf ZwiftWorldOf
+		summary fakeProviderSummary
+		line    bool
+	}{
+		"head unit": {
+			summary: fakeProviderSummary{provider: "wahoo", summary: []byte(`{"worldId":9}`)}, worldOf: testWorldOf,
+		},
+		"unknown Zwift world": {
+			summary: fakeProviderSummary{provider: activities.ProviderZwift, summary: []byte(`{"worldId":99}`)},
+			worldOf: testWorldOf, line: true,
+		},
+		"no world table": {
+			summary: fakeProviderSummary{provider: activities.ProviderZwift, summary: []byte(`{"worldId":9}`)}, line: true,
+		},
+		"MyWhoosh": {
+			summary: fakeProviderSummary{provider: activities.ProviderMyWhoosh, summary: []byte(`{}`)},
+			worldOf: testWorldOf, line: true,
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			state := trackState("rider-a")
 			state.recordsStateTypes = map[string]int{"rider-a/1": 68}
-			state.providerSummaries = map[string]fakeProviderSummary{"rider-a/1": summary}
+			state.providerSummaries = map[string]fakeProviderSummary{"rider-a/1": expected.summary}
 			handler := activityHandler(t, state, nonAdminSessions("rider-a"))
 			handler.indoorTypes = []int{68}
-			handler.zwiftWorldOf = testWorldOf
+			handler.zwiftWorldOf = expected.worldOf
 
 			code, view := getTrack(t, handler, "/v1/activities/1/track")
 			require.Equal(t, http.StatusOK, code)
 			assert.Equal(t, trackStateIndoor, view.Properties.State)
-			assert.Nil(t, view.Geometry, "an indoor ride in no known world has no line")
+			assert.Equal(t, expected.line, view.Geometry != nil, "whether the ride carries its line")
 			assert.Nil(t, view.Properties.World)
 		})
 	}
