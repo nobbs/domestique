@@ -51,7 +51,7 @@
       "token": "Claude API key not accepted",
       "allowance": "Claude API limit reached",
       "executable": "Claude API request failed",
-      "unusable": "Claude's answer was unusable",
+      "unusable": "No usable answer from Claude",
       "state": "Database problem"
     },
     "surface:index": {

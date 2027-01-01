@@ -297,9 +297,69 @@ func TestAskGivesUpAtItsTimeout(t *testing.T) {
 		}))
 		started := time.Now()
 		_, err := client.Ask(t.Context(), &claude.Request{Prompt: testPrompt})
-		requireCategory(t, err, claude.CategoryUnavailable)
+		requireCategory(t, err, claude.CategoryUnusable)
 		require.ErrorIs(t, err, context.DeadlineExceeded)
 		assert.Equal(t, 3*time.Minute, time.Since(started))
+	})
+}
+
+// A timeout that follows a failed try is the API's doing and not the prompt's.
+func TestAskBlamesAFailingAPIForATimeout(t *testing.T) {
+	t.Parallel()
+
+	const hang = time.Hour
+	dropped := errors.New("connection reset")
+	for name, test := range map[string]struct {
+		failure error
+		after   []time.Duration
+		status  int
+	}{
+		"a slow 504 each time":             {status: http.StatusGatewayTimeout, after: []time.Duration{time.Minute}},
+		"a 503 and no time to try again":   {status: http.StatusServiceUnavailable, after: []time.Duration{89800 * time.Millisecond}},
+		"a connection dropped late":        {failure: dropped, after: []time.Duration{100 * time.Second}},
+		"a quick 529, then no answer":      {status: 529, after: []time.Duration{time.Second, hang}},
+		"two quick failures, then a hang":  {status: http.StatusInternalServerError, after: []time.Duration{time.Second, time.Second, hang}},
+		"an unreachable host, then a hang": {failure: dropped, after: []time.Duration{30 * time.Second, hang}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				asked := 0
+				client := newClient(t, roundTripper(func(request *http.Request) (*http.Response, error) {
+					after := test.after[min(asked, len(test.after)-1)]
+					asked++
+					select {
+					case <-request.Context().Done():
+						return nil, request.Context().Err()
+					case <-time.After(after):
+					}
+					if test.failure != nil {
+						return nil, test.failure
+					}
+
+					return respond(test.status, `{"type":"error","error":{"type":"api_error"}}`), nil
+				}))
+				_, err := client.Ask(t.Context(), &claude.Request{Prompt: testPrompt})
+				requireCategory(t, err, claude.CategoryUnavailable)
+			})
+		})
+	}
+}
+
+func TestAskBlamesNoAnswerForTheCallersOwnDeadline(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		client := newClient(t, roundTripper(func(request *http.Request) (*http.Response, error) {
+			<-request.Context().Done()
+
+			return nil, request.Context().Err()
+		}))
+		ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+		defer cancel()
+		_, err := client.Ask(ctx, &claude.Request{Prompt: testPrompt})
+		requireCategory(t, err, claude.CategoryUnavailable)
+		require.ErrorIs(t, err, context.DeadlineExceeded)
 	})
 }
 

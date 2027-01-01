@@ -154,7 +154,7 @@ func TestADerivationThatYieldsNothingRemovesTheAnalysis(t *testing.T) {
 	assert.Equal(t, []int64{1}, pendingIDs(pending))
 }
 
-// Every answer is billed, so a ride whose answers stay unusable is owed no more,
+// Every answer may be billed, so a ride whose answers stay unusable is owed no more,
 // across a restart too, and makes way for the rides after it.
 func TestActivitiesAwaitingAnalysisGivesUpOnARideWithUnusableAnswers(t *testing.T) {
 	t.Parallel()
@@ -175,7 +175,10 @@ func TestActivitiesAwaitingAnalysisGivesUpOnARideWithUnusableAnswers(t *testing.
 	}
 	assert.Equal(t, []int64{2}, owed())
 
-	// Figures derived anew are a new question, one ride at a time or all at once.
+	// Figures derived anew keep the count; only removing them starts it again,
+	// one ride at a time or all at once.
+	require.NoError(t, store.StoreActivityMetrics(t.Context(), "rider-a", 1, derivedMetrics(testInputs(), testCoefficients())))
+	assert.Equal(t, []int64{2}, owed())
 	require.NoError(t, store.StoreActivityMetrics(t.Context(), "rider-a", 1, activity.RideMetrics{}))
 	require.NoError(t, store.StoreActivityMetrics(t.Context(), "rider-a", 1, derivedMetrics(testInputs(), testCoefficients())))
 	assert.Equal(t, []int64{1}, owed())
