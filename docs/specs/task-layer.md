@@ -372,8 +372,12 @@ the one place a poll removes an activity
 ([service.md](service.md)). A rider who has entered no Zwift credentials is
 skipped rather than failed — most riders have none, and there is nothing there
 to read — and a refused sign-in is reported as an authorization failure without
-marking anything for renewal, because what it asks for is a password re-entered
-rather than a grant re-issued. Run by the edge from `activity:record`, it
+marking a grant for renewal, because what it asks for is a password re-entered
+rather than a grant re-issued. Only Zwift refusing the email and password
+themselves, a `400` or `401` to the sign-in request, is kept as a refusal
+([configuration.md](configuration.md)): the pair is then not sent again, and
+the poll is reported as not ready, until the rider saves one. Any other failure
+is tried again at the next poll. Run by the edge from `activity:record`, it
 reads Zwift only for a target holding a head unit's indoor ride inside the
 analysis hold below, and otherwise answers without a request: the edge exists so
 the Zwift copy replaces the head unit's before either is analysed, not to poll

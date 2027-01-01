@@ -924,6 +924,8 @@ func (p zwiftProvider) DownloadActivityFIT(ctx context.Context, summary activity
 
 func (p zwiftProvider) IsUnauthorized(err error) bool { return p.client.IsUnauthorized(err) }
 
+func (p zwiftProvider) IsSignInRefused(err error) bool { return p.client.IsGrantRefused(err) }
+
 func (p zwiftProvider) IsUnreadable(err error) bool { return p.client.IsUnreadable(err) }
 
 // zwiftReader lists one signed-in rider's own activities.

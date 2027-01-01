@@ -18,6 +18,9 @@ const (
 	CredentialZwiftEmail CredentialName = "zwift.email" //nolint:gosec // G101: a storage name, not a credential
 	// CredentialZwiftPassword is the rider's own Zwift account password.
 	CredentialZwiftPassword CredentialName = "zwift.password"
+	// CredentialZwiftRefused marks the pair the last sign-in refused; see
+	// NewZwiftRefusal.
+	CredentialZwiftRefused CredentialName = "zwift.refused" //nolint:gosec // G101: a storage name, not a credential
 	// CredentialWahooEmail is the rider's own Wahoo account email, used only for
 	// the device sign-in that sets each route's provider_id.
 	CredentialWahooEmail CredentialName = "wahoo.email"
@@ -44,6 +47,33 @@ const (
 	// NewMyWhooshStatus.
 	CredentialMyWhooshStatus CredentialName = "mywhoosh.status"
 )
+
+// ZwiftCredentialNames are every name a Zwift removal clears.
+func ZwiftCredentialNames() []CredentialName {
+	return []CredentialName{CredentialZwiftEmail, CredentialZwiftPassword, CredentialZwiftRefused}
+}
+
+// NewZwiftRefusal marks the current Zwift pair refused. It is bound to that
+// pair, so a refusal stored after the rider changed the pair is ignored.
+func NewZwiftRefusal(credentials map[CredentialName]Credential) Credential {
+	return NewCredential([]byte(zwiftPairFingerprint(credentials)))
+}
+
+// ZwiftRefused reports whether the last sign-in refused the current Zwift pair.
+func ZwiftRefused(credentials map[CredentialName]Credential) bool {
+	refusal := credentials[CredentialZwiftRefused]
+
+	return refusal.IsSet() && bytes.Equal(refusal.value, []byte(zwiftPairFingerprint(credentials)))
+}
+
+// SameZwiftPair reports whether two reads hold the same Zwift email and password.
+func SameZwiftPair(a, b map[CredentialName]Credential) bool {
+	return zwiftPairFingerprint(a) == zwiftPairFingerprint(b)
+}
+
+func zwiftPairFingerprint(credentials map[CredentialName]Credential) string {
+	return pairFingerprint(credentials[CredentialZwiftEmail], credentials[CredentialZwiftPassword])
+}
 
 // WahooCredentialNames are every name a Wahoo save or removal resets, so new
 // credentials never reuse a session or a refusal the old ones earned.

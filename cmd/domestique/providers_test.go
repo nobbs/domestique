@@ -505,7 +505,33 @@ func TestZwiftProviderReportsARefusedSignIn(t *testing.T) {
 	_, err := provider.SignIn(t.Context(), []byte("rider@example.test"), []byte("wrong"))
 	require.ErrorContains(t, err, "signing in to Zwift")
 	assert.True(t, provider.IsUnauthorized(err), "a refused grant is an authorization failure")
+	assert.True(t, provider.IsSignInRefused(err), "and the rider's own pair's")
 	assert.False(t, provider.IsUnreadable(err), "and not one activity's own")
+}
+
+// A pair Zwift accepted is not refused by what it answers to the profile.
+func TestZwiftProviderDoesNotBlameThePairForARefusedProfile(t *testing.T) {
+	t.Parallel()
+
+	for _, status := range []int{http.StatusUnauthorized, http.StatusForbidden} {
+		server := httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+			if request.Method != http.MethodPost {
+				writer.WriteHeader(status)
+
+				return
+			}
+			assert.NoError(t, json.NewEncoder(writer).Encode(map[string]any{
+				"access_token": "access", "refresh_token": "refresh", "expires_in": 3600,
+			}))
+		}))
+
+		provider := newZwiftTestProvider(t, server)
+		_, err := provider.SignIn(t.Context(), []byte("rider@example.test"), []byte("hunter2"))
+		server.Close()
+		require.ErrorContains(t, err, "reading the Zwift profile")
+		assert.True(t, provider.IsUnauthorized(err), status)
+		assert.False(t, provider.IsSignInRefused(err), status)
+	}
 }
 
 // A signed-in rider whose profile cannot be read has no handle to list by.

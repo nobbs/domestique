@@ -127,8 +127,9 @@ func (h *Handler) writeRiderProfile(writer http.ResponseWriter, request *http.Re
 			Stopping:                      stoppingSuggestion(suggestions.Stopping),
 		},
 		Zwift: openapi.RiderCredentialState{
-			EmailSet:    credentials[rider.CredentialZwiftEmail].IsSet(),
-			PasswordSet: credentials[rider.CredentialZwiftPassword].IsSet(),
+			EmailSet:      credentials[rider.CredentialZwiftEmail].IsSet(),
+			PasswordSet:   credentials[rider.CredentialZwiftPassword].IsSet(),
+			SignInRefused: rider.ZwiftRefused(credentials),
 		},
 		Wahoo: openapi.RiderWahooCredentialState{
 			EmailSet:      credentials[rider.CredentialWahooEmail].IsSet(),
@@ -140,8 +141,8 @@ func (h *Handler) writeRiderProfile(writer http.ResponseWriter, request *http.Re
 }
 
 // SetRiderZwiftCredentials writes only the caller's own Zwift credentials that
-// were typed; one left out keeps whatever is stored. Never returns a value:
-// the answer is 204, on the same terms the write itself carries.
+// were typed and forgets the refusal the old ones earned; one left out keeps
+// whatever is stored. Never returns a value: the answer is 204, on the same terms the write itself carries.
 func (h *Handler) SetRiderZwiftCredentials(writer http.ResponseWriter, request *http.Request) {
 	body, ok := settingsBody[openapi.RiderZwiftCredentialsUpdate](h, writer, request)
 	if !ok {
@@ -151,6 +152,7 @@ func (h *Handler) SetRiderZwiftCredentials(writer http.ResponseWriter, request *
 		rider.CredentialZwiftEmail:    body.Email,
 		rider.CredentialZwiftPassword: body.Password,
 	})
+	credentials[rider.CredentialZwiftRefused] = rider.Credential{}
 	if err := h.state.SetRiderCredentials(request.Context(), identityOf(request.Context()).Subject, credentials); err != nil {
 		h.unavailable(writer)
 
@@ -162,7 +164,7 @@ func (h *Handler) SetRiderZwiftCredentials(writer http.ResponseWriter, request *
 // DeleteRiderZwiftCredentials removes both of the caller's own Zwift
 // credentials, so a rider can revoke their own account from the page.
 func (h *Handler) DeleteRiderZwiftCredentials(writer http.ResponseWriter, request *http.Request) {
-	h.clearRiderCredentials(writer, request, rider.CredentialZwiftEmail, rider.CredentialZwiftPassword)
+	h.clearRiderCredentials(writer, request, rider.ZwiftCredentialNames()...)
 }
 
 // SetRiderWahooCredentials writes only the caller's own Wahoo credentials that

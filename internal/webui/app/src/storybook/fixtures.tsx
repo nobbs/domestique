@@ -358,7 +358,7 @@ export const riderProfile: RiderProfile = {
     thresholdHeartRateBpm: 168,
     functionalThresholdPowerWatts: 261,
   },
-  zwift: { emailSet: false, passwordSet: false },
+  zwift: { emailSet: false, passwordSet: false, signInRefused: false },
   mywhoosh: { emailSet: false, passwordSet: false },
   wahoo: { emailSet: false, passwordSet: false, signInRefused: false },
 };

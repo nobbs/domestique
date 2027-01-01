@@ -40,6 +40,20 @@ func TestCredentialDoesNotRenderItsValue(t *testing.T) {
 	}
 }
 
+func TestZwiftRefusalHoldsOnlyForThePairItWasStoredFor(t *testing.T) {
+	t.Parallel()
+	credentials := map[rider.CredentialName]rider.Credential{
+		rider.CredentialZwiftEmail:    rider.NewCredential([]byte("rider@example.test")),
+		rider.CredentialZwiftPassword: rider.NewCredential([]byte("old")),
+	}
+	assert.False(t, rider.ZwiftRefused(credentials), "nothing refused yet")
+	credentials[rider.CredentialZwiftRefused] = rider.NewZwiftRefusal(credentials)
+	assert.True(t, rider.ZwiftRefused(credentials))
+
+	credentials[rider.CredentialZwiftPassword] = rider.NewCredential([]byte("new"))
+	assert.False(t, rider.ZwiftRefused(credentials), "a refusal of the old password")
+}
+
 func TestWahooSessionAndRefusalHoldOnlyForThePairTheyWereStoredFor(t *testing.T) {
 	t.Parallel()
 	credentials := map[rider.CredentialName]rider.Credential{

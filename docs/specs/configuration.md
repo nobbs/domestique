@@ -369,6 +369,11 @@ because a rider must be able to revoke their own account without the
 deployment losing its database. Removing one account's pair leaves the
 other's stored.
 
+One more name is held beside the Zwift pair and written by the service itself,
+never by a request: `zwift.refused`, which marks the pair refused by the last
+sign-in, so the rider's page can say so and the pair is not sent again. Saving or
+removing the pair clears it.
+
 Two more names are held beside the Wahoo pair and written by the service
 itself, never by a request: `wahoo.session`, the device session a sign-in
 issued, kept because the device API can neither refresh nor end one; and

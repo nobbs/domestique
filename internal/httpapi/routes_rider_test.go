@@ -436,6 +436,27 @@ func TestSetRiderZwiftCredentialsLeavesOutAFieldNotTyped(t *testing.T) {
 		state.riderCredentials["rider-a"][rider.CredentialZwiftPassword].Bytes())
 }
 
+// The page is told of a refused pair, and a save forgets it.
+func TestRiderZwiftCredentialsReportARefusalUntilTheNextSave(t *testing.T) {
+	t.Parallel()
+
+	state := riderState()
+	stored := map[rider.CredentialName]rider.Credential{
+		rider.CredentialZwiftEmail:    rider.NewCredential([]byte("rider@example.test")),
+		rider.CredentialZwiftPassword: rider.NewCredential([]byte("old")),
+	}
+	stored[rider.CredentialZwiftRefused] = rider.NewZwiftRefusal(stored)
+	require.NoError(t, state.SetRiderCredentials(t.Context(), "rider-a", stored))
+	handler := riderHandler(t, state, "rider-a")
+	assert.True(t, riderProfileOf(t, handler, authenticatedRequest(http.MethodGet, riderPath)).Zwift.SignInRefused)
+
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, authenticatedRequestWithBody(http.MethodPut, riderZwiftCredentialsPath,
+		`{"password": "old"}`))
+	require.Equal(t, http.StatusNoContent, response.Code)
+	assert.False(t, riderProfileOf(t, handler, authenticatedRequest(http.MethodGet, riderPath)).Zwift.SignInRefused)
+}
+
 // DELETE clears both credentials.
 func TestDeleteRiderZwiftCredentialsClearsBoth(t *testing.T) {
 	t.Parallel()

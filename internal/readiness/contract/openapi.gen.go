@@ -1134,12 +1134,14 @@ type RiderProfile struct {
 	Wahoo       RiderWahooCredentialState    `json:"wahoo"`
 }
 
-// RiderCredentialState Whether the rider's own email and password are stored.
-// Never the values themselves: a credential entered on this page is written
-// and never read back, over the rider's own subject alone.
+// RiderCredentialState Whether the rider's own email and password are stored,
+// and whether the last sign-in refused them. Never the values themselves: a
+// credential entered on this page is written and never read back, over the
+// rider's own subject alone.
 type RiderCredentialState struct {
-	EmailSet    bool `json:"emailSet"`
-	PasswordSet bool `json:"passwordSet"`
+	EmailSet      bool `json:"emailSet"`
+	PasswordSet   bool `json:"passwordSet"`
+	SignInRefused bool `json:"signInRefused"`
 }
 
 // RiderMyWhooshCredentialState_LastCheck Absent until the stored pair has been

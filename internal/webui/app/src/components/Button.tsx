@@ -23,7 +23,7 @@
  */
 
 import { IconExternalLink } from "@tabler/icons-react";
-import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from "react";
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode, Ref } from "react";
 import { Link, type LinkProps } from "react-router";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -148,6 +148,7 @@ function content(icon: ReactNode, children: ReactNode) {
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>, ButtonStyleProps {
   children?: ReactNode;
+  ref?: Ref<HTMLButtonElement>;
 }
 
 /**

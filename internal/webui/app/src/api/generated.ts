@@ -1434,11 +1434,12 @@ export interface RiderSuggestions {
 }
 
 /**
- * Whether the rider's own email and password are stored. Never the values themselves: a credential entered on this page is written and never read back, over the rider's own subject alone.
+ * Whether the rider's own email and password are stored, and whether the last sign-in refused them. Never the values themselves: a credential entered on this page is written and never read back, over the rider's own subject alone.
  */
 export interface RiderCredentialState {
   emailSet: boolean;
   passwordSet: boolean;
+  signInRefused: boolean;
 }
 
 /**

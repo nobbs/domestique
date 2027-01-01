@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"log/slog"
 	"time"
+
+	"github.com/nobbs/domestique/internal/rider"
 )
 
 // ZwiftPagesPerPoll bounds how far back into a rider's history one poll reads.
@@ -25,6 +27,9 @@ type ZwiftSource interface {
 	// reader: the file is a public object the grant plays no part in.
 	DownloadActivityFIT(ctx context.Context, summary Summary) ([]byte, error)
 	IsUnauthorized(err error) bool
+	// IsSignInRefused reports that Zwift refused the email and password
+	// themselves, rather than a request made with or beside them.
+	IsSignInRefused(err error) bool
 	// IsUnreadable reports a refusal that belongs to one activity or its file
 	// rather than to the connection, the quota or the grant.
 	IsUnreadable(err error) bool
@@ -57,9 +62,9 @@ type Workout struct {
 type ZwiftStore interface {
 	IndoorRideStore
 	TargetOwner(ctx context.Context, targetID string) (string, error)
-	// RiderZwiftCredentials are the rider's own Zwift email and password, each
-	// empty when it has not been entered.
-	RiderZwiftCredentials(ctx context.Context, subject string) (email, password []byte, err error)
+	RiderCredentials(ctx context.Context, subject string) (map[rider.CredentialName]rider.Credential, error)
+	SetRiderCredentials(ctx context.Context, subject string,
+		credentials map[rider.CredentialName]rider.Credential) error
 	// SetRiderZwiftFTP records the FTP a poll's sign-in read off the rider's
 	// own profile, and when it read it; zero removes it.
 	SetRiderZwiftFTP(ctx context.Context, subject string, watts float64, at time.Time) error
@@ -109,8 +114,8 @@ func (p *ZwiftPoller) HoldsTrainerCopy(ctx context.Context, targetID string) (bo
 //
 // A rider who has entered no Zwift credentials is not ready rather than failed:
 // most riders have none, and there is nothing to poll for them. A refused
-// grant marks nothing for re-authorization — there is no OAuth to redo, the
-// rider re-enters a password.
+// pair is kept as refused and not sent again until the rider saves one, which
+// is not ready either.
 func (p *ZwiftPoller) Poll(ctx context.Context, targetID string) Result {
 	subject, err := p.store.TargetOwner(ctx, targetID)
 	if err != nil {
@@ -119,15 +124,22 @@ func (p *ZwiftPoller) Poll(ctx context.Context, targetID string) Result {
 	if subject == "" {
 		return Result{Outcome: NotReady}
 	}
-	email, password, credentialsErr := p.store.RiderZwiftCredentials(ctx, subject)
+	credentials, credentialsErr := p.store.RiderCredentials(ctx, subject)
 	if credentialsErr != nil {
 		return Result{Outcome: Failed, Failure: FailureState}
 	}
-	if len(email) == 0 || len(password) == 0 {
+	email, password := credentials[rider.CredentialZwiftEmail], credentials[rider.CredentialZwiftPassword]
+	if !email.IsSet() || !password.IsSet() || rider.ZwiftRefused(credentials) {
 		return Result{Outcome: NotReady}
 	}
-	reader, signInErr := p.source.SignIn(ctx, email, password)
+	reader, signInErr := p.source.SignIn(ctx, email.Bytes(), password.Bytes())
 	if signInErr != nil {
+		if p.source.IsSignInRefused(signInErr) {
+			if err := p.keepRefusal(ctx, subject, credentials); err != nil {
+				return Result{Outcome: Failed, Failure: FailureState}
+			}
+		}
+
 		return Result{Outcome: Failed, Failure: p.classify(targetID, signInErr)}
 	}
 	// A profile holding no FTP clears the last one, so the page never offers
@@ -159,6 +171,27 @@ func (p *ZwiftPoller) Poll(ctx context.Context, targetID string) Result {
 	result.Outcome = Polled
 
 	return result
+}
+
+// keepRefusal records that Zwift refused the pair this poll signed in with,
+// unless the rider changed or removed it meanwhile.
+func (p *ZwiftPoller) keepRefusal(
+	ctx context.Context, subject string, used map[rider.CredentialName]rider.Credential,
+) error {
+	current, err := p.store.RiderCredentials(ctx, subject)
+	if err != nil {
+		return fmt.Errorf("re-reading the rider's zwift credentials: %w", err)
+	}
+	if !rider.SameZwiftPair(current, used) {
+		return nil
+	}
+	if err := p.store.SetRiderCredentials(ctx, subject, map[rider.CredentialName]rider.Credential{
+		rider.CredentialZwiftRefused: rider.NewZwiftRefusal(used),
+	}); err != nil {
+		return fmt.Errorf("recording the rider's zwift sign-in: %w", err)
+	}
+
+	return nil
 }
 
 // storeNew stores every listed ride the target does not hold, oldest first.

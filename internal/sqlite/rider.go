@@ -209,17 +209,6 @@ func nullRiderValue(value rider.Value) sql.NullFloat64 {
 	return sql.NullFloat64{Float64: value.Number, Valid: value.Set}
 }
 
-// RiderZwiftCredentials are one rider's own Zwift email and password, each
-// empty when they have not entered it.
-func (s *Store) RiderZwiftCredentials(ctx context.Context, subject string) (email, password []byte, err error) {
-	credentials, err := s.RiderCredentials(ctx, subject)
-	if err != nil {
-		return nil, nil, err
-	}
-
-	return credentials[rider.CredentialZwiftEmail].Bytes(), credentials[rider.CredentialZwiftPassword].Bytes(), nil
-}
-
 // SetRiderZwiftFTP records the FTP a Zwift poll's sign-in read from the
 // rider's own profile, and when it was read, unless the rider no longer holds
 // both Zwift credentials. Zero or less removes it.

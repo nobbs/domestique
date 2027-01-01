@@ -1221,7 +1221,8 @@ browser origin described above, and answer 403 without it.
   fields the body names; a field left out keeps whatever is stored. The
   `DELETE` removes both, which is the one credential a rider can clear from the
   page rather than only from losing the database. `GET /v1/settings/rider`
-  answers a `zwift` object naming only whether each is set.
+  answers a `zwift` object naming whether each is set and whether Zwift refused
+  the pair at the last sign-in, which a save forgets.
 
 - `PUT /v1/settings/rider/credentials/mywhoosh` and
   `DELETE /v1/settings/rider/credentials/mywhoosh` are the same terms for the
