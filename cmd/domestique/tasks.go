@@ -33,6 +33,7 @@ const (
 	taskActivityRecord     = httpapi.TaskActivityRecord
 	taskActivityDerive     = httpapi.TaskActivityDerive
 	taskZwiftPoll          = httpapi.TaskZwiftPoll
+	taskMyWhooshPoll       = httpapi.TaskMyWhooshPoll
 	taskActivityAnalyse    = "activity:analyse"
 	taskActivityReanalyse  = httpapi.TaskActivityReanalyse
 )
@@ -82,6 +83,10 @@ const activityPollInterval = 12 * time.Hour
 // publishes no quota, and a poll is a sign-in and a handful of pages; six hours
 // is often enough that an evening's ride is derived the same night.
 const zwiftPollInterval = 6 * time.Hour
+
+// myWhooshPollInterval is how often a rider's own MyWhoosh account is read, on
+// the same terms. The analysis hold (activity.trainerCopyHold) covers both.
+const myWhooshPollInterval = 6 * time.Hour
 
 // The weather half of a derivation pass is bounded per target per run, so a
 // stored history needs several to be asked about; hourly drains one in a day at
@@ -164,8 +169,8 @@ type synchronizer interface {
 	Predict(ctx context.Context) (failed int, err error)
 }
 
-// activityPoller is the activity work the task layer starts; zwiftPoller is
-// the reading of a rider's own Zwift account, which has no notification to
+// activityPoller is the activity work the task layer starts; indoorPoller is
+// the reading of a rider's own Zwift or MyWhoosh account, which has no notification to
 // serve and so no single-ride read.
 type activityPoller interface {
 	targetPoller
@@ -176,7 +181,7 @@ type targetPoller interface {
 	Poll(ctx context.Context, targetID string) activity.Result
 }
 
-type zwiftPoller interface {
+type indoorPoller interface {
 	targetPoller
 	HoldsTrainerCopy(ctx context.Context, targetID string) (bool, error)
 }
@@ -244,7 +249,7 @@ func pauseWithFeatures(definitions []task.Definition, features func() runtimecon
 		switch definitions[index].Name {
 		case taskSyncPlan:
 			definitions[index].Paused = planner
-		case taskActivityPoll, taskActivityRecord, taskZwiftPoll, taskActivityDerive,
+		case taskActivityPoll, taskActivityRecord, taskZwiftPoll, taskMyWhooshPoll, taskActivityDerive,
 			taskActivityAnalyse, taskActivityReanalyse, taskRideModelCalibrate:
 			definitions[index].Paused = rides
 		}
@@ -467,24 +472,39 @@ func activityPollTask(
 	}
 }
 
-// zwiftPollTask reads each target owner's own Zwift rides into the store. It
+// zwiftPollTask reads each target owner's own Zwift rides into the store.
+func zwiftPollTask(
+	poller indoorPoller, enabled func(string) func() bool, targetIDs func() []string,
+) task.Definition {
+	return indoorPollTask(taskZwiftPoll, zwiftPollInterval, poller, enabled, targetIDs)
+}
+
+// myWhooshPollTask reads each target owner's own MyWhoosh rides into the store.
+func myWhooshPollTask(
+	poller indoorPoller, enabled func(string) func() bool, targetIDs func() []string,
+) task.Definition {
+	return indoorPollTask(taskMyWhooshPoll, myWhooshPollInterval, poller, enabled, targetIDs)
+}
+
+// indoorPollTask reads each target owner's own account at an indoor platform. It
 // takes the same exclusive resource the Wahoo poll does — it writes the same
 // rows, and removes the head unit's copy of a ride it stores.
 //
-// It follows a recorded ride so the Zwift copy can replace the head unit's before
-// either is analysed; a chained run reads Zwift only for a target holding one.
-func zwiftPollTask(
-	poller zwiftPoller, enabled func(string) func() bool, targetIDs func() []string,
+// It follows a recorded ride so the platform's copy can replace the head unit's
+// before either is analysed; a chained run reads only for a target holding one.
+func indoorPollTask(
+	name string, interval time.Duration,
+	poller indoorPoller, enabled func(string) func() bool, targetIDs func() []string,
 ) task.Definition {
 	return task.Definition{
-		Name:         taskZwiftPoll,
+		Name:         name,
 		ParkWhenHeld: true,
-		Enabled:      enabled(taskZwiftPoll),
+		Enabled:      enabled(name),
 		Resources: func(string) []task.Resource {
 			return []task.Resource{{Name: resourceActivities, Exclusive: true}}
 		},
-		Schedule:     task.Every(func() time.Duration { return zwiftPollInterval }),
-		InitialDelay: func() time.Duration { return zwiftPollInterval },
+		Schedule:     task.Every(func() time.Duration { return interval }),
+		InitialDelay: func() time.Duration { return interval },
 		FanOut:       targetIDs,
 		Follows:      []string{taskActivityRecord},
 		Backoff:      task.Backoff{Base: targetBackoffBase, Cap: backoffCap},
@@ -601,7 +621,7 @@ func activityDeriveTask(
 		Name:           taskActivityDerive,
 		ParkWhenHeld:   true,
 		Enabled:        enabled(taskActivityDerive),
-		Follows:        []string{taskActivityPoll, taskActivityRecord, taskZwiftPoll},
+		Follows:        []string{taskActivityPoll, taskActivityRecord, taskZwiftPoll, taskMyWhooshPoll},
 		FollowsChanges: []string{taskSyncSource, taskSyncPlan},
 		Schedule:       task.Every(func() time.Duration { return activityDeriveInterval }),
 		InitialDelay:   func() time.Duration { return activityDeriveInitialDelay },
@@ -737,7 +757,8 @@ func activityDetail(failure activity.Failure) task.Detail {
 		return detailActivityState
 	case activity.FailureRejected:
 		return detailActivityRejected
-	case activity.FailureToken, activity.FailureAllowance, activity.FailureExecutable, activity.FailureUnusable:
+	case activity.FailureToken, activity.FailureAllowance, activity.FailureExecutable, activity.FailureUnusable,
+		activity.FailureChanged:
 		return task.Detail(failure)
 	case activity.FailureUpstream, activity.FailureNone:
 	}

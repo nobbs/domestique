@@ -620,3 +620,76 @@ func TestDisconnectWahooWithoutATargetIsNotFound(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, response.Code, response.Body.String())
 	assert.Empty(t, oauthService.disconnected)
 }
+
+const riderMyWhooshCredentialsPath = "/v1/settings/rider/credentials/mywhoosh" //nolint:gosec // G101: a route path, not a credential
+
+// Saving checks the account at once, over the caller's own target alone, so the
+// page can say what came of it. An empty save keeps the pair and checks again.
+func TestSetRiderMyWhooshCredentialsStoresThemAndChecksTheAccount(t *testing.T) {
+	t.Parallel()
+
+	state := riderState()
+	tasks := &fakeTasks{}
+	handler := riderHandlerWithTasks(t, state, "rider-a", tasks)
+	put := func(body string) {
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, authenticatedRequestWithBody(http.MethodPut, riderMyWhooshCredentialsPath, body))
+		require.Equal(t, http.StatusNoContent, response.Code, response.Body.String())
+		assert.Empty(t, response.Body.String())
+	}
+
+	put(`{"email": "rider@example.test", "password": "hunter2"}`)
+	stored := state.riderCredentials["rider-a"]
+	assert.Equal(t, []byte("hunter2"), stored[rider.CredentialMyWhooshPassword].Bytes())
+	assert.Equal(t, []startedTask{{name: TaskMyWhooshPoll, argument: "rider-a"}}, tasks.requested)
+	view := riderProfileOf(t, handler, authenticatedRequest(http.MethodGet, riderPath))
+	assert.Equal(t, openapi.RiderMyWhooshCredentialState{EmailSet: true, PasswordSet: true}, view.Mywhoosh, "not checked yet")
+
+	stored[rider.CredentialMyWhooshSession] = rider.NewMyWhooshSession(stored, rider.MyWhooshSession{AccessToken: "secret"})
+	stored[rider.CredentialMyWhooshStatus] = rider.NewMyWhooshStatus(stored, rider.MyWhooshApproval, activityClock())
+	view = riderProfileOf(t, handler, authenticatedRequest(http.MethodGet, riderPath))
+	require.NotNil(t, view.Mywhoosh.LastCheck)
+	assert.Equal(t, openapi.RiderMyWhooshCredentialState_LastCheckApproval, *view.Mywhoosh.LastCheck)
+	require.NotNil(t, view.Mywhoosh.CheckedAt)
+	assert.True(t, activityClock().Equal(*view.Mywhoosh.CheckedAt))
+
+	put(`{}`)
+	assert.Len(t, tasks.requested, 2, "an empty save asks for another check")
+	assert.NotContains(t, stored, rider.CredentialMyWhooshStatus)
+	assert.Contains(t, stored, rider.CredentialMyWhooshSession, "the session still belongs to the pair")
+}
+
+func TestDeleteRiderMyWhooshCredentialsLeavesNothingBehind(t *testing.T) {
+	t.Parallel()
+
+	state := riderState()
+	stored := map[rider.CredentialName]rider.Credential{rider.CredentialZwiftEmail: rider.NewCredential([]byte("z"))}
+	for _, name := range rider.MyWhooshCredentialNames() {
+		stored[name] = rider.NewCredential([]byte("x"))
+	}
+	state.riderCredentials = map[string]map[rider.CredentialName]rider.Credential{"rider-a": stored}
+
+	response := httptest.NewRecorder()
+	riderHandler(t, state, "rider-a").ServeHTTP(response,
+		authenticatedRequest(http.MethodDelete, riderMyWhooshCredentialsPath))
+	require.Equal(t, http.StatusNoContent, response.Code, response.Body.String())
+	assert.Equal(t, map[rider.CredentialName]rider.Credential{
+		rider.CredentialZwiftEmail: rider.NewCredential([]byte("z")),
+	}, stored)
+}
+
+func TestRiderMyWhooshCredentialsReportAnUnreadableStoreAndAnUnknownField(t *testing.T) {
+	t.Parallel()
+
+	state, tasks := riderState(), &fakeTasks{}
+	handler := riderHandlerWithTasks(t, state, "rider-a", tasks)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, authenticatedRequestWithBody(http.MethodPut, riderMyWhooshCredentialsPath, `{"force": true}`))
+	assert.Equal(t, http.StatusBadRequest, response.Code)
+
+	state.riderCredentialsErr = errors.New("unreadable")
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, authenticatedRequestWithBody(http.MethodPut, riderMyWhooshCredentialsPath, `{"email": "x"}`))
+	assert.Equal(t, http.StatusServiceUnavailable, response.Code)
+	assert.Empty(t, tasks.requested, "nothing was saved, so nothing is checked")
+}

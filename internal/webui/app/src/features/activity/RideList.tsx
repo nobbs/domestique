@@ -16,6 +16,7 @@ import {
   formatDuration,
   formatPrecipitation,
 } from "../../lib/format";
+import { indoorPlatform } from "../../lib/indoorPlatform";
 import { type Granularity, ridesByPeriod, weekRangeLabel } from "../../lib/volume";
 import { temperatureColour, weatherIcon } from "../../lib/weather";
 
@@ -125,6 +126,7 @@ export function RideList({
                 {group.rides.map((ride) => {
                   const colour = ride.indoor ? "var(--ground-indoor)" : "var(--ground-outdoor)";
                   const started = new Date(ride.startedAt);
+                  const platform = indoorPlatform(ride);
                   return (
                     <li key={ride.id} className="border-[var(--panel)] border-b-2 last:border-b-0">
                       <Link
@@ -164,7 +166,7 @@ export function RideList({
                               </span>
                             ) : null}
                             <Weather ride={ride} />
-                            {ride.provider === "zwift" ? <span>Zwift</span> : null}
+                            {platform ? <span>{platform}</span> : null}
                             <MatchedRoute ride={ride} titles={routeTitles} />
                           </span>
                         </span>

@@ -147,12 +147,13 @@ type ActivityID string
 
 // Activity_Provider Which upstream this service read the ride from, not where
 // it was ridden: an indoor ride recorded by a Wahoo head unit still answers
-// wahoo, not zwift.
+// wahoo, not zwift or mywhoosh.
 type Activity_Provider string
 
 const (
-	Activity_ProviderWahoo Activity_Provider = "wahoo"
-	Activity_ProviderZwift Activity_Provider = "zwift"
+	Activity_ProviderWahoo    Activity_Provider = "wahoo"
+	Activity_ProviderZwift    Activity_Provider = "zwift"
+	Activity_ProviderMywhoosh Activity_Provider = "mywhoosh"
 )
 
 type Activity struct {
@@ -174,7 +175,8 @@ type Activity struct {
 	// trainer or virtual ride, whichever upstream recorded it.
 	Indoor bool `json:"indoor"`
 	// Which upstream this service read the ride from, not where it was ridden: an
-	// indoor ride recorded by a Wahoo head unit still answers wahoo, not zwift.
+	// indoor ride recorded by a Wahoo head unit still answers wahoo, not zwift or
+	// mywhoosh.
 	Provider Activity_Provider `json:"provider"`
 	// The ride's name as Zwift lists it, from its own single-activity response: a
 	// structured workout's name, or a free ride's route. Absent for every other
@@ -1125,10 +1127,11 @@ type TaskRunPage struct {
 }
 
 type RiderProfile struct {
-	Profile     RiderParameters           `json:"profile"`
-	Suggestions RiderSuggestions          `json:"suggestions"`
-	Zwift       RiderCredentialState      `json:"zwift"`
-	Wahoo       RiderWahooCredentialState `json:"wahoo"`
+	Profile     RiderParameters              `json:"profile"`
+	Suggestions RiderSuggestions             `json:"suggestions"`
+	Zwift       RiderCredentialState         `json:"zwift"`
+	Mywhoosh    RiderMyWhooshCredentialState `json:"mywhoosh"`
+	Wahoo       RiderWahooCredentialState    `json:"wahoo"`
 }
 
 // RiderCredentialState Whether the rider's own email and password are stored.
@@ -1137,6 +1140,40 @@ type RiderProfile struct {
 type RiderCredentialState struct {
 	EmailSet    bool `json:"emailSet"`
 	PasswordSet bool `json:"passwordSet"`
+}
+
+// RiderMyWhooshCredentialState_LastCheck Absent until the stored pair has been
+// checked. After `refused`, a sign-in MyWhoosh refused, and `approval`, one
+// that waits for the rider to approve this service through MyWhoosh's email,
+// nothing is tried again until the rider saves or asks. `busy` is another
+// device being signed in, which is never signed out; `unreachable` is no
+// answer; `changed` is an answer this service does not understand.
+type RiderMyWhooshCredentialState_LastCheck string
+
+const (
+	RiderMyWhooshCredentialState_LastCheckConnected   RiderMyWhooshCredentialState_LastCheck = "connected"
+	RiderMyWhooshCredentialState_LastCheckRefused     RiderMyWhooshCredentialState_LastCheck = "refused"
+	RiderMyWhooshCredentialState_LastCheckApproval    RiderMyWhooshCredentialState_LastCheck = "approval"
+	RiderMyWhooshCredentialState_LastCheckBusy        RiderMyWhooshCredentialState_LastCheck = "busy"
+	RiderMyWhooshCredentialState_LastCheckUnreachable RiderMyWhooshCredentialState_LastCheck = "unreachable"
+	RiderMyWhooshCredentialState_LastCheckChanged     RiderMyWhooshCredentialState_LastCheck = "changed"
+)
+
+// RiderMyWhooshCredentialState Whether the rider's own MyWhoosh email and
+// password are stored, and what the last check of the account came to. Never
+// the values themselves, nor whether a session is held.
+type RiderMyWhooshCredentialState struct {
+	EmailSet    bool `json:"emailSet"`
+	PasswordSet bool `json:"passwordSet"`
+	// Absent until the stored pair has been checked. After `refused`, a sign-in
+	// MyWhoosh refused, and `approval`, one that waits for the rider to approve
+	// this service through MyWhoosh's email, nothing is tried again until the
+	// rider saves or asks. `busy` is another device being signed in, which is
+	// never signed out; `unreachable` is no answer; `changed` is an answer this
+	// service does not understand.
+	LastCheck *RiderMyWhooshCredentialState_LastCheck `json:"lastCheck,omitempty"`
+	// When lastCheck was found, present exactly with it.
+	CheckedAt *time.Time `json:"checkedAt,omitempty"`
 }
 
 // RiderWahooCredentialState Whether the rider's own Wahoo email and password
@@ -1151,6 +1188,13 @@ type RiderWahooCredentialState struct {
 // RiderWahooCredentialsUpdate is a save carries only what was typed: a field
 // left out keeps whatever is stored.
 type RiderWahooCredentialsUpdate struct {
+	Email    *string `json:"email,omitempty"`
+	Password *string `json:"password,omitempty"`
+}
+
+// RiderMyWhooshCredentialsUpdate is a save carries only what was typed: a
+// field left out keeps whatever is stored.
+type RiderMyWhooshCredentialsUpdate struct {
 	Email    *string `json:"email,omitempty"`
 	Password *string `json:"password,omitempty"`
 }

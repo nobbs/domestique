@@ -213,7 +213,7 @@ admin browser routes answer not found. The rider profile is the one settings
 section outside that split, because it is one rider's own rather than the
 service's: every session reads and writes it over its own subject, and the
 administrator claim widens nothing about it. The only things a non-admin may
-start are `sync:target` and `activity:poll`, each over their own subject. Those rights
+start are `sync:target`, `activity:poll`, `zwift:poll` and `mywhoosh:poll`, each over their own subject. Those rights
 come from the namespaced claim the Action asserts and from nothing else — no
 header, no local list, and no second gate.
 
@@ -589,8 +589,8 @@ The read-only JSON surface is small:
 - `GET /v1/activities` returns one target's recorded activities, newest first:
   each one's workout id, start time, distance, moving and elapsed time, ascent,
   Wahoo's workout type and location ids, whether that type makes it an
-  [indoor ride](#recorded-activities) ridden over no ground, and which upstream — `wahoo` or
-  `zwift` — this service read it from, never the verbatim summary document. A
+  [indoor ride](#recorded-activities) ridden over no ground, and which upstream — `wahoo`,
+  `zwift` or `mywhoosh` — this service read it from, never the verbatim summary document. A
   Zwift ride also carries the name Zwift lists it under — a structured
   workout's name, or a free ride's route — with Zwift's stable hash of it and
   how much of it was completed, 0 to 1, which only a workout can fall short
@@ -1038,9 +1038,10 @@ browser origin described above, and answer 403 without it.
   poll is what a rider or an admin asks for instead.
 
   An argument is the task's own to interpret, not this surface's — except for
-  `sync:target`, `sync:clear` and `activity:poll`, where it names a target and
+  `sync:target`, `sync:clear`, `activity:poll`, `zwift:poll` and `mywhoosh:poll`,
+  where it names a target and
   this surface refuses it before the task layer ever sees it. An admin may name
-  any target, and for `sync:target` and `activity:poll` may leave the argument
+  any target, and for all of these but `sync:clear` may leave the argument
   empty, meaning every target. A
   non-admin's argument must be their own subject; anything else, the empty
   argument included, is answered `404` the same as a name that does not exist,
@@ -1203,6 +1204,17 @@ browser origin described above, and answer 403 without it.
   page rather than only from losing the database. `GET /v1/settings/rider`
   answers a `zwift` object naming only whether each is set.
 
+- `PUT /v1/settings/rider/credentials/mywhoosh` and
+  `DELETE /v1/settings/rider/credentials/mywhoosh` are the same terms for the
+  rider's own MyWhoosh email and password. The `PUT` also forgets what the last
+  check came to and starts `mywhoosh:poll` over that rider's own targets, so the
+  page can say at once whether the account was accepted; an empty body is how a
+  rider asks for another check alone. The `DELETE` removes the session and the
+  device id too, and keeps the rides already stored. `GET /v1/settings/rider`
+  answers a `mywhoosh` object naming whether each is set and, once the pair has
+  been checked, what that came to and when
+  ([recorded activities](#recorded-activities)), never whether a session is held.
+
 - `PUT /v1/settings/rider/credentials/wahoo` and
   `DELETE /v1/settings/rider/credentials/wahoo` are the same terms for the
   rider's own Wahoo email and password, which only sign in to the device API
@@ -1249,7 +1261,7 @@ since a document is not one of the contract's operations. The former `/sync`,
 service for nothing of its own, and the searching, narrowing and ordering it
 offers all happen in the browser. For an admin on a deployment that plans, it
 also reads the plan listing, to list those drafts and open them in the planner. Account
-holds this rider's sync status and history, their own Wahoo and Zwift
+holds this rider's sync status and history, their own Wahoo, Zwift and MyWhoosh
 connections and rider profile, and lists the data sources this service credits, while the service's runtime settings are read and written over the
 endpoints above and are the same for every browser. The colour scheme is
 neither: it is a control in the bar on every page, this browser's alone, and
@@ -1297,11 +1309,12 @@ The service has a provider-neutral configuration contract:
   A deployment that has configured none of them starts, serves the settings
   page, and runs nothing. Targets are held in the same database but are not
   among these settings: each is created by its own owning subject connecting,
-  not written by an operator. Nor is a rider's own profile or their own Zwift
-  and Wahoo credentials, all of which are that subject's rather than the
+  not written by an operator. Nor is a rider's own profile or their own Zwift,
+  MyWhoosh and Wahoo credentials, all of which are that subject's rather than the
   service's and are read and written per request over the subject that asked;
-  the one exception is the Wahoo device session and refusal, which a target
-  run writes over that target's owner.
+  the exceptions are the Wahoo device session and refusal, which a target
+  run writes over that target's owner, and the MyWhoosh session, device id and
+  last check, which that account's poll writes the same way.
 - Two sensitive static values are loaded by Koanf from a Docker-style file or
   the documented direct environment variables: the 32-byte state-encryption
   key and the Auth0 client secret. A third, optional one is the operator's
@@ -1566,7 +1579,7 @@ target. It never deletes manually created Wahoo routes.
 ## Recorded activities
 
 Domestique stores a summary of every activity the rider's own Wahoo account
-recorded and of every indoor ride their own Zwift account recorded, against the
+recorded and of every indoor ride their own Zwift or MyWhoosh account recorded, against the
 target that owns them: when it started, its distance, moving and elapsed time
 and ascent, and the provider's own summary document. Each activity records
 which provider it came from; everything downstream — derivation, training load,
@@ -1617,15 +1630,15 @@ An activity a poll set aside as unreadable stays in the kept reading, so its
 retry is offered from there when its backoff has passed even though no poll in
 between read the account's list again.
 
-A trainer ride recorded in Zwift is usually recorded a second time by the
-Wahoo-linked head unit. The two are one ride, and the Zwift file is the one
-kept: it carries the power channel the trainer measured. A Zwift ride stored
+A trainer ride recorded in Zwift or MyWhoosh is usually recorded a second time by the
+Wahoo-linked head unit. The two are one ride, and the platform's file is the one
+kept: it carries the power channel the trainer measured. A Zwift or MyWhoosh ride stored
 within a minute of a Wahoo ride's start removes that Wahoo ride and everything
 derived from it, and a later Wahoo poll passes over a listing whose start
-coincides with a stored Zwift ride rather than storing it again — before the
+coincides with a stored ride of either rather than storing it again — before the
 summary request, so the copy costs no Wahoo quota. This is the one place a poll
 removes an activity, and it removes the copy rather than the ride. A rider who
-deletes the Zwift ride later is given the Wahoo copy back by the next poll,
+deletes that ride later is given the Wahoo copy back by the next poll,
 which is why nothing is tombstoned.
 
 An indoor ride is ridden over no ground. It is asked nothing about the weather,
@@ -1636,7 +1649,9 @@ world this service knows is drawn over that world's own artwork instead, which
 is the only map its coordinates are true against. Which rides those are follows
 from the recorded workout type, so a Wahoo trainer ride is treated the same as a
 Zwift one. Its samples, including power and heart rate, are stored and derived
-exactly as an outdoor ride's are.
+exactly as an outdoor ride's are. A MyWhoosh ride is stored under the same
+indoor type and has no artwork: MyWhoosh publishes no world this service could
+place it in.
 
 Once a ride has been derived, and where the operator has configured a Claude
 API key, `activity:analyse` asks a language model what to make of it
@@ -1672,8 +1687,8 @@ that asks on demand is an administrator's re-analysis of one ride: it asks about
 any derived ride, whenever it started, and sends the rider's fitness, fatigue and
 form as they stood at the end of that ride's day rather than today's. It replaces
 what stood only with an answer that fits the bound, and leaves the stored analysis in place when the request
-fails. The route-scoped reprocess does not reach a ride. A head unit's indoor ride waits, for a rider with Zwift credentials, until
-the Zwift copy that replaces it has had a poll to arrive in, so the copy asked
+fails. The route-scoped reprocess does not reach a ride. A head unit's indoor ride waits, for a rider with a Zwift or MyWhoosh account, until
+the copy that replaces it has had a poll to arrive in, so the copy asked
 about is the one kept. Only rides started after the
 analysis was enabled are analysed by a run: a history ridden before the
 key arrives is never backfilled but one ride at a time by that request, so enabling it costs nothing until the next
@@ -1694,6 +1709,31 @@ marking a grant for renewal. The profile request each sign-in already makes for
 the rider's player id also yields the FTP Zwift holds for them, which is stored
 against their subject with the time it was read, for the settings page to offer
 beside their own; nothing else that response carries is kept.
+
+The MyWhoosh adapter reads an account on the same terms, through the
+undocumented API of MyWhoosh's own apps. MyWhoosh's terms forbid automated
+access; connecting an account is that rider's own decision, and the page says so
+beside the credentials. A sign-in there can affect the rider's other devices, so
+it is the last resort:
+
+- The session is stored and reused, and refreshed without a password when it is
+  no longer accepted. The password is sent only when the refresh is refused too,
+  and at most once a poll.
+- **No sign-in ever asks MyWhoosh to sign another device out.** While one is
+  signed in the check ends there, and the next scheduled one tries again.
+- The service signs in as one device, whose random id is stored before its first
+  use and kept until the account is removed: MyWhoosh has the rider approve each
+  device by email, and an account holds only a few.
+- After a refused sign-in, or one that waits for that approval, nothing is asked
+  until the rider saves or asks for another check.
+
+What each check came to is kept for the account page as one of six words:
+`connected`, `refused`, `approval`, `busy` for another device being signed in,
+`unreachable`, and `changed` for an answer this service does not understand. A
+ride MyWhoosh lists before it has made the file is left for a later poll, for a
+day at most. Its file is read from the signed S3 address MyWhoosh answers, and
+from no other host. MyWhoosh's ride id is text, so a ride is keyed by a number
+taken from that id's SHA-256 digest.
 
 A newly stored Zwift ride is also read for the name Zwift lists it under, the
 stable hash of what it was and how much of it was completed, from the account's

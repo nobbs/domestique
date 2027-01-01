@@ -53,10 +53,9 @@ type Workout struct {
 	Completion float64
 }
 
-// ZwiftStore is the durable state one Zwift poll reads and writes. Unlike the
-// Wahoo Store it deletes: an indoor ride Zwift recorded replaces the head
-// unit's copy of the same ride.
+// ZwiftStore is the durable state one Zwift poll reads and writes.
 type ZwiftStore interface {
+	IndoorRideStore
 	TargetOwner(ctx context.Context, targetID string) (string, error)
 	// RiderZwiftCredentials are the rider's own Zwift email and password, each
 	// empty when it has not been entered.
@@ -64,16 +63,6 @@ type ZwiftStore interface {
 	// SetRiderZwiftFTP records the FTP a poll's sign-in read off the rider's
 	// own profile, and when it read it; zero removes it.
 	SetRiderZwiftFTP(ctx context.Context, subject string, watts float64, at time.Time) error
-	KnownActivityIDs(ctx context.Context, targetID, provider string) ([]int64, error)
-	StoreActivity(ctx context.Context, targetID string, listing Listing, summary Summary, now time.Time) error
-	// DeleteTrainerCopy removes the Wahoo activities of an indoor type that
-	// started within window of at, and reports how many went.
-	DeleteTrainerCopy(ctx context.Context, targetID string, at time.Time, window time.Duration,
-		indoorTypeIDs []int) (int, error)
-	ActivitiesAwaitingRecords(ctx context.Context, targetID, provider string,
-		recordsVersion, limit int) ([]PendingActivity, error)
-	StoreActivityRecords(ctx context.Context, targetID string, id int64, fit FIT, recordsVersion int) error
-	MarkActivityUnreadable(ctx context.Context, targetID string, id int64) error
 	// SetActivityWorkout records what Zwift lists a ride as, or clears it
 	// when present is false.
 	SetActivityWorkout(ctx context.Context, targetID string, id int64, name string, hash int64, completion float64, present bool) error
@@ -87,9 +76,7 @@ type ZwiftPoller struct {
 	source ZwiftSource
 	store  ZwiftStore
 	now    func() time.Time
-	// indoorTypes are the workout types a head unit's copy of a trainer ride is
-	// recorded under; only those may be removed as a copy.
-	indoorTypes []int
+	rides  indoorRides
 }
 
 // NewZwiftPoller builds a Zwift poller over its source and store.
@@ -98,14 +85,17 @@ func NewZwiftPoller(source ZwiftSource, store ZwiftStore, indoorTypes []int, now
 		return nil, errors.New("activity: a source, a store, the indoor workout types and a clock are required")
 	}
 
-	return &ZwiftPoller{source: source, store: store, indoorTypes: indoorTypes, now: now}, nil
+	return &ZwiftPoller{
+		source: source, store: store, now: now,
+		rides: indoorRides{store: store, provider: ProviderZwift, indoorTypes: indoorTypes, now: now},
+	}, nil
 }
 
 // HoldsTrainerCopy reports whether the target holds a head unit's indoor ride
 // the analysis is still holding back for its Zwift copy, which is the one
 // thing worth a Zwift poll ahead of the schedule.
 func (p *ZwiftPoller) HoldsTrainerCopy(ctx context.Context, targetID string) (bool, error) {
-	held, err := p.store.HoldsHeadUnitRide(ctx, targetID, p.indoorTypes, p.now().Add(-trainerCopyHold))
+	held, err := p.store.HoldsHeadUnitRide(ctx, targetID, p.rides.indoorTypes, p.now().Add(-trainerCopyHold))
 	if err != nil {
 		return false, fmt.Errorf("checking for a trainer copy: %w", err)
 	}
@@ -211,19 +201,11 @@ func (p *ZwiftPoller) storeNew(ctx context.Context, targetID string, reader Zwif
 	return stored, FailureNone
 }
 
-// storeOne records one ride, first removing the head unit's copy of it: the two
-// are one ride, and the Zwift file is the one kept for the power it carries.
-// It then reads what Zwift lists that ride as, whose own refusal is logged
-// and skipped rather than failing the poll: the ride is already stored.
+// storeOne records one ride, then reads what Zwift lists that ride as, whose
+// own refusal is logged and skipped rather than failing the poll: the ride is
+// already stored.
 func (p *ZwiftPoller) storeOne(ctx context.Context, targetID string, listing Listing, reader ZwiftReader) Failure {
-	removed, err := p.store.DeleteTrainerCopy(ctx, targetID, listing.Starts, trainerCopyWindow, p.indoorTypes)
-	if err != nil {
-		return FailureState
-	}
-	if removed > 0 {
-		slog.Info("removed a trainer copy of an indoor ride", "target", targetID, "removed", removed)
-	}
-	if err := p.store.StoreActivity(ctx, targetID, listing, *listing.Summary, p.now()); err != nil {
+	if err := p.rides.keep(ctx, targetID, listing); err != nil {
 		return FailureState
 	}
 
@@ -247,47 +229,17 @@ func (p *ZwiftPoller) storeOne(ctx context.Context, targetID string, listing Lis
 	return FailureNone
 }
 
-// fillRecords downloads and decodes the FIT file of each stored Zwift ride
-// whose samples are absent or predate RecordsVersion, under the same budget the
-// Wahoo poll's fill phase spends.
+// fillRecords fills the samples of the stored Zwift rides that lack them.
 func (p *ZwiftPoller) fillRecords(ctx context.Context, targetID string) (stored, unreadable int, failure Failure) {
-	pending, err := p.store.ActivitiesAwaitingRecords(ctx, targetID, ProviderZwift, RecordsVersion, MaxRecordsPerPoll)
-	if err != nil {
-		return 0, 0, FailureState
+	stored, unreadable, err := p.rides.fill(ctx, targetID, p.source.DownloadActivityFIT, p.source.IsUnreadable)
+	switch {
+	case err == nil:
+		return stored, unreadable, FailureNone
+	case errors.Is(err, errRideState):
+		return stored, unreadable, FailureState
+	default:
+		return stored, unreadable, p.classify(targetID, err)
 	}
-	deadline := p.now().Add(RecordsBudgetPerPoll)
-	for _, ride := range pending {
-		if !p.now().Before(deadline) {
-			break
-		}
-		raw, downloadErr := p.source.DownloadActivityFIT(ctx, ride.Summary)
-		if downloadErr != nil && !p.unreadableFile(downloadErr) {
-			return stored, unreadable, p.classify(targetID, downloadErr)
-		}
-		decoded, decodeErr := FIT{}, downloadErr
-		if decodeErr == nil {
-			decoded, decodeErr = DecodeFIT(raw)
-		}
-		if decodeErr != nil {
-			if markErr := p.store.MarkActivityUnreadable(ctx, targetID, ride.ID); markErr != nil {
-				return stored, unreadable, FailureState
-			}
-			unreadable++
-
-			continue
-		}
-		if storeErr := p.store.StoreActivityRecords(ctx, targetID, ride.ID, decoded, RecordsVersion); storeErr != nil {
-			return stored, unreadable, FailureState
-		}
-		stored++
-	}
-
-	return stored, unreadable, FailureNone
-}
-
-// unreadableFile reports a download refusal that belongs to that one file.
-func (p *ZwiftPoller) unreadableFile(err error) bool {
-	return errors.Is(err, ErrNoActivityFile) || p.source.IsUnreadable(err)
 }
 
 // classify names a failure without ever marking the target for

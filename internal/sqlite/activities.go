@@ -782,7 +782,7 @@ func (s *Store) RecordedRides(ctx context.Context) ([]RecordedRide, error) {
 // refused rather than allowed to overwrite another upstream's ride.
 var ErrActivityProviderConflict = errors.New("an activity of this id belongs to another provider")
 
-// IndoorRideStarts are the start times of one target's stored Zwift rides,
+// IndoorRideStarts are the start times of one target's stored Zwift and MyWhoosh rides,
 // which is what tells a Wahoo listing that is the head unit's copy of one.
 func (s *Store) IndoorRideStarts(ctx context.Context, targetID string) ([]time.Time, error) {
 	rows, err := s.queries.ListIndoorRideStarts(ctx, targetID)
@@ -850,4 +850,17 @@ func typeIDList(values []int) string {
 	}
 
 	return "[" + strings.Join(rendered, ",") + "]"
+}
+
+// HoldsRefusedRide reports whether Wahoo refused one of the target's activities
+// at or after since.
+func (s *Store) HoldsRefusedRide(ctx context.Context, targetID string, since time.Time) (bool, error) {
+	held, err := s.queries.HoldsActivitySkipSince(ctx, sqlcgen.HoldsActivitySkipSinceParams{
+		TargetSlot: targetID, SinceUnix: since.Unix(),
+	})
+	if err != nil {
+		return false, fmt.Errorf("checking for a refused ride: %w", err)
+	}
+
+	return held, nil
 }

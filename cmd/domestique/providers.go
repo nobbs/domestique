@@ -19,7 +19,9 @@ import (
 	"github.com/nobbs/domestique/internal/config"
 	"github.com/nobbs/domestique/internal/httpapi"
 	"github.com/nobbs/domestique/internal/komoot"
+	"github.com/nobbs/domestique/internal/mywhoosh"
 	"github.com/nobbs/domestique/internal/ridemodel"
+	"github.com/nobbs/domestique/internal/rider"
 	"github.com/nobbs/domestique/internal/route"
 	"github.com/nobbs/domestique/internal/runtimeconfig"
 	"github.com/nobbs/domestique/internal/session"
@@ -997,6 +999,112 @@ func zwiftListings(activities []zwift.Activity) []activity.Listing {
 // zwiftCyclingSport is the sport Zwift names a ride; a run on the treadmill is
 // listed by the same account and is not one this service records.
 const zwiftCyclingSport = "CYCLING"
+
+// myWhooshProvider adapts the MyWhoosh client to activity.MyWhooshSource.
+type myWhooshProvider struct{ client *mywhoosh.Client }
+
+func (p myWhooshProvider) NewDeviceID() string { return mywhoosh.NewDeviceID() }
+
+func (p myWhooshProvider) SignIn(
+	ctx context.Context, deviceID string, email, password []byte,
+) (rider.MyWhooshSession, error) {
+	grant, err := p.client.SignIn(ctx, deviceID, email, password)
+	if err != nil {
+		return rider.MyWhooshSession{}, fmt.Errorf("signing in to MyWhoosh: %w", err)
+	}
+
+	return rider.MyWhooshSession(grant), nil
+}
+
+func (p myWhooshProvider) Refresh(
+	ctx context.Context, grant rider.MyWhooshSession,
+) (rider.MyWhooshSession, error) {
+	refreshed, err := p.client.Refresh(ctx, mywhoosh.Session(grant))
+	if err != nil {
+		return rider.MyWhooshSession{}, fmt.Errorf("refreshing the MyWhoosh session: %w", err)
+	}
+
+	return rider.MyWhooshSession(refreshed), nil
+}
+
+func (p myWhooshProvider) ListActivities(
+	ctx context.Context, grant rider.MyWhooshSession, page, limit int,
+) (activity.MyWhooshPage, error) {
+	listed, err := p.client.Activities(ctx, mywhoosh.Session(grant), page, limit)
+	if err != nil {
+		return activity.MyWhooshPage{}, fmt.Errorf("listing MyWhoosh activities: %w", err)
+	}
+
+	return activity.MyWhooshPage{Rides: myWhooshRides(listed.Activities), Last: listed.Last}, nil
+}
+
+// DownloadActivityFIT reads the file a stored MyWhoosh summary names.
+func (p myWhooshProvider) DownloadActivityFIT(
+	ctx context.Context, grant rider.MyWhooshSession, summary activity.Summary,
+) ([]byte, error) {
+	fileID, found := mywhoosh.FileIDOf(summary.Raw)
+	if !found {
+		return nil, fmt.Errorf("%w: stored MyWhoosh summary does not name a file", activity.ErrNoActivityFile)
+	}
+	data, err := p.client.DownloadFIT(ctx, mywhoosh.Session(grant), fileID)
+	if err != nil {
+		return nil, fmt.Errorf("downloading a MyWhoosh activity file: %w", err)
+	}
+
+	return data, nil
+}
+
+func (p myWhooshProvider) ProblemOf(err error) activity.MyWhooshProblem {
+	switch {
+	case errors.Is(err, mywhoosh.ErrUnauthorized):
+		return activity.MyWhooshUnauthorized
+	case errors.Is(err, mywhoosh.ErrSessionBusy):
+		return activity.MyWhooshBusy
+	case errors.Is(err, mywhoosh.ErrDeviceApproval):
+		return activity.MyWhooshUnapproved
+	case errors.Is(err, mywhoosh.ErrActivityRefused):
+		return activity.MyWhooshUnreadable
+	case errors.Is(err, mywhoosh.ErrUnexpected):
+		return activity.MyWhooshChanged
+	default:
+		return activity.MyWhooshUnreachable
+	}
+}
+
+// myWhooshRides narrows MyWhoosh's activities to the rides this service
+// records, under the same virtual-cycling workout type a Zwift ride is stored as.
+func myWhooshRides(activities []mywhoosh.Activity) []activity.MyWhooshRide {
+	rides := make([]activity.MyWhooshRide, 0, len(activities))
+	for index := range activities {
+		ride := &activities[index]
+		if !ride.IsRide() {
+			continue
+		}
+		raw, err := ride.Summary()
+		if err != nil {
+			continue
+		}
+		rides = append(rides, activity.MyWhooshRide{
+			HasFile: ride.FileID != "",
+			Listing: activity.Listing{
+				ID:       ride.ID(),
+				TypeID:   wahoo.WorkoutTypeBikingIndoorVirtual,
+				Starts:   ride.StartedAt,
+				Provider: activity.ProviderMyWhoosh,
+				// MyWhoosh lists one duration, so moving and elapsed time agree.
+				Summary: &activity.Summary{
+					Raw:            raw,
+					DistanceMetres: ride.DistanceMetres,
+					MovingSeconds:  ride.RideSeconds,
+					ElapsedSeconds: ride.RideSeconds,
+					AscentMetres:   ride.AscentMetres,
+				},
+			},
+		})
+	}
+
+	return rides
+}
 
 // claudeAsker adapts the shared claude client to activity.Asker: it asks for
 // the ride analysis' schema and maps failures onto the activity vocabulary.

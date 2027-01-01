@@ -1312,6 +1312,41 @@ func TestDeleteTrainerCopyLeavesARideOutsideTheWindow(t *testing.T) {
 	assert.Zero(t, removed)
 }
 
+// A MyWhoosh ride is an indoor start like a Zwift one; a Wahoo ride is not.
+func TestIndoorRideStartsHoldsMyWhooshRides(t *testing.T) {
+	t.Parallel()
+	store := openTestStore(t, testKey(1))
+	require.NoError(t, store.EnsureTargetOwner(t.Context(), "rider-a"), "EnsureTargetOwner()")
+	for index, provider := range []string{activity.ProviderMyWhoosh, activity.ProviderWahoo} {
+		require.NoError(t, store.StoreActivity(t.Context(), "rider-a", activity.Listing{
+			ID: int64(index + 1), TypeID: wahoo.WorkoutTypeBikingIndoorVirtual, Provider: provider,
+			Starts: activityNow().Add(time.Duration(index) * time.Hour),
+		}, activity.Summary{Raw: []byte(`{}`)}, activityNow()), "StoreActivity()")
+	}
+
+	starts, err := store.IndoorRideStarts(t.Context(), "rider-a")
+	require.NoError(t, err, "IndoorRideStarts()")
+	assert.Equal(t, []time.Time{activityNow()}, starts)
+}
+
+func TestHoldsRefusedRideFindsOnlyARecentRefusal(t *testing.T) {
+	t.Parallel()
+	store := openTestStore(t, testKey(1))
+	require.NoError(t, store.EnsureTargetOwner(t.Context(), "rider-a"), "EnsureTargetOwner()")
+	require.NoError(t, store.RecordActivitySkip(t.Context(), "rider-a", 7, "HTTP 404", activityNow()), "RecordActivitySkip()")
+
+	held, err := store.HoldsRefusedRide(t.Context(), "rider-a", activityNow())
+	require.NoError(t, err, "HoldsRefusedRide()")
+	assert.True(t, held)
+	held, err = store.HoldsRefusedRide(t.Context(), "rider-a", activityNow().Add(time.Second))
+	require.NoError(t, err, "HoldsRefusedRide()")
+	assert.False(t, held, "refused before the instant")
+
+	require.NoError(t, store.Close(), "Close()")
+	_, err = store.HoldsRefusedRide(t.Context(), "rider-a", activityNow())
+	assert.ErrorContains(t, err, "checking for a refused ride")
+}
+
 // Only the head unit's copy: a Zwift ride is never removed by its own poll.
 func TestDeleteTrainerCopyLeavesTheZwiftRide(t *testing.T) {
 	t.Parallel()

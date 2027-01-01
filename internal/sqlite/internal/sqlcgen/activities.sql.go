@@ -123,7 +123,7 @@ type DeleteTrainerCopyActivityParams struct {
 	ToUnix        int64
 }
 
-// The head unit's copy of an indoor ride Zwift also recorded. Every derived row
+// The head unit's copy of an indoor ride Zwift or MyWhoosh recorded. Every derived row
 // goes with it through the existing cascades; the skip and listing rows do not,
 // and must not: those mirror the account rather than what is stored.
 func (q *Queries) DeleteTrainerCopyActivity(ctx context.Context, arg DeleteTrainerCopyActivityParams) (int64, error) {
@@ -215,6 +215,25 @@ func (q *Queries) GetActivityRecordsState(ctx context.Context, arg GetActivityRe
 	var i GetActivityRecordsStateRow
 	err := row.Scan(&i.RecordsState, &i.WorkoutTypeID)
 	return i, err
+}
+
+const holdsActivitySkipSince = `-- name: HoldsActivitySkipSince :one
+SELECT EXISTS (
+  SELECT 1 FROM activity_skips
+  WHERE target_slot = ?1 AND last_attempt_unix >= ?2
+)
+`
+
+type HoldsActivitySkipSinceParams struct {
+	TargetSlot string
+	SinceUnix  int64
+}
+
+func (q *Queries) HoldsActivitySkipSince(ctx context.Context, arg HoldsActivitySkipSinceParams) (bool, error) {
+	row := q.db.QueryRowContext(ctx, holdsActivitySkipSince, arg.TargetSlot, arg.SinceUnix)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const holdsHeadUnitActivity = `-- name: HoldsHeadUnitActivity :one
@@ -920,12 +939,12 @@ func (q *Queries) ListActivityTrack(ctx context.Context, arg ListActivityTrackPa
 
 const listIndoorRideStarts = `-- name: ListIndoorRideStarts :many
 SELECT started_at_unix FROM activities
-WHERE target_slot = ? AND provider = 'zwift'
+WHERE target_slot = ? AND provider IN ('zwift', 'mywhoosh')
 ORDER BY started_at_unix
 `
 
-// Zwift rides alone: a Wahoo listing starting within a minute of one of these
-// is the head unit's copy of that same indoor ride.
+// Zwift and MyWhoosh rides alone: a Wahoo listing starting within a minute of one
+// of these is the head unit's copy of that same indoor ride.
 func (q *Queries) ListIndoorRideStarts(ctx context.Context, targetSlot string) ([]int64, error) {
 	rows, err := q.db.QueryContext(ctx, listIndoorRideStarts, targetSlot)
 	if err != nil {

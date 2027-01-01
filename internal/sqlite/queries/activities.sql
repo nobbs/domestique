@@ -44,6 +44,12 @@ ON CONFLICT(target_slot, workout_id) DO UPDATE SET
   last_attempt_unix = excluded.last_attempt_unix,
   observed = excluded.observed;
 
+-- name: HoldsActivitySkipSince :one
+SELECT EXISTS (
+  SELECT 1 FROM activity_skips
+  WHERE target_slot = sqlc.arg(target_slot) AND last_attempt_unix >= sqlc.arg(since_unix)
+);
+
 -- name: DeleteActivitySkip :exec
 DELETE FROM activity_skips WHERE target_slot = ? AND workout_id = ?;
 
@@ -229,14 +235,14 @@ UPDATE activities SET
   ascent_metres   = COALESCE(sqlc.narg(ascent_metres), ascent_metres)
 WHERE target_slot = sqlc.arg(target_slot) AND workout_id = sqlc.arg(workout_id);
 
--- Zwift rides alone: a Wahoo listing starting within a minute of one of these
--- is the head unit's copy of that same indoor ride.
+-- Zwift and MyWhoosh rides alone: a Wahoo listing starting within a minute of one
+-- of these is the head unit's copy of that same indoor ride.
 -- name: ListIndoorRideStarts :many
 SELECT started_at_unix FROM activities
-WHERE target_slot = ? AND provider = 'zwift'
+WHERE target_slot = ? AND provider IN ('zwift', 'mywhoosh')
 ORDER BY started_at_unix;
 
--- The head unit's copy of an indoor ride Zwift also recorded. Every derived row
+-- The head unit's copy of an indoor ride Zwift or MyWhoosh recorded. Every derived row
 -- goes with it through the existing cascades; the skip and listing rows do not,
 -- and must not: those mirror the account rather than what is stored.
 -- name: DeleteTrainerCopyActivity :execrows

@@ -83,7 +83,7 @@ A resource that is held refuses the attempt rather than queueing it, and a
 refused attempt reports `skipped`. Most tasks here would rather run again later
 than pile attempts on the same state.
 
-The activity tasks (`activity:record`, `activity:poll`, `zwift:poll`,
+The activity tasks (`activity:record`, `activity:poll`, `zwift:poll`, `mywhoosh:poll`,
 `activity:derive`, `activity:analyse`) and `ridemodel:calibrate` are the
 exception: their later is too far away. A rider's ride arrives once, by webhook,
 and the schedules that would pick it up again start in the same instant as each
@@ -161,6 +161,8 @@ activity:poll     stored recorded rides   ->  activity:derive
 activity:record   stored one ride's file  ->  activity:derive
 activity:record   stored one ride's file  ->  zwift:poll         (reads Zwift only for a target holding a held ride)
 zwift:poll        stored indoor rides     ->  activity:derive
+activity:record   stored one ride's file  ->  mywhoosh:poll      (reads MyWhoosh only for a target holding a held or a withheld ride)
+mywhoosh:poll     stored indoor rides     ->  activity:derive
 sync:source       changed the library     ->  activity:derive
 sync:plan         changed stored plans    ->  activity:derive
 activity:derive   derived stored rides    ->  activity:analyse   (only with a token)
@@ -254,7 +256,7 @@ its name is answered as one this build does not register. Its history and its
 schedule switch are kept.
 
 The planner pauses `sync:plan`. Rides pause `activity:poll`, `activity:record`,
-`zwift:poll`, `activity:derive`, `activity:analyse`, `activity:reanalyse` and
+`zwift:poll`, `mywhoosh:poll`, `activity:derive`, `activity:analyse`, `activity:reanalyse` and
 `ridemodel:calibrate`. No switch pauses `sync:source`, `sync:target`,
 `sync:clear`, `surface:annotate`, `surface:index` or `ridemodel:predict`: the
 library and its copies on Wahoo depend on them. A published plan a paused
@@ -343,6 +345,7 @@ is checked rather than inferred.
 | `activity:poll` | target slot, or none for every one | `activities` exclusive | every twelve hours |
 | `activity:record` | target slot and workout id | `activities` exclusive | none |
 | `zwift:poll` | target slot, or none for every one | `activities` exclusive | every six hours |
+| `mywhoosh:poll` | target slot, or none for every one | `activities` exclusive | every six hours |
 | `activity:derive` | target slot, or none for every one | `activities` exclusive | every hour |
 | `ridemodel:calibrate` | none | `activities` exclusive | every week |
 | `activity:analyse` | target slot, or none for every one | `activities` exclusive | every hour, and only when a token is configured |
@@ -374,6 +377,16 @@ reads Zwift only for a target holding a head unit's indoor ride inside the
 analysis hold below, and otherwise answers without a request: the edge exists so
 the Zwift copy replaces the head unit's before either is analysed, not to poll
 Zwift for every ride a webhook delivers.
+
+`mywhoosh:poll` does the same for a rider's own MyWhoosh account, and is also
+started when a rider saves it. The edge from `activity:record` lets it through
+for one more reason: a ride Wahoo refused within the last hour, because Wahoo
+may notify of a ride another app recorded and then withholds it. A sign-in
+refused as wrong is an authorization failure, and `changed` is an answer this
+service does not understand. An account whose sign-in waits for the rider's
+approval, or is in use on another device, is reported as not ready: nothing
+failed, and the account page says what the rider can do
+([service.md](service.md#recorded-activities)).
 
 `activity:poll` stores cycling alone. A rider's account may record any sport
 their device or app supports, and the poll keeps only what the provider counts
@@ -461,10 +474,10 @@ service records the first time it starts with a key and keeps as runtime
 state — so its edge carries no argument and a run with nothing owed asks
 nothing. There is no backfill: a ride started before that instant stays
 unanalysed, even one stored after it, and a ride whose analysis stands is never asked about again.
-A head unit's indoor ride of a rider with Zwift credentials is held until it
-ended more than seven hours ago — one `zwift:poll` interval and an hour —
-because that poll replaces it with the Zwift copy and the analysis would go with
-it: by then it has been replaced, and the Zwift copy is the one owed, or it is
+A head unit's indoor ride of a rider with a Zwift or MyWhoosh account is held until it
+ended more than seven hours ago — one interval of either's poll and an hour —
+because that poll replaces it with the platform's copy and the analysis would go with
+it: by then it has been replaced, and that copy is the one owed, or it is
 the only copy there is. A
 ride whose derivation yielded nothing is not owed one, and a derivation that
 removes a ride's derived row removes its analysis in the same transaction, so

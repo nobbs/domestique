@@ -1015,6 +1015,7 @@ func TestActivityResultCarriesEveryOutcomeAcross(t *testing.T) {
 		"authorization": {want: task.Failed, detail: detailActivityAuthorization, failure: activity.FailureAuthorization},
 		"state":         {want: task.Failed, detail: detailActivityState, failure: activity.FailureState},
 		"upstream":      {want: task.Failed, detail: detailActivityUpstream, failure: activity.FailureUpstream},
+		"changed":       {want: task.Failed, detail: "changed", failure: activity.FailureChanged},
 		"rejected":      {want: task.Failed, detail: detailActivityRejected, failure: activity.FailureRejected},
 	}
 	for name, test := range tests {
@@ -1405,7 +1406,7 @@ func TestActivityDeriveTaskFollowsBothReadersUnderTheSameResource(t *testing.T) 
 	assert.Equal(t, taskActivityDerive, definition.Name, "name")
 	assert.True(t, definition.ParkWhenHeld, "a held run must wait for the activities, not be dropped")
 	assert.ElementsMatch(t,
-		[]string{taskActivityPoll, taskActivityRecord, taskZwiftPoll}, definition.Follows, "follows")
+		[]string{taskActivityPoll, taskActivityRecord, taskZwiftPoll, taskMyWhooshPoll}, definition.Follows, "follows")
 	assert.ElementsMatch(t, []string{taskSyncSource, taskSyncPlan}, definition.FollowsChanges, "follows changes")
 	assert.Equal(t,
 		[]task.Resource{{Name: resourceActivities, Exclusive: true}},
@@ -1491,6 +1492,28 @@ func TestZwiftPollTaskFollowsARecordedRideOnlyForAHeldRide(t *testing.T) {
 	assert.Equal(t, task.Result{Outcome: task.Failed, Detail: detailActivityState}, chained("rider-a"))
 }
 
+// The MyWhoosh poll runs on the Zwift one's terms, under its own name.
+func TestMyWhooshPollTaskFollowsARecordedRideOnlyForAHeldRide(t *testing.T) {
+	t.Parallel()
+
+	poller := &fakePoller{
+		results: map[string]activity.Result{"rider-a": {Outcome: activity.Polled}, "rider-b": {Outcome: activity.Polled}},
+		holds:   map[string]bool{"rider-a": true},
+	}
+	definition := myWhooshPollTask(poller, allEnabled, twoTargets)
+	assert.Equal(t, taskMyWhooshPoll, definition.Name, "name")
+	assert.Equal(t, []string{taskActivityRecord}, definition.Follows, "follows")
+	assert.Equal(t, []task.Resource{{Name: resourceActivities, Exclusive: true}}, definition.Resources(""), "resources")
+	at := time.Date(2026, time.August, 30, 9, 0, 0, 0, time.UTC)
+	assert.Equal(t, at.Add(myWhooshPollInterval), definition.Schedule.NextFire(at), "NextFire()")
+	assert.Equal(t, myWhooshPollInterval, definition.InitialDelay(), "InitialDelay()")
+
+	for _, target := range twoTargets() {
+		definition.Run.Run(t.Context(), task.Invocation{Task: taskMyWhooshPoll, Argument: target, Trigger: task.TriggerChain})
+	}
+	assert.Equal(t, []string{"rider-a"}, poller.polled, "only the held target reached MyWhoosh")
+}
+
 type fakeAnalyser struct {
 	results  map[string]activity.Result
 	analysed []string
@@ -1574,6 +1597,7 @@ func TestTheActivityGraphResolvesWithAndWithoutTheAnalysis(t *testing.T) {
 			activityPollTask(poller, allEnabled, twoTargets),
 			activityRecordTask(poller),
 			zwiftPollTask(poller, allEnabled, twoTargets),
+			myWhooshPollTask(poller, allEnabled, twoTargets),
 			activityDeriveTask(&fakeDeriver{}, allEnabled, twoTargets),
 			rideModelCalibrateTask(&fakeRideCorpus{}, &fakeCoefficients{}, allEnabled, calibrationClock),
 		)
@@ -1640,7 +1664,7 @@ func TestAFeatureSwitchedOffPausesItsOwnTasksAlone(t *testing.T) {
 	t.Parallel()
 
 	rides := []string{
-		taskActivityPoll, taskActivityRecord, taskZwiftPoll, taskActivityDerive,
+		taskActivityPoll, taskActivityRecord, taskZwiftPoll, taskMyWhooshPoll, taskActivityDerive,
 		taskActivityAnalyse, taskActivityReanalyse, taskRideModelCalibrate,
 	}
 	tests := map[string]struct {

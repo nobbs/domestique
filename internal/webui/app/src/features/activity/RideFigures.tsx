@@ -19,6 +19,7 @@ import {
   formatDistance,
   formatDuration,
 } from "../../lib/format";
+import { indoorPlatform } from "../../lib/indoorPlatform";
 import { WHOLE_LAP_COVERAGE } from "../../lib/rideHistory";
 import { climbingVerdict, intensityVerdict, type VerdictTone } from "../../lib/verdict";
 
@@ -182,18 +183,19 @@ export function RideFigures({ ride }: { ride: Activity | undefined }) {
     return null;
   }
   const figures = rideHeadlines(ride);
+  const platform = indoorPlatform(ride);
 
   return (
     <dl
       className="grid grid-cols-2 gap-x-5 gap-y-4 sm:grid-cols-3 lg:grid-cols-6"
       aria-label="Ride figures"
     >
-      {ride.provider === "zwift" ? (
+      {platform ? (
         <div className="col-span-full flex flex-col gap-1">
           <dt className="sr-only">Recorded on</dt>
           <dd>
             <Badge variant="secondary" className="w-fit">
-              Zwift
+              {platform}
             </Badge>
           </dd>
           {ride.workoutName !== undefined ? (

@@ -51,8 +51,6 @@ type fakeAnalyseStore struct {
 	weatherStepsErr error
 	seriesErr       error
 	owner           string
-	email           string
-	password        string
 	pending         []PendingAnalysis
 	heldTypes       []int
 	earlier         []Analysis
@@ -63,6 +61,7 @@ type fakeAnalyseStore struct {
 	pendingLimit    int
 	contextReads    int
 	credentialsErr  bool
+	indoorAccount   bool
 }
 
 func newFakeAnalyseStore(pending ...PendingAnalysis) *fakeAnalyseStore {
@@ -88,12 +87,12 @@ func (s *fakeAnalyseStore) RiderProfile(context.Context, string) (rider.Profile,
 	return rider.Profile{}, s.contextErr
 }
 
-func (s *fakeAnalyseStore) RiderZwiftCredentials(context.Context, string) (email, password []byte, err error) {
+func (s *fakeAnalyseStore) HoldsIndoorAccount(context.Context, string) (bool, error) {
 	if s.credentialsErr {
-		return nil, nil, errFakeAnalyseStore
+		return false, errFakeAnalyseStore
 	}
 
-	return []byte(s.email), []byte(s.password), nil
+	return s.indoorAccount, nil
 }
 
 func (s *fakeAnalyseStore) ActivitiesAwaitingAnalysis(
@@ -331,7 +330,7 @@ func TestAnalyseHoldsIndoorRidesOnlyForARiderWithZwift(t *testing.T) {
 	assert.Empty(t, without.heldTypes)
 
 	with := newFakeAnalyseStore()
-	with.email, with.password = "rider@example.test", "hunter2"
+	with.indoorAccount = true
 	newTestAnalyser(t, with, &fakeAsker{}).Analyse(t.Context(), "rider-a")
 	assert.Equal(t, []int{12}, with.heldTypes)
 	assert.Equal(t, analyseNow().Add(-trainerCopyHold), with.heldSince)

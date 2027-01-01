@@ -253,3 +253,15 @@ func (s *Store) RiderZwiftFTP(ctx context.Context, subject string) (rider.Value,
 
 	return rider.Set(row.FtpWatts), time.Unix(row.ReadAtUnix, 0).UTC(), nil
 }
+
+// HoldsIndoorAccount reports whether a rider has entered both the email and the
+// password of a Zwift or a MyWhoosh account.
+func (s *Store) HoldsIndoorAccount(ctx context.Context, subject string) (bool, error) {
+	credentials, err := s.RiderCredentials(ctx, subject)
+	if err != nil {
+		return false, err
+	}
+
+	return rider.HasMyWhooshPair(credentials) ||
+		credentials[rider.CredentialZwiftEmail].IsSet() && credentials[rider.CredentialZwiftPassword].IsSet(), nil
+}

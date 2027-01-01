@@ -43,12 +43,13 @@ const RecordsVersion = 3
 // stored ride, never a guard: what a ride is asked about follows its workout
 // type, so a Wahoo trainer ride and a Zwift one are treated alike.
 const (
-	ProviderWahoo = "wahoo"
-	ProviderZwift = "zwift"
+	ProviderWahoo    = "wahoo"
+	ProviderZwift    = "zwift"
+	ProviderMyWhoosh = "mywhoosh"
 )
 
 // trainerCopyWindow is how close two starts must be for one to be the head
-// unit's copy of an indoor ride Zwift also recorded. One ride, two recorders
+// unit's copy of an indoor ride Zwift or MyWhoosh also recorded. One ride, two recorders
 // started by hand seconds apart.
 const trainerCopyWindow = time.Minute
 
