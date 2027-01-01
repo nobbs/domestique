@@ -154,6 +154,45 @@ func TestADerivationThatYieldsNothingRemovesTheAnalysis(t *testing.T) {
 	assert.Equal(t, []int64{1}, pendingIDs(pending))
 }
 
+// Every answer is billed, so a ride whose answers stay unusable is owed no more,
+// across a restart too, and makes way for the rides after it.
+func TestActivitiesAwaitingAnalysisGivesUpOnARideWithUnusableAnswers(t *testing.T) {
+	t.Parallel()
+	store := metricsStore(t)
+	storeRideAt(t, store, 1, activityNow(), true)
+	storeRideAt(t, store, 2, activityNow().Add(time.Hour), true)
+	owed := func() []int64 {
+		pending, err := store.ActivitiesAwaitingAnalysis(t.Context(), "rider-a", activityNow(), activityNow(), nil, 1)
+		require.NoError(t, err, "ActivitiesAwaitingAnalysis()")
+
+		return pendingIDs(pending)
+	}
+	for count := 1; count <= activity.MaximumUnusableAnswers; count++ {
+		assert.Equal(t, []int64{1}, owed(), "before answer %d", count)
+		counted, err := store.CountUnusableAnalysis(t.Context(), "rider-a", 1)
+		require.NoError(t, err, "CountUnusableAnalysis()")
+		assert.Equal(t, count, counted)
+	}
+	assert.Equal(t, []int64{2}, owed())
+
+	// Figures derived anew are a new question, one ride at a time or all at once.
+	require.NoError(t, store.StoreActivityMetrics(t.Context(), "rider-a", 1, activity.RideMetrics{}))
+	require.NoError(t, store.StoreActivityMetrics(t.Context(), "rider-a", 1, derivedMetrics(testInputs(), testCoefficients())))
+	assert.Equal(t, []int64{1}, owed())
+	for range activity.MaximumUnusableAnswers {
+		_, err := store.CountUnusableAnalysis(t.Context(), "rider-a", 1)
+		require.NoError(t, err, "CountUnusableAnalysis()")
+	}
+	_, err := store.ClearActivityMetrics(t.Context(), "rider-a")
+	require.NoError(t, err, "ClearActivityMetrics()")
+	require.NoError(t, store.StoreActivityMetrics(t.Context(), "rider-a", 1, derivedMetrics(testInputs(), testCoefficients())))
+	assert.Equal(t, []int64{1}, owed())
+
+	require.NoError(t, store.Close(), "Close()")
+	_, err = store.CountUnusableAnalysis(t.Context(), "rider-a", 1)
+	assert.ErrorContains(t, err, "counting an unusable activity analysis")
+}
+
 func TestClearActivityMetricsTakesTheAnalysesWithIt(t *testing.T) {
 	t.Parallel()
 	store := metricsStore(t)
@@ -256,19 +295,26 @@ func TestAnalysisReadsAndWritesReportAnUnreadableStore(t *testing.T) {
 // A failed analysis delete rolls the metrics delete back with it.
 func TestAnAnalysisDeleteThatFailsKeepsTheMetricsRow(t *testing.T) {
 	t.Parallel()
-	store := metricsStore(t)
-	storeRideAt(t, store, 1, activityNow(), true)
-	_, err := store.database.ExecContext(t.Context(), `DROP TABLE activity_analyses`)
-	require.NoError(t, err)
+	for table, want := range map[string][2]string{
+		"activity_analyses":          {"clearing the activity analysis", "clearing the activity analyses"},
+		"activity_analysis_attempts": {"clearing the analysis attempts", "clearing the analysis attempts"},
+	} {
+		t.Run(table, func(t *testing.T) {
+			t.Parallel()
+			store := metricsStore(t)
+			storeRideAt(t, store, 1, activityNow(), true)
+			_, err := store.database.ExecContext(t.Context(), `DROP TABLE `+table)
+			require.NoError(t, err)
 
-	require.ErrorContains(t, store.StoreActivityMetrics(t.Context(), "rider-a", 1, activity.RideMetrics{}),
-		"clearing the activity analysis")
-	_, err = store.ClearActivityMetrics(t.Context(), "rider-a")
-	require.ErrorContains(t, err, "clearing the activity analyses")
+			require.ErrorContains(t, store.StoreActivityMetrics(t.Context(), "rider-a", 1, activity.RideMetrics{}), want[0])
+			_, err = store.ClearActivityMetrics(t.Context(), "rider-a")
+			require.ErrorContains(t, err, want[1])
 
-	derived, err := store.ActivityMetrics(t.Context(), "rider-a")
-	require.NoError(t, err, "ActivityMetrics()")
-	assert.Contains(t, derived, int64(1))
+			derived, err := store.ActivityMetrics(t.Context(), "rider-a")
+			require.NoError(t, err, "ActivityMetrics()")
+			assert.Contains(t, derived, int64(1))
+		})
+	}
 }
 
 // zwift:poll deletes the head unit's copy of an indoor ride; its analysis must go

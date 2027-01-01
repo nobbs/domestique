@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -69,6 +70,9 @@ const (
 type Error struct {
 	cause    error
 	Category Category
+	// Status is the HTTP status the API refused the request with, zero when it
+	// answered none.
+	Status int
 }
 
 func (e *Error) Error() string { return "claude prompt failed: " + string(e.Category) }
@@ -139,7 +143,7 @@ func New(options *Options) (*Client, error) {
 			// A followed redirect would carry the key to another host.
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		}),
-		option.WithMiddleware(boundResponse),
+		option.WithMiddleware(boundResponse, refuseLongWait),
 	)
 
 	return &Client{messages: client.Messages, timeout: cmp.Or(options.Timeout, defaultTimeout)}, nil
@@ -156,7 +160,7 @@ func (c *Client) Ask(ctx context.Context, request *Request) (Answer, error) {
 
 	message, err := c.messages.New(ctx, *params)
 	if err != nil {
-		return Answer{}, &Error{Category: errorCategory(err), cause: ctx.Err()}
+		return Answer{}, &Error{Category: errorCategory(err), Status: errorStatus(err), cause: ctx.Err()}
 	}
 	// Any other reason, a refusal included, leaves an answer that is partial or
 	// does not fit the schema.
@@ -225,6 +229,15 @@ func textOf(message *anthropic.Message) string {
 	return text.String()
 }
 
+func errorStatus(err error) int {
+	var failure *anthropic.Error
+	if !errors.As(err, &failure) {
+		return 0
+	}
+
+	return failure.StatusCode
+}
+
 func errorCategory(err error) Category {
 	var failure *anthropic.Error
 	if !errors.As(err, &failure) {
@@ -242,6 +255,22 @@ func errorCategory(err error) Category {
 	}
 
 	return CategoryUnavailable
+}
+
+// refuseLongWait ends a prompt at once when the API asks for a wait past its
+// deadline: the SDK would sleep until then and lose why it was refused.
+func refuseLongWait(request *http.Request, next option.MiddlewareNext) (*http.Response, error) {
+	response, err := next(request)
+	if err != nil {
+		return nil, err
+	}
+	deadline, bounded := request.Context().Deadline()
+	seconds, parseErr := strconv.Atoi(response.Header.Get("Retry-After"))
+	if bounded && parseErr == nil && time.Duration(seconds)*time.Second >= time.Until(deadline) {
+		response.Header.Set("X-Should-Retry", "false")
+	}
+
+	return response, nil
 }
 
 // boundResponse fails the read of a body longer than any answer.

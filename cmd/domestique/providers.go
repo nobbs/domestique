@@ -1007,6 +1007,13 @@ func (a claudeAsker) Ask(ctx context.Context, prompt string) (text, model string
 		Prompt: prompt, Effort: claude.EffortMedium, Schema: activity.AnalysisSchema(),
 	})
 	if err != nil {
+		// A refused request needs someone to act, and its status says on what.
+		var failure *claude.Error
+		if errors.As(err, &failure) && failure.Status != 0 {
+			slog.Warn("claude refused the request", "feature", "ride analysis",
+				"category", string(failure.Category), "status", failure.Status)
+		}
+
 		return "", "", err //nolint:wrapcheck // FailureOf reads the adapter's own error type.
 	}
 	slog.Info("claude answered", "feature", "ride analysis",

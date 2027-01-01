@@ -496,7 +496,11 @@ owed asks nothing and costs a query per target. An answer is stored only when
 it is the document the schema asks for, with a summary that fits the contract's
 bound: non-empty and at most two thousand characters. An answer that does not
 parse, names a kind of ride the schema does not, or carries an empty or longer
-summary is `unusable` and the ride stays owed. The prompt carries the ride's
+summary is `unusable`, as is one the model declined or was cut off in. The ride
+stays owed until its third unusable answer, because each one is billed; after
+that a run passes it over, across restarts too, and only an administrator's
+re-analysis asks again. Figures derived anew give it three more. No other
+failure counts against a ride, since it says nothing about it. The prompt carries the ride's
 recording as five-second means, cut at six hours so a long day costs a bounded
 request. The log carries
 counts, the tokens each answer is billed by among them, and the alert one stable
@@ -504,8 +508,9 @@ failure category — `token` for a refused key, `allowance` for a rate limit, a
 spend limit or missing credit, `executable` for an API that failed or could not
 be reached, answer `unusable`, or `state` when stored state could not be read — and neither ever carries the prompt or the
 answer. Every target shares the one key and API, so a run over
-all of them ends at the first failure that is not `state` rather than meeting
-it again once per target.
+all of them ends at the first failure of either rather than meeting it again
+once per target; `state` and `unusable` are one target's own and end only that
+target's part. The log names the HTTP status of a request the API refused.
 
 A Wahoo webhook starts `activity:record` for the target and workout it names,
 ahead of the schedule and under the same `activities` exclusivity — a delivery

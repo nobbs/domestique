@@ -25,6 +25,10 @@ const (
 	// MaximumDocumentBytes bounds the whole structured answer.
 	MaximumDocumentBytes = 16384
 
+	// MaximumUnusableAnswers is how many unusable answers a ride may draw before
+	// runs stop asking about it: each one is billed. Asking by hand still works.
+	MaximumUnusableAnswers = 3
+
 	// analysisRidesPerRun bounds how long one run holds the activities.
 	analysisRidesPerRun = 5
 	// analysisContextAnalyses is how many earlier analyses a prompt carries.
@@ -160,6 +164,9 @@ type AnalyseStore interface {
 	// newest first.
 	AnalysesBefore(ctx context.Context, targetID string, before time.Time, limit int) ([]Analysis, error)
 	StoreActivityAnalysis(ctx context.Context, targetID string, id int64, analysis Analysis) error
+	// CountUnusableAnalysis counts one more unusable answer about a ride and
+	// returns how many it has drawn.
+	CountUnusableAnalysis(ctx context.Context, targetID string, id int64) (int, error)
 	// ActivityStartedAt is when one ride started, and whether the target holds it.
 	ActivityStartedAt(ctx context.Context, targetID string, id int64) (time.Time, bool, error)
 
@@ -247,6 +254,15 @@ func (a *Analyser) Analyse(ctx context.Context, targetID string) Result {
 		if failure := a.analyseOne(ctx, targetID, ride, &subjectContext); failure != FailureNone {
 			if ctx.Err() != nil {
 				return Result{Outcome: Failed, Failure: failure, Analysed: analysed}
+			}
+			if failure == FailureUnusable {
+				unusable, countErr := a.store.CountUnusableAnalysis(ctx, targetID, ride.ID)
+				if countErr != nil {
+					return Result{Outcome: Failed, Failure: FailureState, Analysed: analysed}
+				}
+				if unusable >= MaximumUnusableAnswers {
+					slog.Warn("ride analysis given up", "target", targetID, "unusable", unusable)
+				}
 			}
 			slog.Warn("ride analysis failed", "target", targetID, "analysed", analysed, "failure", string(failure))
 

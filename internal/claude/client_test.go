@@ -194,6 +194,7 @@ func TestAskCategorisesARefusedRequest(t *testing.T) {
 		"own spend limit":       {"You have reached your specified API usage limits.", claude.CategoryLimit, http.StatusBadRequest},
 		"workspace spend limit": {"You have reached your specified workspace API usage limits.", claude.CategoryLimit, http.StatusBadRequest},
 		"invalid request":       {"schema not supported", claude.CategoryUnavailable, http.StatusBadRequest},
+		"unknown model":         {"model not found", claude.CategoryUnavailable, http.StatusNotFound},
 		"server fault":          {"internal", claude.CategoryUnavailable, http.StatusInternalServerError},
 		"overloaded":            {"overloaded", claude.CategoryUnavailable, 529},
 	} {
@@ -203,9 +204,47 @@ func TestAskCategorisesARefusedRequest(t *testing.T) {
 				body := `{"type":"error","error":{"type":"some_error","message":"` + test.message + `"}}`
 				_, err := newClient(t, answering(test.status, body)).Ask(t.Context(), &claude.Request{Prompt: testPrompt})
 				requireCategory(t, err, test.want)
+				var failure *claude.Error
+				require.ErrorAs(t, err, &failure)
+				assert.Equal(t, test.status, failure.Status)
 				for _, private := range []string{testKey, testPrompt, test.message} {
 					assert.NotContains(t, err.Error(), private)
 				}
+			})
+		})
+	}
+}
+
+// A wait past the deadline would end as a timeout, which says nothing about the
+// limit that caused it.
+func TestAskDoesNotWaitPastItsDeadline(t *testing.T) {
+	t.Parallel()
+
+	for name, test := range map[string]struct {
+		after string
+		want  time.Duration
+		asked int
+	}{
+		"longer than the deadline":  {after: "600", want: 0, asked: 1},
+		"short enough to try again": {after: "20", want: 40 * time.Second, asked: 3},
+		"past what is left":         {after: "100", want: 100 * time.Second, asked: 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				asked := 0
+				client := newClient(t, roundTripper(func(*http.Request) (*http.Response, error) {
+					asked++
+					response := respond(http.StatusTooManyRequests, `{"type":"error","error":{"type":"rate_limit_error"}}`)
+					response.Header.Set("Retry-After", test.after)
+
+					return response, nil
+				}))
+				started := time.Now()
+				_, err := client.Ask(t.Context(), &claude.Request{Prompt: testPrompt})
+				requireCategory(t, err, claude.CategoryLimit)
+				assert.Equal(t, test.want, time.Since(started))
+				assert.Equal(t, test.asked, asked)
 			})
 		})
 	}

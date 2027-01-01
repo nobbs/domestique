@@ -552,8 +552,10 @@ func activityAnalyseTask(
 					aggregate = result
 				}
 				// Every target shares one key and one API, so a failure of either
-				// would only be met again by the next target.
-				if analysed.Outcome == activity.Failed && analysed.Failure != activity.FailureState {
+				// would only be met again by the next target. An unreadable state or
+				// an unusable answer is one target's own.
+				if analysed.Outcome == activity.Failed && analysed.Failure != activity.FailureState &&
+					analysed.Failure != activity.FailureUnusable {
 					break
 				}
 			}

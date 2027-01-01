@@ -83,9 +83,9 @@ const DESCRIPTIONS: Descriptions = {
     allowance:
       "Check the credit and the spend limit in the Claude Console. Waiting rides are tried again later.",
     executable:
-      "The Claude API could not be reached or failed. Nothing to do: the ride is tried again later.",
+      "The Claude API could not be reached, failed or refused the request. The ride is tried again later. If this repeats, check the service's log.",
     unusable:
-      "The answer was empty, too long or not in the expected form. The ride is tried again later.",
+      "The answer was empty, too long or not in the expected form. A ride is skipped after 3 such answers. To try it again, press Analyse on its page.",
     state: "The service could not read or save the ride data an analysis needs.",
   },
   "surface:index": {

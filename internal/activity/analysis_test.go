@@ -22,6 +22,7 @@ var errFakeAnalyseStore = errors.New("fake analyse store")
 type fakeAnalyseStore struct {
 	metrics         map[int64]RideMetrics
 	stored          map[int64]Analysis
+	unusable        map[int64]int
 	started         map[int64]time.Time
 	rides           map[int64]Stored
 	recentRides     []Stored
@@ -35,6 +36,7 @@ type fakeAnalyseStore struct {
 	ownerErr        error
 	pendingErr      error
 	storeErr        error
+	countErr        error
 	contextErr      error
 	earlierErr      error
 	metricsErr      error
@@ -130,6 +132,15 @@ func (s *fakeAnalyseStore) StoreActivityAnalysis(_ context.Context, _ string, id
 	s.stored[id] = analysis
 
 	return nil
+}
+
+func (s *fakeAnalyseStore) CountUnusableAnalysis(_ context.Context, _ string, id int64) (int, error) {
+	if s.unusable == nil {
+		s.unusable = map[int64]int{}
+	}
+	s.unusable[id]++
+
+	return s.unusable[id], s.countErr
 }
 
 func (s *fakeAnalyseStore) ActivitiesBetween(
@@ -628,6 +639,31 @@ func TestAnalyseCutsHistoryAtTheRidesStart(t *testing.T) {
 	assert.Contains(t, asker.prompts[0], "Climbs:")
 	assert.NotContains(t, asker.prompts[0], "77.0")
 	assert.NotContains(t, asker.prompts[0], ",1.7,") // the later attempt's 100 s would be the best
+}
+
+// Only an unusable answer says anything about the ride: an API that is down or
+// out of credit must not use up its chances, nor must a request made by hand.
+func TestAnalyseCountsOnlyUnusableAnswersAgainstTheRide(t *testing.T) {
+	t.Parallel()
+	for failure, want := range map[Failure]int{
+		FailureUnusable: 1, FailureToken: 0, FailureAllowance: 0, FailureExecutable: 0,
+	} {
+		store := newFakeAnalyseStore(PendingAnalysis{ID: 1, StartedAt: analyseNow().Add(-3 * time.Hour)})
+		result := newTestAnalyser(t, store, &fakeAsker{answers: []string{""}, failure: failure}).Analyse(t.Context(), "rider-a")
+		assert.Equal(t, Result{Outcome: Failed, Failure: failure}, result)
+		assert.Equal(t, want, store.unusable[1], string(failure))
+	}
+
+	byHand := newFakeAnalyseStore(PendingAnalysis{ID: 1, StartedAt: analyseNow().Add(-3 * time.Hour)})
+	byHand.started = map[int64]time.Time{1: analyseNow().Add(-3 * time.Hour)}
+	result := newTestAnalyser(t, byHand, &fakeAsker{answers: []string{"not JSON"}}).Reanalyse(t.Context(), "rider-a", 1)
+	assert.Equal(t, FailureUnusable, result.Failure)
+	assert.Empty(t, byHand.unusable)
+
+	uncounted := newFakeAnalyseStore(PendingAnalysis{ID: 1, StartedAt: analyseNow().Add(-3 * time.Hour)})
+	uncounted.countErr = errFakeAnalyseStore
+	result = newTestAnalyser(t, uncounted, &fakeAsker{answers: []string{"not JSON"}}).Analyse(t.Context(), "rider-a")
+	assert.Equal(t, FailureState, result.Failure)
 }
 
 // The schema is what keeps an answer short: a rider reads it on a phone.

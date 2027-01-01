@@ -50,7 +50,7 @@
       "recovered": "Ride analysed",
       "token": "Claude API key not accepted",
       "allowance": "Claude API limit reached",
-      "executable": "Claude API not available",
+      "executable": "Claude API request failed",
       "unusable": "Claude's answer was unusable",
       "state": "Database problem"
     },
