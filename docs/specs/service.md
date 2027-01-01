@@ -743,6 +743,12 @@ The read-only JSON surface is small:
   with no forward match or no odometer, and for a route with no prediction
   for its stored line or whose line has moved since the ride was read along it.
 
+  On an indoor ride, `power` and `cadence` also carry `shortDrops`: the
+  stretches of up to ten seconds over which the sensor dropped out while the
+  rider pedalled on ([measurement.md](measurement.md#short-sensor-drops)).
+  `values` stays as recorded, and so does every figure worked out from the
+  ride; only the line in the chart runs straight across a short drop.
+
   One request names one series and receives that series alone: a ride can hold
   twenty thousand samples, and nothing of this is bundled into the track
   response or into any listing. A series no sample of the ride recorded is

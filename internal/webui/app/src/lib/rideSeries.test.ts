@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import type { Position } from "../api/types";
 import { buildActivityProfile } from "./profile";
-import { alignSeries, formatSeriesReading } from "./rideSeries";
+import { alignSeries, formatSeriesReading, joinShortDrops } from "./rideSeries";
 
 /** A straight run east, every sample carrying an altitude. */
 function coordinates(): Position[] {
@@ -140,5 +140,19 @@ describe("formatSeriesReading", () => {
 
   it("reads an unsigned series as it always did", () => {
     expect(formatSeriesReading(148, { unit: "bpm" })).toBe("148 bpm");
+  });
+});
+
+describe("joinShortDrops", () => {
+  it("runs a straight line across a drop and leaves every other reading alone", () => {
+    const recorded = [150, 200, 60, 0, 230, 0];
+
+    expect(joinShortDrops(recorded, [{ from: 2, to: 3 }])).toEqual([150, 200, 210, 220, 230, 0]);
+    expect(recorded).toEqual([150, 200, 60, 0, 230, 0]);
+  });
+
+  it("joins nothing where a reading either side is missing", () => {
+    expect(joinShortDrops([null, 0, 200], [{ from: 1, to: 1 }])).toEqual([null, 0, 200]);
+    expect(joinShortDrops([200, 0], [{ from: 1, to: 1 }])).toEqual([200, 0]);
   });
 });

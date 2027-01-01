@@ -536,6 +536,44 @@ not a sprint. Applied where a ride's speed series is built
 speed is worked out over what remains (`internal/activity/averages.go`
 `meanAndPeak`, called from `RideSamples.Averages`).
 
+## Short sensor drops
+
+**Definition.** A stretch of an indoor ride over which the power or the
+cadence dropped out for a moment while the other sensor shows the rider
+pedalling on. The chart draws a straight line across it. The recorded samples
+and every figure worked out from them keep the drop.
+
+**Formula.** With a the last good sample, b the first one after the drop, x
+the sensor that drops and y the other one, all of these must hold:
+
+~~~text
+x(a) > 0  and  y(a) > 0
+x(t) < back · x(a)      for every t between a and b,  and  x(b) >= back · x(a)
+x(t) <= lost · x(a)     for at least one t between a and b
+y(t) >= ridden · y(a)   for every t between a and b
+at[b] - at[a] <= span
+~~~
+
+The line across it is x(a) + (x(b) - x(a)) · (i - a)/(b - a), over the
+samples' index i.
+
+**Constants.** back = 0.75; lost = 0.5 for power and 0 for cadence;
+ridden = 0.5; span = 11 s, which is ten lost seconds at one sample a second
+(`internal/activity/shortdrops.go`).
+
+**Source.** This service's own rule, from recorded rides. MyWhoosh's drops
+read as nought, a third or two thirds of the power before, as an average of
+three readings does that counts a lost one as nought. Zwift's cadence goes to
+nought for one to five seconds while the power carries on.
+
+**Applied by.** `activity.ShortDrops`, for the series endpoint and indoor
+workout types only: outdoors, a moment of coasting reads the same as a lost
+sensor. `joinShortDrops` (`internal/webui/app/src/lib/rideSeries.ts`) draws the
+line before the chart averages the samples.
+
+**Status.** Applied to the chart alone. A rest shorter than the span, taken at
+an unchanged cadence, reads the same as a drop and is drawn across.
+
 ## Training load
 
 **Definition.** Everything `internal/trainingload` derives from one ride's

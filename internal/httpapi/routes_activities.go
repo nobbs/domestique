@@ -525,7 +525,7 @@ func (h *Handler) GetActivitySeries(writer http.ResponseWriter, request *http.Re
 
 		return
 	}
-	_, _, stored, stateErr := h.state.ActivityRecordsState(request.Context(), targetID, id)
+	_, typeID, stored, stateErr := h.state.ActivityRecordsState(request.Context(), targetID, id)
 	if stateErr != nil {
 		h.unavailable(writer)
 
@@ -556,7 +556,14 @@ func (h *Handler) GetActivitySeries(writer http.ResponseWriter, request *http.Re
 
 		return
 	}
-	h.writeJSON(writer, http.StatusOK, activitySeriesView{Series: string(name), Values: seriesValues(readings)})
+	view := activitySeriesView{Series: string(name), Values: seriesValues(readings)}
+	// Outdoors a moment of coasting or soft pedalling reads like a lost sensor.
+	if slices.Contains(h.indoorTypes, typeID) {
+		for _, drop := range activities.ShortDrops(rows, name) {
+			view.ShortDrops = append(view.ShortDrops, shortDropView(drop))
+		}
+	}
+	h.writeJSON(writer, http.StatusOK, view)
 }
 
 // availableSeries names the series GetActivitySeries would serve for one ride.

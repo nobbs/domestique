@@ -13,7 +13,12 @@ import { activitySeriesQuery } from "../../api/queries";
 import { ApiError } from "../../api/request";
 import type { ActivitySeriesName, ActivityTrack, Position } from "../../api/types";
 import type { Profile } from "../../lib/profile";
-import { type AlignedSeries, alignSeries, formatSeriesReading } from "../../lib/rideSeries";
+import {
+  type AlignedSeries,
+  alignSeries,
+  formatSeriesReading,
+  joinShortDrops,
+} from "../../lib/rideSeries";
 
 /**
  * The series a ride can answer, in the order the chips read.
@@ -148,6 +153,7 @@ export function useRideSeries(
       states[series.key] = "drawn";
       const descriptor: SeriesDescriptor = series;
       const perUnit = descriptor.perUnit ?? 1;
+      const line = joinShortDrops(values, result.data?.shortDrops ?? []);
       drawn.push({
         key: series.key,
         label: series.label,
@@ -156,7 +162,7 @@ export function useRideSeries(
         colour: SERIES_COLOURS[series.key],
         ...(descriptor.signed ? { signed: true } : {}),
         values: alignSeries(
-          perUnit === 1 ? values : values.map((value) => (value === null ? null : value / perUnit)),
+          perUnit === 1 ? line : line.map((value) => (value === null ? null : value / perUnit)),
           coordinates,
           profile,
         ),

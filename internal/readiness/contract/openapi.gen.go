@@ -1583,6 +1583,18 @@ type ActivitySeries struct {
 	// recorded. A reading of zero is a reading — a stopped rider's cadence —
 	// and never stands in for an absent one.
 	Values []*float64 `json:"values"`
+	// Where an indoor ride's `power` or `cadence` dropped out for up to ten
+	// seconds while the rider pedalled on, which a chart may draw a straight line
+	// across. `values` still holds what was recorded there. Absent where there is
+	// no such stretch, and on every other series.
+	ShortDrops []ActivityShortDrop `json:"shortDrops,omitempty"`
+}
+
+// ActivityShortDrop is a stretch of samples a sensor dropped out over, by
+// index into `values`, both ends included. A reading stands either side of it.
+type ActivityShortDrop struct {
+	From int `json:"from"`
+	To   int `json:"to"`
 }
 
 // ActivitySplit One kilometre of a ride. A ride's last split is whatever was

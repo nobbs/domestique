@@ -369,3 +369,52 @@ func TestGetActivitySeriesReportsAnUnreadableRecordsState(t *testing.T) {
 	code, _ := getSeries(t, handler, "/v1/activities/1/series/heartRate")
 	assert.Equal(t, http.StatusServiceUnavailable, code)
 }
+
+// droppedState is a ride whose power was lost for one sample and, later, its
+// cadence for another, while the other sensor read on.
+func droppedState() *fakeState {
+	state := trackState("rider-a")
+	power, cadence := []float64{180, 0, 180, 180, 180}, []float64{85, 85, 85, 0, 85}
+	rows := make([]activities.SampleRow, len(power))
+	for index := range rows {
+		rows[index] = activities.SampleRow{
+			Time:       activityClock().Add(time.Duration(index) * time.Second),
+			PowerWatts: activities.Reading{Value: power[index], Known: true},
+			CadenceRPM: activities.Reading{Value: cadence[index], Known: true},
+		}
+	}
+	state.sampleRows = map[string][]activities.SampleRow{"rider-a/1": rows}
+
+	return state
+}
+
+func TestGetActivitySeriesNamesAnIndoorRidesShortDrops(t *testing.T) {
+	t.Parallel()
+
+	state := droppedState()
+	state.recordsStateTypes = map[string]int{"rider-a/1": 68}
+	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
+	handler.indoorTypes = []int{68}
+
+	code, power := getSeries(t, handler, "/v1/activities/1/series/power")
+	require.Equal(t, http.StatusOK, code)
+	assert.Equal(t, []shortDropView{{From: 1, To: 1}}, power.ShortDrops)
+	require.NotNil(t, power.Values[1])
+	assert.Zero(t, *power.Values[1], "the values stay as recorded")
+
+	code, cadence := getSeries(t, handler, "/v1/activities/1/series/cadence")
+	require.Equal(t, http.StatusOK, code)
+	assert.Equal(t, []shortDropView{{From: 3, To: 3}}, cadence.ShortDrops)
+}
+
+// Outdoors the same readings may be a rider who coasted for a moment.
+func TestGetActivitySeriesNamesNoShortDropsOutdoors(t *testing.T) {
+	t.Parallel()
+
+	handler := activityHandler(t, droppedState(), nonAdminSessions("rider-a"))
+	handler.indoorTypes = []int{68}
+
+	code, power := getSeries(t, handler, "/v1/activities/1/series/power")
+	require.Equal(t, http.StatusOK, code)
+	assert.Empty(t, power.ShortDrops)
+}
