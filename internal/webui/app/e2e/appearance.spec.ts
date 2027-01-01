@@ -93,7 +93,7 @@ test.describe("on a narrow viewport", () => {
     await expect(page.getByRole("button", { name: /^Theme: / })).toBeInViewport({ ratio: 1 });
 
     await openWorkspace(page);
-    const drawer = page.getByRole("dialog", { name: "Route library" });
+    const drawer = page.getByRole("dialog", { name: "Route details" });
     await expect(drawer).toBeVisible();
     const panel = await drawer.boundingBox();
     const map = await mapRegion(page).boundingBox();

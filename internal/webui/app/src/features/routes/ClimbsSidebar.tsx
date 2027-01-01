@@ -28,23 +28,12 @@ import { formatAscent, formatClimbTime, formatDistance, formatGradient } from ".
 import { useElementHeight } from "../../lib/useElementHeight";
 
 /**
- * The row's columns: ordinal, length, average gradient, steepest gradient,
- * ascent, the rider's own times, and where it starts.
- *
- * Fixed tracks rather than a flex row, so a figure sits under the figure above
- * it. Laid out by content, each row starts its second fact wherever its first
- * one happened to end — and the list stops being readable down a column, which
- * is the only way anyone reads seven of anything.
- *
- * The two gradients are why there is a header. One percentage in a row needs
- * no explaining; two adjacent ones are a riddle, and the answer — which is the
- * average and which the wall — is the whole reason for carrying both.
- *
- * The times column is fixed and sits before the last one rather than after it:
- * `Starts` is the flexible track and already truncates, so the rider's own
- * times cost width from the one column built to give it up.
+ * The row's columns: ordinal, length, average and steepest gradient, ascent, the
+ * rider's best and last times, and where it starts. Fixed tracks, so a figure sits
+ * under the one above it; a window under 75rem drops the last time for the chart.
  */
-const ROW_COLUMNS = "0.75rem 3.5rem 2.5rem 2.5rem 3.5rem 4.5rem minmax(0,1fr)";
+const ROW_COLUMNS =
+  "grid justify-between gap-2 grid-cols-[0.75rem_3.25rem_2.25rem_2.25rem_3.25rem_3rem_3.25rem] min-[75rem]:grid-cols-[0.75rem_3.25rem_2.5rem_2.5rem_3.25rem_3rem_3rem_3.5rem]";
 const ROW_HEIGHT = 28;
 /** The list's own `mt-1`, which `clientHeight` on the header above it does not include. */
 const LIST_GAP = 4;
@@ -129,7 +118,7 @@ export function ClimbsSidebar({
   return (
     <section
       ref={sectionRef}
-      className="w-80 shrink-0 self-stretch border-l border-[var(--rule)] pl-3"
+      className="w-[24rem] min-[75rem]:w-[28rem] shrink-0 self-stretch border-l border-[var(--rule)] pl-3"
     >
       <div ref={headerRef}>
         {/*
@@ -138,8 +127,7 @@ export function ClimbsSidebar({
          * exactly when a reader has lost track of which column is which.
          */}
         <div
-          className="mt-1 grid gap-2 px-1.5 text-[10px] leading-none text-[var(--ink-2)]"
-          style={{ gridTemplateColumns: ROW_COLUMNS }}
+          className={`${ROW_COLUMNS} mt-1 px-1.5 text-[10px] leading-none text-[var(--ink-2)]`}
           aria-hidden="true"
         >
           <span />
@@ -147,7 +135,8 @@ export function ClimbsSidebar({
           <span className="text-right">Avg</span>
           <span className="text-right">Max</span>
           <span className="text-right">Ascent</span>
-          <span className="text-right">Best · last</span>
+          <span className="text-right">Best</span>
+          <span className="hidden text-right min-[75rem]:block">Last</span>
           <span className="text-right">Starts</span>
         </div>
       </div>
@@ -167,8 +156,7 @@ export function ClimbsSidebar({
             <button
               type="button"
               onClick={() => onSelect(climb)}
-              className="grid size-full items-center gap-2 rounded-lg px-1.5 text-left hover:bg-[var(--base)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent)]"
-              style={{ gridTemplateColumns: ROW_COLUMNS }}
+              className={`${ROW_COLUMNS} size-full items-center rounded-lg px-1.5 text-left hover:bg-[var(--base)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent)]`}
             >
               <span className="text-right text-xs font-semibold tabular-nums">
                 {/* The ordinal the chart's own bracket carries. */}
@@ -193,7 +181,10 @@ export function ClimbsSidebar({
                * where there is no figure.
                */}
               <span className="text-right text-[11px] text-[var(--ink-2)] tabular-nums">
-                {climbTimes(climb)}
+                {climbTimes(climb)?.best}
+              </span>
+              <span className="hidden text-right text-[11px] text-[var(--ink-2)] tabular-nums min-[75rem]:block">
+                {climbTimes(climb)?.last}
               </span>
               <span className="truncate text-right text-[11px] text-[var(--ink-2)] tabular-nums">
                 {/* No "from": the column is called Starts. */}
@@ -215,7 +206,7 @@ export function ClimbsSidebar({
  * The attempts arrive quickest first, so the best is the head; the last is
  * whichever was ridden most recently, which that order says nothing about.
  */
-function climbTimes(climb: Climb): string | null {
+function climbTimes(climb: Climb): { best: string; last: string } | null {
   const best = climb.attempts[0];
   if (best === undefined) {
     return null;
@@ -224,5 +215,55 @@ function climbTimes(climb: Climb): string | null {
     Date.parse(one.riddenAt) > Date.parse(latest.riddenAt) ? one : latest,
   );
 
-  return `${formatClimbTime(best.seconds)} · ${formatClimbTime(last.seconds)}`;
+  return { best: formatClimbTime(best.seconds), last: formatClimbTime(last.seconds) };
+}
+
+/** The climbs on a phone, where they have a stop of their own: two lines a climb. */
+export function ClimbsList({
+  climbs,
+  onSelect,
+}: {
+  climbs: Climb[];
+  onSelect: (climb: Climb) => void;
+}) {
+  return (
+    <ol className="divide-y divide-[var(--rule)]">
+      {climbs.map((climb, index) => {
+        const times = climbTimes(climb);
+        return (
+          <li key={climb.startMetres}>
+            <button
+              type="button"
+              onClick={() => onSelect(climb)}
+              className="flex w-full items-center gap-3 py-2.5 text-left tabular-nums"
+            >
+              <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[var(--muted)] font-semibold text-sm">
+                {index + 1}
+              </span>
+              <span className="grid min-w-0 flex-1 gap-0.5">
+                <span className="flex justify-between gap-2 text-sm">
+                  <span className="font-medium">
+                    {formatDistance(climb.distanceMetres)} at{" "}
+                    {formatGradient(climb.averageGradePercent)}
+                  </span>
+                  <span className="font-medium">{formatAscent(climb.ascentMetres)}</span>
+                </span>
+                <span className="flex justify-between gap-2 text-[var(--ink-2)] text-xs">
+                  <span>
+                    from {formatDistance(climb.startMetres)} · max{" "}
+                    {formatGradient(climb.maxGradePercent)}
+                  </span>
+                  {times ? (
+                    <span>
+                      best {times.best} · last {times.last}
+                    </span>
+                  ) : null}
+                </span>
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
 }

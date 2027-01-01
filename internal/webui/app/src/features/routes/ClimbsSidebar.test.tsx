@@ -62,7 +62,8 @@ describe("ClimbsSidebar times", () => {
 
     render(<ClimbsSidebar climbs={[ridden]} onSelect={() => {}} />);
 
-    expect(screen.getByText("12:40 · 13:05")).toBeInTheDocument();
+    expect(screen.getByText("12:40")).toBeInTheDocument();
+    expect(screen.getByText("13:05")).toBeInTheDocument();
   });
 
   // Seconds are stored as a real number, derived from two timestamps, so a
@@ -73,7 +74,7 @@ describe("ClimbsSidebar times", () => {
       <ClimbsSidebar climbs={[climb([[59.6, "2026-08-01T06:00:00Z"]])]} onSelect={() => {}} />,
     );
 
-    expect(screen.getByText("1:00 · 1:00")).toBeInTheDocument();
+    expect(screen.getAllByText("1:00")).toHaveLength(2);
   });
 
   // Most climbs, for most riders, have never been ridden: an em dash would be
@@ -81,7 +82,6 @@ describe("ClimbsSidebar times", () => {
   it("says nothing at all for a climb the rider has not ridden", () => {
     render(<ClimbsSidebar climbs={[climb([])]} onSelect={() => {}} />);
 
-    // A time, not the separator: the column's own header carries one of those.
     expect(screen.queryByText(/\d+:\d\d/)).toBeNull();
   });
 });

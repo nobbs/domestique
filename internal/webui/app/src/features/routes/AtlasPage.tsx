@@ -11,6 +11,7 @@
  * every route at once was a tangle past a dozen of them.
  */
 
+import { IconChevronUp } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
@@ -21,12 +22,13 @@ import {
   routesQuery,
   webUIConfigQuery,
 } from "../../api/queries";
-import type { Position } from "../../api/types";
+import type { Position, Route } from "../../api/types";
 import { Layout } from "../../components/Layout";
 import { Alert, AlertDescription, AlertTitle } from "../../components/ui/alert";
 import { basemapFor, useBasemapChoice, usePrefersDarkScheme } from "../../lib/basemap";
 import { ROUTE_MAX_ZOOM, WINDOW_MAX_ZOOM } from "../../lib/cartography";
 import { useLanding, useRides } from "../../lib/features";
+import { formatAscent, formatDistance, formatMovingTime } from "../../lib/format";
 import { parseRouteKey } from "../../lib/library";
 import { useOverlayInsets } from "../../lib/overlayInsets";
 import { coordinateRange, rangeBounds } from "../../lib/profile";
@@ -63,6 +65,27 @@ function loadFailure(what: string, error: unknown) {
       <AlertTitle>Could not load {what}.</AlertTitle>
       {detail === null ? null : <AlertDescription>{detail}</AlertDescription>}
     </Alert>
+  );
+}
+
+/** What a phone shows of the open route over its map; pressing it opens the rest. */
+function RouteBar({ route }: { route: Route }) {
+  const figures = [
+    formatDistance(route.distanceMetres),
+    ...(route.ascentMetres > 0 ? [`${formatAscent(route.ascentMetres)} up`] : []),
+    ...(route.movingSeconds === undefined ? [] : [formatMovingTime(route.movingSeconds)]),
+  ];
+
+  return (
+    <span className="flex items-center gap-3 px-1 py-0.5">
+      <span className="grid min-w-0 flex-1 gap-0.5">
+        <span className="truncate text-base">{route.title}</span>
+        <span className="truncate font-normal text-[13px] text-[var(--ink-2)] tabular-nums">
+          {figures.join(" · ")}
+        </span>
+      </span>
+      <IconChevronUp size={20} stroke={2} aria-hidden="true" className="shrink-0" />
+    </span>
   );
 }
 
@@ -231,6 +254,9 @@ export function AtlasPage({ themeChoice }: AtlasPageProps) {
   const basemap = config.data ? basemapFor(config.data, resolvedDark, basemapChoice) : null;
   return (
     <Layout
+      drawerTitle="Route details"
+      drawerLabel={shownRoute ? <RouteBar route={shownRoute} /> : "Route details"}
+      drawerWide={shownRoute !== null}
       map={
         basemap ? (
           <LibraryMap
