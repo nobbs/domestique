@@ -1732,7 +1732,7 @@ export function PlanPage() {
               className={cn(
                 "absolute z-20",
                 narrow
-                  ? "right-3 bottom-[calc(4rem+env(safe-area-inset-bottom))] left-3"
+                  ? "right-[calc(0.75rem+env(safe-area-inset-right))] bottom-[calc(4rem+env(safe-area-inset-bottom))] left-[calc(0.75rem+env(safe-area-inset-left))] [@media(max-height:30rem)]:right-auto [@media(max-height:30rem)]:bottom-[calc(0.75rem+env(safe-area-inset-bottom))] [@media(max-height:30rem)]:w-96"
                   : "-translate-x-1/2 top-3 left-1/2 w-[26rem]",
               )}
             >

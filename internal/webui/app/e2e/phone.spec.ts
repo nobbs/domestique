@@ -159,9 +159,20 @@ test.describe("on a phone", () => {
     const card = page.getByRole("region", { name: "Turn preview" });
     await expect(card).toContainText("onto Mill Lane");
     await expectWithin(card, WIDTH);
+    const bar = await box(page.locator("[data-slot=drawer-trigger]"));
+    const { y, height } = await box(card);
+    expect(y + height).toBeLessThanOrEqual(bar.y);
     // Fails where the drawer still covers it.
     await card.getByRole("button", { name: "Close the turn preview" }).click({ trial: true });
     await expect(page.getByRole("list", { name: "Turns" })).toBeHidden();
+
+    // On its side the phone is too low for the card to stand above the bar.
+    await page.setViewportSize({ width: 812, height: 375 });
+    const turned = await box(card);
+    expect(turned.x + turned.width).toBeLessThanOrEqual(812 / 2);
+    expect(turned.x + turned.width).toBeLessThanOrEqual(
+      (await box(page.locator("[data-slot=drawer-trigger]"))).x,
+    );
   });
 });
 
