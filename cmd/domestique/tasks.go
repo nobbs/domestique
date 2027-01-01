@@ -510,7 +510,7 @@ func zwiftPollTask(
 }
 
 // activityAnalyseTask asks a language model about each derived ride owed an
-// analysis. Registered only with a Claude token, together with its edge.
+// analysis. Registered only with a Claude API key, together with its edge.
 func activityAnalyseTask(
 	analyser activityAnalyser, enabled func(string) func() bool, targetIDs func() []string,
 ) task.Definition {
@@ -551,9 +551,11 @@ func activityAnalyseTask(
 				if severity(result.Outcome) >= severity(aggregate.Outcome) {
 					aggregate = result
 				}
-				// Every target shares one subscription and one executable, so a
-				// failure of either would only be met again by the next target.
-				if analysed.Outcome == activity.Failed && analysed.Failure != activity.FailureState {
+				// Every target shares one key and one API, so a failure of either
+				// would only be met again by the next target. An unreadable state or
+				// an unusable answer is one target's own.
+				if analysed.Outcome == activity.Failed && analysed.Failure != activity.FailureState &&
+					analysed.Failure != activity.FailureUnusable {
 					break
 				}
 			}

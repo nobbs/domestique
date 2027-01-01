@@ -26,7 +26,7 @@ func (s *Store) RecordAnalysisEnabled(ctx context.Context, now time.Time) (time.
 // ActivitiesAwaitingAnalysis lists the target's derived rides with no analysis
 // that started at or after since, oldest first, at most limit of them. A head
 // unit's ride of one of heldTypeIDs that ended at or after heldSince is left
-// out; no types holds nothing.
+// out; no types holds nothing. So is a ride that drew too many unusable answers.
 func (s *Store) ActivitiesAwaitingAnalysis(
 	ctx context.Context, targetID string, since, heldSince time.Time, heldTypeIDs []int, limit int,
 ) ([]activity.PendingAnalysis, error) {
@@ -38,6 +38,7 @@ func (s *Store) ActivitiesAwaitingAnalysis(
 		EnabledSinceUnix: since.Unix(),
 		HeldSinceUnix:    heldSince.Unix(),
 		HeldTypeIds:      typeIDList(heldTypeIDs),
+		MaximumUnusable:  activity.MaximumUnusableAnswers,
 		RowLimit:         int64(limit),
 	})
 	if err != nil {
@@ -52,6 +53,17 @@ func (s *Store) ActivitiesAwaitingAnalysis(
 	}
 
 	return pending, nil
+}
+
+// CountUnusableAnalysis counts one more unusable answer about a ride and returns
+// how many it has drawn.
+func (s *Store) CountUnusableAnalysis(ctx context.Context, targetID string, id int64) (int, error) {
+	count, err := s.queries.CountUnusableAnalysis(ctx, sqlcgen.CountUnusableAnalysisParams{TargetSlot: targetID, WorkoutID: id})
+	if err != nil {
+		return 0, fmt.Errorf("counting an unusable activity analysis: %w", err)
+	}
+
+	return int(count), nil
 }
 
 // StoreActivityAnalysis records what was said about one ride. The structured

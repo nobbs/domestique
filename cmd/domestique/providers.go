@@ -998,15 +998,26 @@ func zwiftListings(activities []zwift.Activity) []activity.Listing {
 // listed by the same account and is not one this service records.
 const zwiftCyclingSport = "CYCLING"
 
-// claudeAsker adapts the claude client to activity.Asker, mapping its failure
-// categories onto the activity vocabulary.
+// claudeAsker adapts the shared claude client to activity.Asker: it asks for
+// the ride analysis' schema and maps failures onto the activity vocabulary.
 type claudeAsker struct{ client *claude.Client }
 
 func (a claudeAsker) Ask(ctx context.Context, prompt string) (text, model string, err error) {
-	answer, err := a.client.Ask(ctx, prompt)
+	answer, err := a.client.Ask(ctx, &claude.Request{
+		Prompt: prompt, Effort: claude.EffortMedium, Schema: activity.AnalysisSchema(),
+	})
 	if err != nil {
+		// A refused request needs someone to act, and its status says on what.
+		var failure *claude.Error
+		if errors.As(err, &failure) && failure.Status != 0 {
+			slog.Warn("claude refused the request", "feature", "ride analysis",
+				"category", string(failure.Category), "status", failure.Status)
+		}
+
 		return "", "", err //nolint:wrapcheck // FailureOf reads the adapter's own error type.
 	}
+	slog.Info("claude answered", "feature", "ride analysis",
+		"input_tokens", answer.InputTokens, "output_tokens", answer.OutputTokens)
 
 	return answer.Text, answer.Model, nil
 }
@@ -1017,13 +1028,13 @@ func (claudeAsker) FailureOf(err error) activity.Failure {
 		return activity.FailureExecutable
 	}
 	switch failure.Category {
-	case claude.CategoryToken:
+	case claude.CategoryKey:
 		return activity.FailureToken
-	case claude.CategoryAllowance:
+	case claude.CategoryLimit:
 		return activity.FailureAllowance
 	case claude.CategoryUnusable:
 		return activity.FailureUnusable
-	case claude.CategoryExecutable:
+	case claude.CategoryUnavailable:
 	}
 
 	return activity.FailureExecutable

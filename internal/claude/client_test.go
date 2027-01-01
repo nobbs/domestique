@@ -1,300 +1,339 @@
-package claude
+package claude_test
 
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
-	"os"
-	"path/filepath"
+	"net/http"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/nobbs/domestique/internal/claude"
 )
 
-// The test binary stands in for the executable: run with the adapter's first
-// argument, it plays the scenario written into its working directory.
-func TestMain(m *testing.M) {
-	if len(os.Args) > 1 && os.Args[1] == "--print" {
-		os.Exit(playScenario())
+const (
+	testKey    = "test-claude-key"
+	testPrompt = "a private prompt"
+)
+
+// roundTripper answers every request in memory.
+type roundTripper func(*http.Request) (*http.Response, error)
+
+func (r roundTripper) RoundTrip(request *http.Request) (*http.Response, error) { return r(request) }
+
+func respond(status int, body string) *http.Response {
+	return &http.Response{
+		StatusCode: status,
+		Header:     http.Header{"Content-Type": {"application/json"}},
+		Body:       io.NopCloser(strings.NewReader(body)),
 	}
-	os.Exit(m.Run())
 }
 
-type scenario struct {
-	Stdout string        `json:"stdout"`
-	Exit   int           `json:"exit"`
-	Sleep  time.Duration `json:"sleep"`
+func answering(status int, body string) roundTripper {
+	return func(*http.Request) (*http.Response, error) { return respond(status, body), nil }
 }
 
-type invocation struct {
-	Stdin string   `json:"stdin"`
-	Args  []string `json:"args"`
-	Env   []string `json:"env"`
-}
-
-func playScenario() int {
-	contents, err := os.ReadFile("scenario.json")
+// message is a response whose text follows a thinking block, as the API sends it.
+func message(stopReason, text string) string {
+	body, err := json.Marshal(map[string]any{
+		"id": "msg_test", "type": "message", "role": "assistant", "model": "claude-sonnet-5-6",
+		"content": []map[string]any{
+			{"type": "thinking", "thinking": "private reasoning", "signature": "signed"},
+			{"type": "text", "text": text},
+		},
+		"stop_reason": stopReason,
+		"usage":       map[string]any{"input_tokens": 120, "output_tokens": 45},
+	})
 	if err != nil {
-		return 99
-	}
-	var played scenario
-	if json.Unmarshal(contents, &played) != nil {
-		return 98
-	}
-	stdin, err := io.ReadAll(os.Stdin)
-	if err != nil {
-		return 97
-	}
-	seen, err := json.Marshal(invocation{Args: os.Args[1:], Env: os.Environ(), Stdin: string(stdin)})
-	if err != nil || os.WriteFile("invocation.json", seen, 0o600) != nil {
-		return 96
-	}
-	time.Sleep(played.Sleep)
-	if _, err := os.Stdout.WriteString(played.Stdout); err != nil {
-		return 95
+		panic(err)
 	}
 
-	return played.Exit
+	return string(body)
 }
 
-func newTestClient(t *testing.T, played scenario, timeout time.Duration) (client *Client, home string) {
+func newClient(t *testing.T, transport http.RoundTripper) *claude.Client {
 	t.Helper()
-
-	home = t.TempDir()
-	contents, err := json.Marshal(played)
-	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(filepath.Join(home, "scenario.json"), contents, 0o600))
-	executable, err := os.Executable()
-	require.NoError(t, err)
-	client, err = New(Options{Executable: executable, Home: home, Token: []byte("oauth-token"), Timeout: timeout})
+	client, err := claude.New(&claude.Options{APIKey: []byte(testKey), Transport: transport})
 	require.NoError(t, err)
 
-	return client, home
+	return client
 }
 
-func readInvocation(t *testing.T, home string) invocation {
+func requireCategory(t *testing.T, err error, want claude.Category) {
 	t.Helper()
-
-	contents, err := os.ReadFile(filepath.Join(home, "invocation.json")) //nolint:gosec // G304: a test's own temporary directory.
-	require.NoError(t, err)
-	var seen invocation
-	require.NoError(t, json.Unmarshal(contents, &seen))
-
-	return seen
-}
-
-func resultDocument(t *testing.T, fields map[string]any) string {
-	t.Helper()
-
-	fields["type"] = "result"
-	contents, err := json.Marshal(fields)
-	require.NoError(t, err)
-
-	return string(contents)
-}
-
-func TestAskReturnsTheAnswerAndRunsTheExecutableConfined(t *testing.T) {
-	t.Setenv("DOMESTIQUE_INHERITED_SENTINEL", "leaked")
-	client, home := newTestClient(t, scenario{
-		Stdout: resultDocument(t, map[string]any{"is_error": false, "result": "  A steady endurance ride.\n"}),
-	}, 0)
-
-	answer, err := client.Ask(context.Background(), "What about this ride?")
-	require.NoError(t, err)
-	assert.Equal(t, Answer{Text: "A steady endurance ride.", Model: Model}, answer)
-
-	seen := readInvocation(t, home)
-	assert.Equal(t, "What about this ride?", seen.Stdin, "the prompt travels on standard input")
-	assert.Equal(t, []string{
-		"--print", "--output-format", "json", "--model", Model,
-		"--tools", "", "--no-session-persistence", "--strict-mcp-config", "--setting-sources", "",
-	}, seen.Args)
-	assert.ElementsMatch(t, []string{
-		"HOME=" + home,
-		"CLAUDE_CODE_OAUTH_TOKEN=oauth-token",
-		"DISABLE_AUTOUPDATER=1",
-		"DISABLE_TELEMETRY=1",
-		"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
-	}, withoutPlatformEnvironment(seen.Env), "the child inherits nothing from the service")
-}
-
-// macOS adds its own variables to every process; none of them is inherited.
-func withoutPlatformEnvironment(env []string) []string {
-	kept := make([]string, 0, len(env))
-	for _, entry := range env {
-		if !strings.HasPrefix(entry, "__CF") && !strings.HasPrefix(entry, "PWD=") {
-			kept = append(kept, entry)
-		}
-	}
-
-	return kept
-}
-
-func TestAskMapsFailuresToACategory(t *testing.T) {
-	tests := []struct {
-		name   string
-		played func(t *testing.T) scenario
-		want   Category
-	}{
-		{"a refused token", failedWith(401), CategoryToken},
-		{"a forbidden token", failedWith(403), CategoryToken},
-		{"an exhausted allowance", failedWith(429), CategoryAllowance},
-		{"a server error", failedWith(529), CategoryExecutable},
-		{"an error with no status", failedWith(0), CategoryExecutable},
-		{"no document", func(*testing.T) scenario { return scenario{Exit: 1} }, CategoryExecutable},
-		{"a document of another type", func(*testing.T) scenario {
-			return scenario{Stdout: `{"type":"system","result":"hello"}`}
-		}, CategoryExecutable},
-		{"a non-zero exit beside a result", func(t *testing.T) scenario {
-			return scenario{Stdout: resultDocument(t, map[string]any{"result": "hello"}), Exit: 2}
-		}, CategoryExecutable},
-		{"a blank answer", func(t *testing.T) scenario {
-			return scenario{Stdout: resultDocument(t, map[string]any{"result": " \n"})}
-		}, CategoryUnusable},
-		{"output past the bound", func(t *testing.T) scenario {
-			return scenario{Stdout: resultDocument(t, map[string]any{"result": strings.Repeat("x", maximumOutputBytes)})}
-		}, CategoryExecutable},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			client, _ := newTestClient(t, test.played(t), 0)
-
-			_, err := client.Ask(context.Background(), "prompt")
-			var failure *Error
-			require.ErrorAs(t, err, &failure)
-			assert.Equal(t, test.want, failure.Category)
-		})
-	}
-}
-
-func failedWith(status int) func(t *testing.T) scenario {
-	return func(t *testing.T) scenario {
-		t.Helper()
-
-		fields := map[string]any{"is_error": true, "result": "API Error"}
-		if status != 0 {
-			fields["api_error_status"] = status
-		}
-
-		return scenario{Stdout: resultDocument(t, fields), Exit: 1}
-	}
-}
-
-func TestAskErrorCarriesNothingTheExecutablePrinted(t *testing.T) {
-	client, _ := newTestClient(t, scenario{
-		Stdout: resultDocument(t, map[string]any{"is_error": true, "result": "private-answer-text", "api_error_status": 500}),
-		Exit:   1,
-	}, 0)
-
-	_, err := client.Ask(context.Background(), "private-prompt-text")
-	require.Error(t, err)
-	assert.NotContains(t, err.Error(), "private-answer-text")
-	assert.NotContains(t, err.Error(), "private-prompt-text")
-	assert.NotContains(t, err.Error(), "oauth-token")
-}
-
-func TestAskPassesTheSchemaFlagOnlyWhenOneIsSet(t *testing.T) {
-	t.Parallel()
-	t.Run("with a schema", func(t *testing.T) {
-		t.Parallel()
-		home := t.TempDir()
-		contents, err := json.Marshal(scenario{
-			Stdout: resultDocument(t, map[string]any{"is_error": false, "result": "", "structured_output": map[string]any{"a": 1}}),
-		})
-		require.NoError(t, err)
-		require.NoError(t, os.WriteFile(filepath.Join(home, "scenario.json"), contents, 0o600))
-		executable, err := os.Executable()
-		require.NoError(t, err)
-		client, err := New(Options{
-			Executable: executable, Home: home, Token: []byte("oauth-token"), Schema: []byte(`{"type":"object"}`),
-		})
-		require.NoError(t, err)
-
-		answer, err := client.Ask(context.Background(), "prompt")
-		require.NoError(t, err)
-		assert.Equal(t, Answer{Text: `{"a":1}`, Model: Model}, answer)
-
-		seen := readInvocation(t, home)
-		assert.Contains(t, seen.Args, "--json-schema")
-		idx := -1
-		for i, arg := range seen.Args {
-			if arg == "--json-schema" {
-				idx = i
-			}
-		}
-		require.GreaterOrEqual(t, idx, 0)
-		assert.JSONEq(t, `{"type":"object"}`, seen.Args[idx+1])
-	})
-
-	t.Run("without a schema", func(t *testing.T) {
-		t.Parallel()
-		client, home := newTestClient(t, scenario{
-			Stdout: resultDocument(t, map[string]any{"is_error": false, "result": "plain answer"}),
-		}, 0)
-
-		_, err := client.Ask(context.Background(), "prompt")
-		require.NoError(t, err)
-
-		seen := readInvocation(t, home)
-		assert.NotContains(t, seen.Args, "--json-schema")
-	})
-}
-
-func TestAskWithASchemaButNoStructuredOutputIsUnusable(t *testing.T) {
-	t.Parallel()
-	home := t.TempDir()
-	contents, err := json.Marshal(scenario{
-		Stdout: resultDocument(t, map[string]any{"is_error": false, "result": "ignored"}),
-	})
-	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(filepath.Join(home, "scenario.json"), contents, 0o600))
-	executable, err := os.Executable()
-	require.NoError(t, err)
-	client, err := New(Options{
-		Executable: executable, Home: home, Token: []byte("oauth-token"), Schema: []byte(`{"type":"object"}`),
-	})
-	require.NoError(t, err)
-
-	_, err = client.Ask(context.Background(), "prompt")
-	var failure *Error
+	var failure *claude.Error
 	require.ErrorAs(t, err, &failure)
-	assert.Equal(t, CategoryUnusable, failure.Category)
+	assert.Equal(t, want, failure.Category)
 }
 
-func TestAskGivesUpAtTheTimeout(t *testing.T) {
-	client, _ := newTestClient(t, scenario{
-		Stdout: resultDocument(t, map[string]any{"result": "too late"}),
-		Sleep:  time.Minute,
-	}, 200*time.Millisecond)
+func TestAskSendsOnePromptAndReturnsItsText(t *testing.T) {
+	// The process environment must not decide where the key goes, or which is sent.
+	t.Setenv("ANTHROPIC_BASE_URL", "https://elsewhere.invalid")
+	t.Setenv("ANTHROPIC_API_KEY", "another-key")
 
-	_, err := client.Ask(context.Background(), "prompt")
-	var failure *Error
-	require.ErrorAs(t, err, &failure)
-	assert.Equal(t, CategoryExecutable, failure.Category)
-	assert.ErrorIs(t, err, context.DeadlineExceeded)
-}
-
-func TestNewRejectsIncompleteOptions(t *testing.T) {
-	valid := Options{Executable: "/usr/local/bin/claude", Home: "/var/lib/domestique/claude", Token: []byte("token")}
-	tests := map[string]func(*Options){
-		"a relative executable": func(o *Options) { o.Executable = "claude" },
-		"a relative home":       func(o *Options) { o.Home = "claude" },
-		"no token":              func(o *Options) { o.Token = nil },
-		"a negative timeout":    func(o *Options) { o.Timeout = -time.Second },
+	var sent struct {
+		OutputConfig map[string]any `json:"output_config"` //nolint:tagliatelle // The API's own field name.
+		Model        string         `json:"model"`
+		Messages     []struct {
+			Role    string `json:"role"`
+			Content []struct {
+				Text string `json:"text"`
+			} `json:"content"`
+		} `json:"messages"`
+		MaxTokens int `json:"max_tokens"` //nolint:tagliatelle // The API's own field name.
 	}
-	for name, mutate := range tests {
+	client := newClient(t, roundTripper(func(request *http.Request) (*http.Response, error) {
+		assert.Equal(t, "https://api.anthropic.com/v1/messages", request.URL.String())
+		assert.Equal(t, []string{"Bearer " + testKey}, request.Header.Values("Authorization"))
+		assert.Empty(t, request.Header.Get("X-Api-Key"))
+		if err := json.NewDecoder(request.Body).Decode(&sent); err != nil {
+			return nil, err //nolint:wrapcheck // The test only needs the request to fail.
+		}
+
+		return respond(http.StatusOK, message("end_turn", " an answer\n")), nil
+	}))
+
+	answer, err := client.Ask(t.Context(), &claude.Request{Prompt: testPrompt})
+	require.NoError(t, err)
+	assert.Equal(t, claude.Answer{
+		Text: "an answer", Model: "claude-sonnet-5-6", InputTokens: 120, OutputTokens: 45,
+	}, answer, "the thinking is left out")
+
+	assert.Equal(t, "claude-sonnet-5-6", sent.Model)
+	assert.Equal(t, 16000, sent.MaxTokens)
+	assert.Equal(t, map[string]any{"effort": "medium"}, sent.OutputConfig, "no schema was asked for")
+	require.Len(t, sent.Messages, 1)
+	assert.Equal(t, "user", sent.Messages[0].Role)
+	require.Len(t, sent.Messages[0].Content, 1)
+	assert.Equal(t, testPrompt, sent.Messages[0].Content[0].Text)
+}
+
+func TestAskSendsWhatTheFeatureWants(t *testing.T) {
+	t.Parallel()
+
+	const schema = `{"type":"object","required":["zulu","alpha"],"properties":{"zulu":{"type":"string"},"alpha":{"type":"string"}}}`
+	var body string
+	client := newClient(t, roundTripper(func(request *http.Request) (*http.Response, error) {
+		raw, err := io.ReadAll(request.Body)
+		if err != nil {
+			return nil, err //nolint:wrapcheck // The test only needs the request to fail.
+		}
+		body = string(raw)
+
+		return respond(http.StatusOK, message("end_turn", "{\n \"zulu\": \"a b\"\n}")), nil
+	}))
+
+	answer, err := client.Ask(t.Context(), &claude.Request{
+		Prompt: testPrompt, Effort: claude.EffortLow, Schema: []byte(schema), MaxTokens: 500,
+	})
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"zulu":"a b"}`, answer.Text)
+	assert.NotContains(t, answer.Text, "\n", "a structured answer is compact")
+
+	var sent struct {
+		OutputConfig struct {
+			Effort string `json:"effort"`
+			Format struct {
+				Type   string          `json:"type"`
+				Schema json.RawMessage `json:"schema"`
+			} `json:"format"`
+		} `json:"output_config"` //nolint:tagliatelle // The API's own field name.
+		MaxTokens int `json:"max_tokens"` //nolint:tagliatelle // The API's own field name.
+	}
+	require.NoError(t, json.Unmarshal([]byte(body), &sent))
+	assert.Equal(t, "low", sent.OutputConfig.Effort)
+	assert.Equal(t, 500, sent.MaxTokens)
+	assert.Equal(t, "json_schema", sent.OutputConfig.Format.Type)
+	assert.JSONEq(t, schema, string(sent.OutputConfig.Format.Schema))
+	assert.Contains(t, body, `{"zulu":{"type":"string"},"alpha":{"type":"string"}}`,
+		"the model answers in the order the properties are listed")
+}
+
+func TestAskRefusesARequestItCannotSend(t *testing.T) {
+	t.Parallel()
+
+	client := newClient(t, roundTripper(func(*http.Request) (*http.Response, error) {
+		assert.Fail(t, "an invalid request was sent")
+
+		return nil, errors.New("sent")
+	}))
+	for name, request := range map[string]*claude.Request{
+		"blank prompt":        {Prompt: " \n"},
+		"negative max tokens": {Prompt: testPrompt, MaxTokens: -1},
+		"too many max tokens": {Prompt: testPrompt, MaxTokens: 21334},
+		"schema not JSON":     {Prompt: testPrompt, Schema: []byte("{")},
+		"schema not object":   {Prompt: testPrompt, Schema: []byte("[]")},
+	} {
 		t.Run(name, func(t *testing.T) {
-			options := valid
-			mutate(&options)
-
-			_, err := New(options)
-			assert.Error(t, err)
+			t.Parallel()
+			_, err := client.Ask(t.Context(), request)
+			require.Error(t, err)
+			assert.NotContains(t, err.Error(), testPrompt)
 		})
 	}
+}
 
-	_, err := New(valid)
-	assert.NoError(t, err)
+func TestAskCategorisesARefusedRequest(t *testing.T) {
+	t.Parallel()
+
+	for name, test := range map[string]struct {
+		message string
+		want    claude.Category
+		status  int
+	}{
+		"key refused":           {"invalid x-api-key", claude.CategoryKey, http.StatusUnauthorized},
+		"key not permitted":     {"not allowed", claude.CategoryKey, http.StatusForbidden},
+		"no credit":             {"billing", claude.CategoryLimit, http.StatusPaymentRequired},
+		"rate limited":          {"slow down", claude.CategoryLimit, http.StatusTooManyRequests},
+		"own spend limit":       {"You have reached your specified API usage limits.", claude.CategoryLimit, http.StatusBadRequest},
+		"workspace spend limit": {"You have reached your specified workspace API usage limits.", claude.CategoryLimit, http.StatusBadRequest},
+		"invalid request":       {"schema not supported", claude.CategoryUnavailable, http.StatusBadRequest},
+		"unknown model":         {"model not found", claude.CategoryUnavailable, http.StatusNotFound},
+		"server fault":          {"internal", claude.CategoryUnavailable, http.StatusInternalServerError},
+		"overloaded":            {"overloaded", claude.CategoryUnavailable, 529},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				body := `{"type":"error","error":{"type":"some_error","message":"` + test.message + `"}}`
+				_, err := newClient(t, answering(test.status, body)).Ask(t.Context(), &claude.Request{Prompt: testPrompt})
+				requireCategory(t, err, test.want)
+				var failure *claude.Error
+				require.ErrorAs(t, err, &failure)
+				assert.Equal(t, test.status, failure.Status)
+				for _, private := range []string{testKey, testPrompt, test.message} {
+					assert.NotContains(t, err.Error(), private)
+				}
+			})
+		})
+	}
+}
+
+// A wait past the deadline would end as a timeout, which says nothing about the
+// limit that caused it.
+func TestAskDoesNotWaitPastItsDeadline(t *testing.T) {
+	t.Parallel()
+
+	for name, test := range map[string]struct {
+		after string
+		want  time.Duration
+		asked int
+	}{
+		"longer than the deadline":  {after: "600", want: 0, asked: 1},
+		"short enough to try again": {after: "20", want: 40 * time.Second, asked: 3},
+		"past what is left":         {after: "100", want: 100 * time.Second, asked: 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				asked := 0
+				client := newClient(t, roundTripper(func(*http.Request) (*http.Response, error) {
+					asked++
+					response := respond(http.StatusTooManyRequests, `{"type":"error","error":{"type":"rate_limit_error"}}`)
+					response.Header.Set("Retry-After", test.after)
+
+					return response, nil
+				}))
+				started := time.Now()
+				_, err := client.Ask(t.Context(), &claude.Request{Prompt: testPrompt})
+				requireCategory(t, err, claude.CategoryLimit)
+				assert.Equal(t, test.want, time.Since(started))
+				assert.Equal(t, test.asked, asked)
+			})
+		})
+	}
+}
+
+func TestAskRefusesAnAnswerThatIsNotWhole(t *testing.T) {
+	t.Parallel()
+
+	schema := []byte(`{"type":"object"}`)
+	for name, test := range map[string]struct {
+		stopReason, text string
+		schema           []byte
+	}{
+		"declined":          {"refusal", "I cannot", nil},
+		"cut off":           {"max_tokens", `{"a":1}`, schema},
+		"schema not met":    {"schema_enforcement_failed", `{"a":1}`, schema},
+		"no text":           {"end_turn", " \n", nil},
+		"not the JSON kind": {"end_turn", "plain words", schema},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			_, err := newClient(t, answering(http.StatusOK, message(test.stopReason, test.text))).
+				Ask(t.Context(), &claude.Request{Prompt: testPrompt, Schema: test.schema})
+			requireCategory(t, err, claude.CategoryUnusable)
+		})
+	}
+}
+
+func TestAskReportsAnUnreachableAPI(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		client := newClient(t, roundTripper(func(*http.Request) (*http.Response, error) {
+			return nil, errors.New("connection refused for " + testKey)
+		}))
+		_, err := client.Ask(t.Context(), &claude.Request{Prompt: testPrompt})
+		requireCategory(t, err, claude.CategoryUnavailable)
+		assert.NotContains(t, err.Error(), testKey)
+	})
+}
+
+func TestAskGivesUpAtItsTimeout(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		client := newClient(t, roundTripper(func(request *http.Request) (*http.Response, error) {
+			<-request.Context().Done()
+
+			return nil, request.Context().Err()
+		}))
+		started := time.Now()
+		_, err := client.Ask(t.Context(), &claude.Request{Prompt: testPrompt})
+		requireCategory(t, err, claude.CategoryUnavailable)
+		require.ErrorIs(t, err, context.DeadlineExceeded)
+		assert.Equal(t, 3*time.Minute, time.Since(started))
+	})
+}
+
+func TestAskFollowsNoRedirect(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		client := newClient(t, roundTripper(func(request *http.Request) (*http.Response, error) {
+			assert.Equal(t, "api.anthropic.com", request.URL.Host, "the key left for another host")
+			response := respond(http.StatusTemporaryRedirect, "")
+			response.Header.Set("Location", "https://elsewhere.invalid/v1/messages")
+
+			return response, nil
+		}))
+		_, err := client.Ask(t.Context(), &claude.Request{Prompt: testPrompt})
+		requireCategory(t, err, claude.CategoryUnavailable)
+	})
+}
+
+func TestAskBoundsTheResponse(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		body := message("end_turn", strings.Repeat("a", 1<<20))
+		_, err := newClient(t, answering(http.StatusOK, body)).Ask(t.Context(), &claude.Request{Prompt: testPrompt})
+		requireCategory(t, err, claude.CategoryUnavailable)
+	})
+}
+
+func TestNewRefusesIncompleteOptions(t *testing.T) {
+	t.Parallel()
+
+	_, err := claude.New(&claude.Options{})
+	require.ErrorContains(t, err, "api key")
+	_, err = claude.New(&claude.Options{APIKey: []byte(testKey), Timeout: -time.Second})
+	require.ErrorContains(t, err, "timeout")
 }

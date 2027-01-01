@@ -48,9 +48,9 @@
     },
     "activity:analyse": {
       "recovered": "Ride analysed",
-      "token": "Claude token refused",
-      "allowance": "Claude allowance used up",
-      "executable": "Claude did not answer",
+      "token": "Claude API key not accepted",
+      "allowance": "Claude API limit reached",
+      "executable": "Claude API request failed",
       "unusable": "Claude's answer was unusable",
       "state": "Database problem"
     },

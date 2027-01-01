@@ -1158,7 +1158,7 @@ browser origin described above, and answer 403 without it.
 - `POST /v1/activities/{activity-id}/reanalyse` (admin-only) asks a language model
   once more about one ride of the target the activity list would serve, as
   `activity:reanalyse` over that ride. It returns `202 Accepted`, `404` for a ride
-  that target holds no derived figures for or when no Claude token is configured, and `409`
+  that target holds no derived figures for or when no Claude API key is configured, and `409`
   while another activity task holds the rides.
 - The settings are written one section at a time (admin-only), over one endpoint per
   section: `PUT /v1/settings/wahoo` for the registered application,
@@ -1290,8 +1290,8 @@ The service has a provider-neutral configuration contract:
   are held in the state database, edited over the settings endpoints, and in
   force without a restart; the
   [configuration specification](configuration.md#runtime-settings) defines them.
-  The two optional sections that switch a whole capability on — the analysis
-  token and the planner's routing engine — are the exceptions, because each
+  The two optional sections that switch a whole capability on — the Claude
+  API key and the planner's routing engine — are the exceptions, because each
   names something the host provides beside the process rather than work the
   service chooses.
   A deployment that has configured none of them starts, serves the settings
@@ -1305,8 +1305,8 @@ The service has a provider-neutral configuration contract:
 - Two sensitive static values are loaded by Koanf from a Docker-style file or
   the documented direct environment variables: the 32-byte state-encryption
   key and the Auth0 client secret. A third, optional one is the operator's
-  Claude Code OAuth token, which enables the ride analysis below and reaches
-  nothing but the bundled `claude` executable. Every other credential — the source
+  Claude API key, which enables the ride analysis below and reaches nothing but
+  the Claude API. Every other credential — the source
   accounts, the Wahoo client secret, and the Pushover pair — is entered on the
   settings page and encrypted under the state key.
 - Dynamic Wahoo refresh tokens are not static configuration. They are encrypted
@@ -1639,7 +1639,7 @@ Zwift one. Its samples, including power and heart rate, are stored and derived
 exactly as an outdoor ride's are.
 
 Once a ride has been derived, and where the operator has configured a Claude
-Code OAuth token, `activity:analyse` asks a language model what to make of it
+API key, `activity:analyse` asks a language model what to make of it
 ([the task](task-layer.md#the-registered-tasks)). What leaves the host is
 everything this service holds about the ride short of where it was: the
 ride's own recording as a series of five-second means without its coordinates
@@ -1655,9 +1655,10 @@ the provider's document or the rider's identity. A coordinate is the one thing
 withheld because it is the one thing the reading does not need: the route's
 name, its climbs and the recording's altitude and grade already say what the
 ground was, and a coordinate would say where the rider lives. The request goes
-through the `claude` executable bundled in the image, authenticated by the
-operator's own Claude subscription, with no tool enabled: the model sees the
-prompt and answers one document against a schema the executable validates —
+to the Claude API, authenticated by the operator's own key and billed to it per
+use, with no tool enabled: the model sees the prompt and answers one document
+against a schema the API holds it to, and the sizes the API does not hold it to,
+three entries a list and seven days of rest, are applied here —
 the kind of ride, a headline, a summary of one short paragraph, its effect on
 fitness, fatigue and form, highlights, concerns, the next session, and the
 figures it wanted and lacked. That document is stored beside the ride with
@@ -1675,10 +1676,10 @@ fails. The route-scoped reprocess does not reach a ride. A head unit's indoor ri
 the Zwift copy that replaces it has had a poll to arrive in, so the copy asked
 about is the one kept. Only rides started after the
 analysis was enabled are analysed by a run: a history ridden before the
-token arrives is never backfilled but one ride at a time by that request, so enabling it costs nothing until the next
+key arrives is never backfilled but one ride at a time by that request, so enabling it costs nothing until the next
 ride lands. Which
-rider a ride belongs to does not change whose subscription answers: this is one
-deployment's operator paying for its riders, so the token is a static secret
+rider a ride belongs to does not change whose key answers: this is one
+deployment's operator paying for its riders, so the key is a static secret
 and not a rider credential.
 
 The Zwift adapter stores the rider's own ride and nothing else. The activity

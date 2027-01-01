@@ -3,9 +3,9 @@
 package claude_test
 
 import (
-	"context"
+	"bytes"
+	"encoding/json"
 	"os"
-	"os/exec"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -14,25 +14,31 @@ import (
 	"github.com/nobbs/domestique/internal/claude"
 )
 
-// TestClaudeAcceptance runs one real prompt through a real executable on the
-// operator's subscription: the token, the flags and the result document are
-// facts no fixture can vouch for. It prints neither the prompt nor the answer.
+// TestClaudeAcceptance asks the real API one short question, which costs a
+// fraction of a cent: the key, the model and the schema it accepts are facts no
+// fixture can vouch for. It prints neither the key nor the answer.
 func TestClaudeAcceptance(t *testing.T) {
-	token := os.Getenv("DOMESTIQUE_CLAUDE_TOKEN")
-	if token == "" {
-		t.Skip("DOMESTIQUE_CLAUDE_TOKEN is required for the Claude acceptance check")
+	keyFile := os.Getenv("DOMESTIQUE_CLAUDE_API_KEY_FILE")
+	if keyFile == "" {
+		t.Skip("DOMESTIQUE_CLAUDE_API_KEY_FILE is required for the Claude acceptance check")
 	}
-	executable := os.Getenv("DOMESTIQUE_CLAUDE_EXECUTABLE")
-	if executable == "" {
-		found, err := exec.LookPath("claude")
-		require.NoError(t, err, "set DOMESTIQUE_CLAUDE_EXECUTABLE or put claude on PATH")
-		executable = found
-	}
-
-	client, err := claude.New(claude.Options{Executable: executable, Home: t.TempDir(), Token: []byte(token)})
+	key, err := os.ReadFile(keyFile)
 	require.NoError(t, err)
 
-	answer, err := client.Ask(context.Background(), "Reply with one short sentence about cycling.")
+	client, err := claude.New(&claude.Options{APIKey: bytes.TrimSpace(key)})
 	require.NoError(t, err)
-	assert.NotEmpty(t, answer.Text)
+
+	answer, err := client.Ask(t.Context(), &claude.Request{
+		Prompt: "Name one benefit of cycling in a short sentence.",
+		Effort: claude.EffortLow,
+		Schema: []byte(`{"type":"object","additionalProperties":false,"required":["benefit"],` +
+			`"properties":{"benefit":{"type":"string","maxLength":120}}}`),
+	})
+	require.NoError(t, err)
+	t.Logf("model %s, %d input and %d output tokens", answer.Model, answer.InputTokens, answer.OutputTokens)
+	var document struct {
+		Benefit string `json:"benefit"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(answer.Text), &document))
+	assert.NotEmpty(t, document.Benefit)
 }

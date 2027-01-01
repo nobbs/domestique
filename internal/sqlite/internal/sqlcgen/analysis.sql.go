@@ -19,6 +19,33 @@ func (q *Queries) ClearActivityAnalyses(ctx context.Context, targetSlot string) 
 	return err
 }
 
+const clearAnalysisAttempts = `-- name: ClearAnalysisAttempts :exec
+DELETE FROM activity_analysis_attempts WHERE target_slot = ?
+`
+
+func (q *Queries) ClearAnalysisAttempts(ctx context.Context, targetSlot string) error {
+	_, err := q.db.ExecContext(ctx, clearAnalysisAttempts, targetSlot)
+	return err
+}
+
+const countUnusableAnalysis = `-- name: CountUnusableAnalysis :one
+INSERT INTO activity_analysis_attempts (target_slot, workout_id, unusable) VALUES (?, ?, 1)
+ON CONFLICT(target_slot, workout_id) DO UPDATE SET unusable = unusable + 1
+RETURNING unusable
+`
+
+type CountUnusableAnalysisParams struct {
+	TargetSlot string
+	WorkoutID  int64
+}
+
+func (q *Queries) CountUnusableAnalysis(ctx context.Context, arg CountUnusableAnalysisParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countUnusableAnalysis, arg.TargetSlot, arg.WorkoutID)
+	var unusable int64
+	err := row.Scan(&unusable)
+	return unusable, err
+}
+
 const deleteActivityAnalysis = `-- name: DeleteActivityAnalysis :exec
 DELETE FROM activity_analyses WHERE target_slot = ? AND workout_id = ?
 `
@@ -30,6 +57,20 @@ type DeleteActivityAnalysisParams struct {
 
 func (q *Queries) DeleteActivityAnalysis(ctx context.Context, arg DeleteActivityAnalysisParams) error {
 	_, err := q.db.ExecContext(ctx, deleteActivityAnalysis, arg.TargetSlot, arg.WorkoutID)
+	return err
+}
+
+const deleteAnalysisAttempts = `-- name: DeleteAnalysisAttempts :exec
+DELETE FROM activity_analysis_attempts WHERE target_slot = ? AND workout_id = ?
+`
+
+type DeleteAnalysisAttemptsParams struct {
+	TargetSlot string
+	WorkoutID  int64
+}
+
+func (q *Queries) DeleteAnalysisAttempts(ctx context.Context, arg DeleteAnalysisAttemptsParams) error {
+	_, err := q.db.ExecContext(ctx, deleteAnalysisAttempts, arg.TargetSlot, arg.WorkoutID)
 	return err
 }
 
@@ -54,19 +95,22 @@ SELECT a.workout_id, a.started_at_unix
 FROM activities AS a
 JOIN activity_metrics AS m ON m.target_slot = a.target_slot AND m.workout_id = a.workout_id
 LEFT JOIN activity_analyses AS x ON x.target_slot = a.target_slot AND x.workout_id = a.workout_id
+LEFT JOIN activity_analysis_attempts AS t ON t.target_slot = a.target_slot AND t.workout_id = a.workout_id
 WHERE a.target_slot = ?1
   AND a.started_at_unix >= ?2
   AND x.workout_id IS NULL
+  AND COALESCE(t.unusable, 0) < CAST(?3 AS INTEGER)
   AND NOT (a.provider = 'wahoo'
-    AND a.started_at_unix + CAST(a.elapsed_seconds AS INTEGER) >= ?3
-    AND a.workout_type_id IN (SELECT value FROM json_each(CAST(?4 AS TEXT))))
+    AND a.started_at_unix + CAST(a.elapsed_seconds AS INTEGER) >= ?4
+    AND a.workout_type_id IN (SELECT value FROM json_each(CAST(?5 AS TEXT))))
 ORDER BY a.started_at_unix, a.workout_id
-LIMIT ?5
+LIMIT ?6
 `
 
 type ListActivitiesAwaitingAnalysisParams struct {
 	TargetSlot       string
 	EnabledSinceUnix int64
+	MaximumUnusable  int64
 	HeldSinceUnix    int64
 	HeldTypeIds      string
 	RowLimit         int64
@@ -80,11 +124,13 @@ type ListActivitiesAwaitingAnalysisRow struct {
 // Derived rides with no analysis that started at or after the instant the
 // analysis was enabled, oldest first so each answer can read the ones before it.
 // A head unit's ride of a held type that ended at or after held_since waits
-// for the Zwift copy that may replace it.
+// for the Zwift copy that may replace it, and a ride whose answers were
+// unusable maximum_unusable times is owed no more.
 func (q *Queries) ListActivitiesAwaitingAnalysis(ctx context.Context, arg ListActivitiesAwaitingAnalysisParams) ([]ListActivitiesAwaitingAnalysisRow, error) {
 	rows, err := q.db.QueryContext(ctx, listActivitiesAwaitingAnalysis,
 		arg.TargetSlot,
 		arg.EnabledSinceUnix,
+		arg.MaximumUnusable,
 		arg.HeldSinceUnix,
 		arg.HeldTypeIds,
 		arg.RowLimit,

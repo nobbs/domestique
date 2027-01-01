@@ -308,6 +308,11 @@ func storeActivityMetrics(
 		}); err != nil {
 			return fmt.Errorf("clearing the activity analysis: %w", err)
 		}
+		if err := queries.DeleteAnalysisAttempts(ctx, sqlcgen.DeleteAnalysisAttemptsParams{
+			TargetSlot: targetID, WorkoutID: id,
+		}); err != nil {
+			return fmt.Errorf("clearing the analysis attempts: %w", err)
+		}
 
 		return nil
 	}
@@ -511,6 +516,9 @@ func (s *Store) ClearActivityMetrics(ctx context.Context, targetID string) (int,
 	}
 	if err := queries.ClearActivityAnalyses(ctx, targetID); err != nil {
 		return 0, fmt.Errorf("clearing the activity analyses: %w", err)
+	}
+	if err := queries.ClearAnalysisAttempts(ctx, targetID); err != nil {
+		return 0, fmt.Errorf("clearing the analysis attempts: %w", err)
 	}
 	// Cleared before the series it was read from, the same order
 	// StoreEstimatedPower keeps for one ride: a climb attempt naming an
