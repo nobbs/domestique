@@ -1312,6 +1312,14 @@ func TestDeleteTrainerCopyLeavesARideOutsideTheWindow(t *testing.T) {
 	assert.Zero(t, removed)
 }
 
+// storeOneSample gives one of rider-a's stored rides a decoded file.
+func storeOneSample(t *testing.T, store *Store, id int64) {
+	t.Helper()
+	require.NoError(t, store.StoreActivityRecords(t.Context(), "rider-a", id, activity.FIT{
+		Records: []activity.Record{{Time: activityNow(), PowerWatts: 200, HasPower: true}},
+	}, activity.RecordsVersion), "StoreActivityRecords()")
+}
+
 // A MyWhoosh ride is an indoor start like a Zwift one; a Wahoo ride is not.
 func TestIndoorRideStartsHoldsMyWhooshRides(t *testing.T) {
 	t.Parallel()
@@ -1322,6 +1330,7 @@ func TestIndoorRideStartsHoldsMyWhooshRides(t *testing.T) {
 			ID: int64(index + 1), TypeID: wahoo.WorkoutTypeBikingIndoorVirtual, Provider: provider,
 			Starts: activityNow().Add(time.Duration(index) * time.Hour),
 		}, activity.Summary{Raw: []byte(`{}`)}, activityNow()), "StoreActivity()")
+		storeOneSample(t, store, int64(index+1))
 	}
 
 	starts, err := store.IndoorRideStarts(t.Context(), "rider-a")
@@ -1352,13 +1361,16 @@ func TestAnIndoorRideStandsBackWhileOnlyItsCopyHasSamples(t *testing.T) {
 	require.NoError(t, err, "ActivitiesAwaitingRecords()")
 	require.Len(t, pending, 1)
 	assert.Equal(t, activityNow().Add(30*time.Second), pending[0].StartedAt, "where its copy is looked for")
+	starts, err := store.IndoorRideStarts(t.Context(), "rider-a")
+	require.NoError(t, err, "IndoorRideStarts()")
+	assert.Empty(t, starts, "a ride still without samples must not keep out a recording that has them")
 
 	require.NoError(t, storeIndoorWahooActivity(t, store, "rider-a", 1), "StoreActivity()")
 	assert.Equal(t, []int64{1}, listed())
 
 	require.NoError(t, store.MarkActivityUnreadable(t.Context(), "rider-a", 7), "MarkActivityUnreadable()")
 	assert.Equal(t, []int64{1}, listed())
-	starts, err := store.IndoorRideStarts(t.Context(), "rider-a")
+	starts, err = store.IndoorRideStarts(t.Context(), "rider-a")
 	require.NoError(t, err, "IndoorRideStarts()")
 	assert.Empty(t, starts, "the Wahoo poll would pass over the only readable recording")
 
@@ -1374,9 +1386,7 @@ func TestIndoorRideStartsKeepsARideThatStillHasItsSamples(t *testing.T) {
 	store := openTestStore(t, testKey(1))
 	require.NoError(t, store.EnsureTargetOwner(t.Context(), "rider-a"), "EnsureTargetOwner()")
 	require.NoError(t, storeZwiftActivity(t, store, "rider-a", 7, activityNow()), "StoreActivity()")
-	require.NoError(t, store.StoreActivityRecords(t.Context(), "rider-a", 7, activity.FIT{
-		Records: []activity.Record{{Time: activityNow(), PowerWatts: 200, HasPower: true}},
-	}, activity.RecordsVersion), "StoreActivityRecords()")
+	storeOneSample(t, store, 7)
 	require.NoError(t, store.MarkActivityUnreadable(t.Context(), "rider-a", 7), "MarkActivityUnreadable()")
 
 	starts, err := store.IndoorRideStarts(t.Context(), "rider-a")
@@ -1413,9 +1423,9 @@ func TestDeleteTrainerCopyLeavesTheZwiftRide(t *testing.T) {
 	require.NoError(t, err, "DeleteTrainerCopy()")
 	assert.Zero(t, removed)
 
-	starts, err := store.IndoorRideStarts(t.Context(), "rider-a")
-	require.NoError(t, err, "IndoorRideStarts()")
-	assert.Equal(t, []time.Time{activityNow()}, starts, "the stored Zwift ride's start")
+	kept, err := store.KnownActivityIDs(t.Context(), "rider-a", activity.ProviderZwift)
+	require.NoError(t, err, "KnownActivityIDs()")
+	assert.Equal(t, []int64{7}, kept, "the Zwift ride itself")
 }
 
 // Each poller fills the rides its own upstream recorded: a summary belongs to

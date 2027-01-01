@@ -243,15 +243,15 @@ UPDATE activities SET
 WHERE target_slot = sqlc.arg(target_slot) AND workout_id = sqlc.arg(workout_id);
 
 -- Zwift and MyWhoosh rides alone: a Wahoo listing starting within a minute of one
--- of these is the head unit's copy of that same indoor ride. One without samples
--- because its file could not be read is left out, so the copy stays or comes back.
+-- of these is the head unit's copy of that same indoor ride. One without samples,
+-- still to be downloaded or unreadable, is left out, so the copy is kept until then.
 -- name: ListIndoorRideStarts :many
 SELECT ride.started_at_unix FROM activities AS ride
 WHERE ride.target_slot = ? AND ride.provider IN ('zwift', 'mywhoosh')
-  AND (ride.records_state <> 'unreadable' OR EXISTS (
+  AND EXISTS (
     SELECT 1 FROM activity_records AS sample
     WHERE sample.target_slot = ride.target_slot AND sample.workout_id = ride.workout_id
-  ))
+  )
 ORDER BY ride.started_at_unix;
 
 -- The head unit's copy of an indoor ride Zwift or MyWhoosh recorded. Every derived row
