@@ -745,9 +745,11 @@ The read-only JSON surface is small:
 
   On an indoor ride, `power` and `cadence` also carry `shortDrops`: the
   stretches of up to ten seconds over which the sensor dropped out while the
-  rider pedalled on ([measurement.md](measurement.md#short-sensor-drops)).
-  `values` stays as recorded, and so does every figure worked out from the
-  ride; only the line in the chart runs straight across a short drop.
+  rider pedalled on ([measurement.md](measurement.md#sensor-drops)). `power`
+  also carries `longDrops`, for stretches of up to thirty seconds. `values`
+  stays as recorded, and so does every figure worked out from the ride; only
+  the line in the chart runs straight across a short drop and leaves a long one
+  blank.
 
   One request names one series and receives that series alone: a ride can hold
   twenty thousand samples, and nothing of this is bundled into the track

@@ -5652,8 +5652,17 @@ components:
             Absent where there is no such stretch, and on every other series.
           type: array
           items:
-            $ref: '#/components/schemas/ActivityShortDrop'
-    ActivityShortDrop:
+            $ref: '#/components/schemas/ActivitySensorDrop'
+        longDrops:
+          description: >-
+            Where an indoor ride's `power` dropped out for longer, up to thirty
+            seconds, while the rider pedalled on, which a chart may leave blank.
+            `values` still holds what was recorded there. Absent where there is
+            no such stretch, and on every other series.
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivitySensorDrop'
+    ActivitySensorDrop:
       type: object
       additionalProperties: false
       description: >-

@@ -16,6 +16,7 @@ import type { Profile } from "../../lib/profile";
 import {
   type AlignedSeries,
   alignSeries,
+  blankLongDrops,
   formatSeriesReading,
   joinShortDrops,
 } from "../../lib/rideSeries";
@@ -144,8 +145,8 @@ export function useRideSeries(
 
         return;
       }
-      const values = result?.data?.values;
-      if (!values || !profile) {
+      const data = result?.data;
+      if (!data || !profile) {
         states[series.key] = "loading";
 
         return;
@@ -153,7 +154,8 @@ export function useRideSeries(
       states[series.key] = "drawn";
       const descriptor: SeriesDescriptor = series;
       const perUnit = descriptor.perUnit ?? 1;
-      const line = joinShortDrops(values, result.data?.shortDrops ?? []);
+      const { values, shortDrops = [], longDrops = [] } = data;
+      const line = blankLongDrops(joinShortDrops(values, shortDrops), longDrops);
       drawn.push({
         key: series.key,
         label: series.label,
