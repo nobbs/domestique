@@ -14,6 +14,7 @@
 
 import { IconCloud } from "@tabler/icons-react";
 import { useIsFetching } from "@tanstack/react-query";
+import type { RefObject } from "react";
 import { Button } from "@/components/Button";
 import { Slider } from "@/components/Slider";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -23,20 +24,7 @@ import { useHourTick } from "../../lib/clock";
 import { LOCALE } from "../../lib/format";
 import type { Measure, MeasureKey } from "../../lib/measures";
 import { usePrefersReducedMotion } from "../../lib/mediaQuery";
-
-/**
- * Whether any overlay's grid is mid-fetch, wherever in the tree it lives.
- *
- * `useViewportGrid` keys every query `${something}-grid`; reading the shared
- * query cache this way means the picker learns of a fetch under `WindOverlay`
- * or any `ScalarOverlay` without either handing its loading state up through
- * `LibraryMap`.
- */
-function isGridQuery(queryKey: readonly unknown[]): boolean {
-  const [key] = queryKey;
-
-  return typeof key === "string" && key.endsWith("-grid");
-}
+import { isGridQuery } from "./useGridTrouble";
 
 /** The forecast horizon ICON-D2 publishes past its reference run. */
 export const MAX_HOURS_AHEAD = 48;
@@ -67,6 +55,8 @@ export interface WeatherOverlayPickerProps {
   onHoursAheadChange: (hours: number) => void;
   expanded: boolean;
   onExpandedChange: (expanded: boolean) => void;
+  /** The cloud button, for a message elsewhere on the map to hand the keyboard back to. */
+  triggerRef?: RefObject<HTMLButtonElement | null>;
 }
 
 export function WeatherOverlayPicker({
@@ -77,6 +67,7 @@ export function WeatherOverlayPicker({
   onHoursAheadChange,
   expanded,
   onExpandedChange,
+  triggerRef,
 }: WeatherOverlayPickerProps) {
   const anyOn = selected.size > 0;
   // Nothing else re-renders this component on the hour: `hourLabel` below
@@ -91,6 +82,7 @@ export function WeatherOverlayPicker({
     <Popover open={expanded} onOpenChange={onExpandedChange}>
       <span className="relative inline-flex">
         <PopoverTrigger
+          ref={triggerRef}
           render={<Button variant="panel" active={anyOn} icon={<IconCloud stroke={1.6} />} />}
           aria-label={expanded ? "Hide the weather overlay choices" : "Show weather over the map"}
         />
