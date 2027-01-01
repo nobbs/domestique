@@ -43,6 +43,22 @@ says `sources up-to-date, skipping` where it would have run one.
 `mise run --force <task>` runs it anyway, and CI always does — the gate a merge
 must satisfy never reads that cache.
 
+Mise sets `GOFLAGS=-trimpath`, so Go leaves the checkout's folder out of what it
+compiles and every worktree reuses the same cached packages. Test failures and
+stack traces therefore name `github.com/nobbs/domestique/internal/…` rather than
+a path on disk. A debugger needs that path back. Either build without the flag:
+
+~~~sh
+mise exec -- env GOFLAGS= dlv test ./internal/route
+~~~
+
+or tell Delve where the sources are, at its prompt or as `substitutePath` in an
+editor's launch configuration:
+
+~~~text
+config substitute-path github.com/nobbs/domestique /path/to/your/checkout
+~~~
+
 Neither loop starts the production image. `mise run container-smoke` does: it
 runs the image under the hardening
 [`docs/compose.example.yml`](docs/compose.example.yml) documents and asserts the
