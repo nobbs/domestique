@@ -11,6 +11,7 @@ import {
   type ActivitySplit,
   type ActivitySplits,
   type ActivityTrackPropertiesState,
+  type ActivityTrackRoads,
   type ActivityTrackWorld,
   type ActivityWeatherSummary,
   type AlertSetting,
@@ -90,6 +91,7 @@ export type {
   ActivitySeriesName,
   ActivitySplit,
   ActivitySplits,
+  ActivityTrackRoads,
   ActivityTrackWorld,
   ActivityWeatherSummary,
   AlertSetting,
@@ -211,6 +213,8 @@ export interface ActivityTrack {
    * one: its line is drawn over that world's artwork rather than over ground.
    */
   world?: ActivityTrackWorld | undefined;
+  /** The roads of the virtual world, for one that has no artwork. */
+  roads?: ActivityTrackRoads | undefined;
 }
 
 export type ActivityTrackState = ActivityTrackPropertiesState;
@@ -238,6 +242,7 @@ export function activityTrack(feature: GeneratedActivityTrack | ActivityTrack): 
     state: feature.properties.state,
     weather,
     world: feature.properties.world,
+    roads: feature.properties.roads,
     estimatedPowerWatts: feature.properties.estimatedPowerWatts,
     coordinates: geometry.coordinates.map(([longitude = 0, latitude = 0], index) => {
       const altitude = altitudes?.[index];

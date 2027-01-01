@@ -164,6 +164,10 @@ type Options struct {
 	// leaves every indoor ride served with no world, as before there were any.
 	ZwiftWorldOf ZwiftWorldOf
 
+	// VirtualRoads finds the roads under a MyWhoosh ride. Absent leaves every
+	// such ride on a plain background.
+	VirtualRoads VirtualRoads
+
 	// BuildRevision and BuildImageDigest name the source commit and the image
 	// running it. Both optional, and published only when well-formed.
 	BuildRevision string
@@ -241,6 +245,7 @@ type Handler struct {
 	webhookTokens       WebhookTokens
 	zwiftWorldMaps      ZwiftWorldMaps
 	zwiftWorldOf        ZwiftWorldOf
+	virtualRoads        VirtualRoads
 	buildRevision       string
 	buildImageDigest    string
 	browserOrigin       string
@@ -301,6 +306,7 @@ func New(
 		indoorTypes:         slices.Clone(options.IndoorTypes),
 		zwiftWorldMaps:      options.ZwiftWorldMaps,
 		zwiftWorldOf:        options.ZwiftWorldOf,
+		virtualRoads:        options.VirtualRoads,
 		buildRevision:       publishableRevision(options.BuildRevision),
 		buildImageDigest:    publishableDigest(options.BuildImageDigest),
 		browserOrigin:       browserOrigin,

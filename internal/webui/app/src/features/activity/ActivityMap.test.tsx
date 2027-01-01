@@ -8,7 +8,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { webUIConfigQuery } from "../../api/queries";
-import type { WebUIConfig } from "../../api/types";
+import type { ActivityTrackRoads, WebUIConfig } from "../../api/types";
 import { ChromeMap } from "../../storybook/mapMock";
 import { stubPendingFetch } from "../../test/network";
 import { seedQuery } from "../../test/seedQuery";
@@ -19,11 +19,12 @@ import { ActivityMap } from "./ActivityMap";
 // test never mounts. Only the furniture around them is in question, and where
 // the artwork's corners were placed.
 vi.mock("../routes/RouteOverlay", () => ({ RouteOverlay: () => null }));
-const artwork = vi.hoisted(() => ({ coordinates: null as unknown }));
+const artwork = vi.hoisted(() => ({ coordinates: null as unknown, data: null as unknown }));
 vi.mock("react-map-gl/maplibre", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react-map-gl/maplibre")>()),
-  Source: (props: { coordinates?: unknown }) => {
+  Source: (props: { coordinates?: unknown; data?: unknown }) => {
     artwork.coordinates = props.coordinates;
+    artwork.data = props.data;
 
     return null;
   },
@@ -64,6 +65,7 @@ function show(
   onExpandedChange = vi.fn(),
   world?: typeof WORLD,
   virtual = false,
+  roads?: ActivityTrackRoads,
 ) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
@@ -77,6 +79,7 @@ function show(
           coordinates={[]}
           world={world ?? null}
           virtual={virtual}
+          roads={roads}
           bounds={[8.4, 49, 8.6, 49.2]}
           profile={null}
           activeMetres={null}
@@ -205,5 +208,20 @@ describe("ActivityMap in a world without a map", () => {
     expect(screen.queryByRole("button", { name: "Find my location" })).not.toBeInTheDocument();
     expect(artwork.coordinates).toBeNull();
     expect(framed.bounds).toEqual([8.4, 49, 8.6, 49.2]);
+  });
+
+  it("draws the world's roads beneath the ride where they are known", () => {
+    const lines: [number, number][][] = [
+      [
+        [8.4, 49],
+        [8.5, 49.1],
+      ],
+    ];
+    show(false, vi.fn(), undefined, true, { world: "Arabia", lines });
+
+    expect(screen.getByRole("region", { name: "Recorded track in Arabia" })).toBeInTheDocument();
+    expect(artwork.data).toMatchObject({
+      geometry: { type: "MultiLineString", coordinates: lines },
+    });
   });
 });

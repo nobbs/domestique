@@ -693,6 +693,17 @@ The read-only JSON surface is small:
   line is drawn over that artwork. In any other world, which is every MyWhoosh
   one, it carries no `properties.world` and is drawn on a plain background. An
   indoor ride a head unit recorded carries neither.
+
+  A MyWhoosh ride carries `properties.roads` instead where its world is known: the
+  world's name and the lines of its roads, drawn beneath the ride. MyWhoosh names
+  no world, so the line itself is laid over each of them, first where that world
+  is and then moved without being turned, because some rides are recorded
+  hundreds of kilometres from the rest of theirs. Roads are served where the
+  ride is at least 4 km long and half of it runs within 16 m of a road; one that
+  had to be moved must also fit its world 1.8 times better than any other. A ride
+  that fits none carries no roads. The roads are a small table kept in this
+  repository, copied from the Bilifit project under its licence, and coarse: about
+  one point every 300 m.
 - `GET /v1/zwift/worlds/{worldId}/map` returns one Zwift world's published map
   artwork, relayed from Zwift's CDN through this origin: the CDN sends no CORS
   header, so a browser cannot read it directly, and relaying also keeps which
@@ -1657,7 +1668,7 @@ from the recorded workout type, so a Wahoo trainer ride is treated the same as a
 Zwift one. Its samples, including power and heart rate, are stored and derived
 exactly as an outdoor ride's are. A MyWhoosh ride is stored under the same
 indoor type and has no artwork: MyWhoosh publishes no map this service could
-draw it over.
+draw it over, so the roads this service knows of its world stand in for one.
 
 Once a ride has been derived, and where the operator has configured a Claude
 API key, `activity:analyse` asks a language model what to make of it
