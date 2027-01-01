@@ -36,6 +36,7 @@ export function FormRow({
   srLabel,
   htmlFor,
   hint,
+  description,
   tone,
   children,
   below,
@@ -44,6 +45,8 @@ export function FormRow({
   srLabel?: string | undefined;
   htmlFor?: string | undefined;
   hint?: ReactNode;
+  /** An explanation shown under the label, for rows that are read as a list. */
+  description?: ReactNode;
   tone?: "alert" | undefined;
   children: ReactNode;
   /** Anything that belongs to the row but not beside it, such as a preview. */
@@ -54,17 +57,22 @@ export function FormRow({
   return (
     <div className="flex flex-col gap-2 border-[var(--panel)] border-b-2 px-3.5 py-2.5 last:border-b-0">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span
-          className={cn(
-            "flex min-w-40 flex-1 items-center gap-1.5 text-sm",
-            tone === "alert" && "text-[var(--alert)]",
-          )}
-        >
-          <Label htmlFor={htmlFor}>
-            {label}
-            {srLabel ? <span className="sr-only"> {srLabel}</span> : null}
-          </Label>
-          {hint ? <InfoDot label={label}>{hint}</InfoDot> : null}
+        <span className="flex min-w-40 flex-1 flex-col gap-0.5">
+          <span
+            className={cn(
+              "flex items-center gap-1.5 text-sm",
+              tone === "alert" && "text-[var(--alert)]",
+            )}
+          >
+            <Label htmlFor={htmlFor}>
+              {label}
+              {srLabel ? <span className="sr-only"> {srLabel}</span> : null}
+            </Label>
+            {hint ? <InfoDot label={label}>{hint}</InfoDot> : null}
+          </span>
+          {description ? (
+            <span className="text-[13px] text-[var(--ink-2)] leading-snug">{description}</span>
+          ) : null}
         </span>
         {children}
       </div>

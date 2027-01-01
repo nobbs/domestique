@@ -1535,6 +1535,33 @@ func TestActivityAnalyseTaskFollowsDeriveUnderTheSameResource(t *testing.T) {
 	assert.Equal(t, []string{"rider-a", "rider-a", "rider-b"}, analyser.analysed)
 }
 
+// An alert is offered only for what its task can report: reading the library
+// never reaches Wahoo, and an index with no region to build is not a fault.
+func TestTasksDeclareOnlyAlertsTheyCanRaise(t *testing.T) {
+	t.Parallel()
+
+	definitions := append(inventoryTasks(&fakeSynchronizer{}, liveSettings(t), allEnabled, twoTargets, true),
+		surfaceIndexTask(&fakeIndexBuilder{}, liveSettings(t), allEnabled, time.Time{}))
+	declared := make(map[string][]task.Detail)
+	for index := range definitions {
+		if definitions[index].Notify != nil {
+			declared[definitions[index].Name] = definitions[index].Notify.Alerts
+		}
+	}
+
+	assert.Equal(t, map[string][]task.Detail{
+		taskSyncSource: {"succeeded", "recovered", "state", "source", "empty_source", "stale"},
+		taskSyncTarget: {
+			"succeeded", "recovered", "state", "authorization", "destination", "course", "deletion_limit",
+		},
+		taskSyncClear: {"succeeded", "recovered", "state", "authorization", "destination"},
+		taskSyncPlan: {
+			"succeeded", "recovered", "state", "source", "authorization", "destination", "course", "deletion_limit",
+		},
+		taskSurfaceIndex: {"build"},
+	}, declared, "declared alerts")
+}
+
 // The analysis and its edge are registered together or not at all, and the
 // activity graph resolves either way beside the library writers it follows.
 func TestTheActivityGraphResolvesWithAndWithoutTheAnalysis(t *testing.T) {
