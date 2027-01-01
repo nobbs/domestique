@@ -45,6 +45,10 @@ const (
 // API call rejected.
 var ErrUnauthorized = errors.New("zwift: authorization was rejected")
 
+// ErrGrantRefused is the ErrUnauthorized of a token request whose password or
+// refresh token Zwift itself refused, as opposed to a caller it turned away.
+var ErrGrantRefused = fmt.Errorf("%w: the grant was refused", ErrUnauthorized)
+
 // ErrActivityRefused reports one activity or its file that Zwift refuses or no
 // longer has, rather than a connection or account problem.
 var ErrActivityRefused = errors.New("zwift: activity was refused")
@@ -131,6 +135,10 @@ func New(options *Options) (*Client, error) {
 // IsUnauthorized reports whether err is a permanent Zwift authorization
 // rejection. Consumers use it to ask the rider to re-enter their credentials.
 func (c *Client) IsUnauthorized(err error) bool { return errors.Is(err, ErrUnauthorized) }
+
+// IsGrantRefused reports whether err is Zwift refusing what was signed in with,
+// which the same credentials will meet again.
+func (c *Client) IsGrantRefused(err error) bool { return errors.Is(err, ErrGrantRefused) }
 
 // IsUnreadable reports whether err is one activity's or its file's own
 // refusal, rather than a connection, account or quota problem.
@@ -399,10 +407,10 @@ func classifyStatus(status int, kind requestKind) error {
 	switch {
 	case status >= http.StatusOK && status < http.StatusMultipleChoices:
 		return nil
-	case status == http.StatusUnauthorized || status == http.StatusForbidden:
-		return fmt.Errorf("%w: HTTP %d", ErrUnauthorized, status)
 	// Keycloak answers a wrong password or a stale refresh token with 400 invalid_grant.
-	case kind == grantRequest && status == http.StatusBadRequest:
+	case kind == grantRequest && (status == http.StatusBadRequest || status == http.StatusUnauthorized):
+		return fmt.Errorf("%w: HTTP %d", ErrGrantRefused, status)
+	case status == http.StatusUnauthorized || status == http.StatusForbidden:
 		return fmt.Errorf("%w: HTTP %d", ErrUnauthorized, status)
 	case kind == activityRequest && (status == http.StatusNotFound || status == http.StatusGone):
 		return fmt.Errorf("%w: HTTP %d", ErrActivityRefused, status)

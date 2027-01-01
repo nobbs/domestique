@@ -27,6 +27,9 @@ type ZwiftSource interface {
 	// reader: the file is a public object the grant plays no part in.
 	DownloadActivityFIT(ctx context.Context, summary Summary) ([]byte, error)
 	IsUnauthorized(err error) bool
+	// IsSignInRefused reports that Zwift refused the email and password
+	// themselves, rather than a request made with or beside them.
+	IsSignInRefused(err error) bool
 	// IsUnreadable reports a refusal that belongs to one activity or its file
 	// rather than to the connection, the quota or the grant.
 	IsUnreadable(err error) bool
@@ -111,8 +114,8 @@ func (p *ZwiftPoller) HoldsTrainerCopy(ctx context.Context, targetID string) (bo
 //
 // A rider who has entered no Zwift credentials is not ready rather than failed:
 // most riders have none, and there is nothing to poll for them. A refused
-// grant marks nothing for re-authorization — there is no OAuth to redo, the
-// rider re-enters a password.
+// pair is kept as refused and not sent again until the rider saves one, which
+// is not ready either.
 func (p *ZwiftPoller) Poll(ctx context.Context, targetID string) Result {
 	subject, err := p.store.TargetOwner(ctx, targetID)
 	if err != nil {
@@ -126,16 +129,17 @@ func (p *ZwiftPoller) Poll(ctx context.Context, targetID string) Result {
 		return Result{Outcome: Failed, Failure: FailureState}
 	}
 	email, password := credentials[rider.CredentialZwiftEmail], credentials[rider.CredentialZwiftPassword]
-	if !email.IsSet() || !password.IsSet() {
+	if !email.IsSet() || !password.IsSet() || rider.ZwiftRefused(credentials) {
 		return Result{Outcome: NotReady}
 	}
 	reader, signInErr := p.source.SignIn(ctx, email.Bytes(), password.Bytes())
-	if signInErr == nil || p.source.IsUnauthorized(signInErr) {
-		if err := p.keepRefusal(ctx, subject, credentials, signInErr != nil); err != nil {
-			return Result{Outcome: Failed, Failure: FailureState}
-		}
-	}
 	if signInErr != nil {
+		if p.source.IsSignInRefused(signInErr) {
+			if err := p.keepRefusal(ctx, subject, credentials); err != nil {
+				return Result{Outcome: Failed, Failure: FailureState}
+			}
+		}
+
 		return Result{Outcome: Failed, Failure: p.classify(targetID, signInErr)}
 	}
 	// A profile holding no FTP clears the last one, so the page never offers
@@ -169,14 +173,11 @@ func (p *ZwiftPoller) Poll(ctx context.Context, targetID string) Result {
 	return result
 }
 
-// keepRefusal records whether Zwift refused the pair this poll signed in with,
-// for the rider's own page, unless they changed or removed it meanwhile.
+// keepRefusal records that Zwift refused the pair this poll signed in with,
+// unless the rider changed or removed it meanwhile.
 func (p *ZwiftPoller) keepRefusal(
-	ctx context.Context, subject string, used map[rider.CredentialName]rider.Credential, refused bool,
+	ctx context.Context, subject string, used map[rider.CredentialName]rider.Credential,
 ) error {
-	if refused == rider.ZwiftRefused(used) {
-		return nil
-	}
 	current, err := p.store.RiderCredentials(ctx, subject)
 	if err != nil {
 		return fmt.Errorf("re-reading the rider's zwift credentials: %w", err)
@@ -184,12 +185,8 @@ func (p *ZwiftPoller) keepRefusal(
 	if !rider.SameZwiftPair(current, used) {
 		return nil
 	}
-	refusal := rider.Credential{}
-	if refused {
-		refusal = rider.NewZwiftRefusal(used)
-	}
 	if err := p.store.SetRiderCredentials(ctx, subject, map[rider.CredentialName]rider.Credential{
-		rider.CredentialZwiftRefused: refusal,
+		rider.CredentialZwiftRefused: rider.NewZwiftRefusal(used),
 	}); err != nil {
 		return fmt.Errorf("recording the rider's zwift sign-in: %w", err)
 	}

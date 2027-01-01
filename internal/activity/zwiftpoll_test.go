@@ -16,6 +16,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// errPairRefused reads as errUnauthorized too, as the real client's does.
+var errPairRefused = fmt.Errorf("%w: pair refused", errUnauthorized)
+
 // fakeZwiftSource serves pages of listings and one FIT file, and classifies the
 // errors a test set exactly as the real client does.
 type fakeZwiftSource struct {
@@ -34,6 +37,7 @@ type fakeZwiftSource struct {
 	// would carry; an id absent from it is a document that named nothing.
 	workouts      map[int64]Workout
 	workoutsAsked []int64
+	signIns       int
 	// listErrFrom is the first page listErr answers.
 	listErrFrom int
 	// ftpWatts and ftpOK are what FunctionalThresholdPowerWatts reports; unset by
@@ -43,6 +47,7 @@ type fakeZwiftSource struct {
 }
 
 func (s *fakeZwiftSource) SignIn(_ context.Context, email, password []byte) (ZwiftReader, error) {
+	s.signIns++
 	if s.duringSignIn != nil {
 		s.duringSignIn()
 	}
@@ -88,6 +93,8 @@ func (s *fakeZwiftSource) ActivityWorkout(_ context.Context, id int64) (Workout,
 func (s *fakeZwiftSource) FunctionalThresholdPowerWatts() (float64, bool) { return s.ftpWatts, s.ftpOK }
 
 func (s *fakeZwiftSource) IsUnauthorized(err error) bool { return errors.Is(err, errUnauthorized) }
+
+func (s *fakeZwiftSource) IsSignInRefused(err error) bool { return errors.Is(err, errPairRefused) }
 
 func (s *fakeZwiftSource) IsUnreadable(err error) bool { return errors.Is(err, errUnreadable) }
 
@@ -482,11 +489,11 @@ func TestZwiftPollStoresARideRepeatedAcrossPagesOnce(t *testing.T) {
 	assert.Len(t, store.stored, 2, "the repeated ride was stored again")
 }
 
-// A refused grant is the rider's password to re-enter; nothing is marked, since
-// there is no authorization for them to be sent back to.
-func TestZwiftPollReportsARefusedGrant(t *testing.T) {
+// A refused pair is the rider's to re-enter: it is sent once, and not again
+// until they save one.
+func TestZwiftPollSendsARefusedPairOnce(t *testing.T) {
 	store := newFakeZwiftStore()
-	source := &fakeZwiftSource{signInErr: errUnauthorized}
+	source := &fakeZwiftSource{signInErr: errPairRefused}
 
 	result := newTestZwiftPoller(t, source, store).Poll(t.Context(), "rider-a")
 
@@ -495,24 +502,44 @@ func TestZwiftPollReportsARefusedGrant(t *testing.T) {
 	assert.Empty(t, store.stored, "a refused grant stored a ride")
 	assert.True(t, store.signInRefused(t), "the rider's page is not told")
 
-	source.signInErr = nil
+	for range 2 {
+		result = newTestZwiftPoller(t, source, store).Poll(t.Context(), "rider-a")
+		assert.Equal(t, NotReady, result.Outcome)
+	}
+	assert.Equal(t, 1, source.signIns, "a refused pair was sent again")
+
+	source.signInErr, store.password = nil, "another"
 	newTestZwiftPoller(t, source, store).Poll(t.Context(), "rider-a")
-	assert.False(t, store.signInRefused(t), "a sign-in that works leaves the refusal behind")
+	assert.Equal(t, 2, source.signIns, "a pair saved since is not tried")
 }
 
-// Zwift not answering says nothing about the password.
+// Zwift not answering, or turning away a request it was not the password's
+// fault for, says nothing about the pair and is tried again.
 func TestZwiftPollKeepsNoRefusalForAFailureThatIsNotOne(t *testing.T) {
-	store := newFakeZwiftStore()
+	for name, expected := range map[string]struct {
+		err     error
+		failure Failure
+	}{
+		"upstream":     {err: errUpstream, failure: FailureUpstream},
+		"unauthorized": {err: errUnauthorized, failure: FailureAuthorization},
+	} {
+		store := newFakeZwiftStore()
+		source := &fakeZwiftSource{signInErr: expected.err}
 
-	newTestZwiftPoller(t, &fakeZwiftSource{signInErr: errUpstream}, store).Poll(t.Context(), "rider-a")
-
-	assert.False(t, store.signInRefused(t))
+		for range 2 {
+			result := newTestZwiftPoller(t, source, store).Poll(t.Context(), "rider-a")
+			assert.Equal(t, Failed, result.Outcome, name)
+			assert.Equal(t, expected.failure, result.Failure, name)
+		}
+		assert.False(t, store.signInRefused(t), name)
+		assert.Equal(t, 2, source.signIns, name)
+	}
 }
 
 // A rider who removes or changes the pair mid-poll is left no refusal of the old one.
 func TestZwiftPollKeepsNoRefusalOfAPairChangedMeanwhile(t *testing.T) {
 	store := newFakeZwiftStore()
-	source := &fakeZwiftSource{signInErr: errUnauthorized, duringSignIn: func() { store.password = "" }}
+	source := &fakeZwiftSource{signInErr: errPairRefused, duringSignIn: func() { store.password = "" }}
 
 	result := newTestZwiftPoller(t, source, store).Poll(t.Context(), "rider-a")
 
@@ -526,7 +553,7 @@ func TestZwiftPollReportsARefusalItCannotStore(t *testing.T) {
 		"re-read": func(s *fakeZwiftStore) { s.credentialsErr = errUpstream },
 	} {
 		store := newFakeZwiftStore()
-		source := &fakeZwiftSource{signInErr: errUnauthorized, duringSignIn: func() { broken(store) }}
+		source := &fakeZwiftSource{signInErr: errPairRefused, duringSignIn: func() { broken(store) }}
 
 		result := newTestZwiftPoller(t, source, store).Poll(t.Context(), "rider-a")
 

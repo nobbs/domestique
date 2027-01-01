@@ -324,6 +324,26 @@ func TestClientReportsUnauthorizedOn401(t *testing.T) {
 	assert.NotContains(t, err.Error(), "wrong-password", "the credential must not reach the error")
 }
 
+// Only an answer about the credentials themselves is a refused grant; being
+// turned away, or refused elsewhere, is not.
+func TestClientTellsARefusedGrantFromOtherRejections(t *testing.T) {
+	for name, test := range map[string]struct {
+		status  int
+		kind    requestKind
+		refused bool
+	}{
+		"grant 400":   {status: http.StatusBadRequest, kind: grantRequest, refused: true},
+		"grant 401":   {status: http.StatusUnauthorized, kind: grantRequest, refused: true},
+		"grant 403":   {status: http.StatusForbidden, kind: grantRequest},
+		"profile 401": {status: http.StatusUnauthorized, kind: apiRequest},
+		"profile 403": {status: http.StatusForbidden, kind: apiRequest},
+	} {
+		err := classifyStatus(test.status, test.kind)
+		require.ErrorIs(t, err, ErrUnauthorized, name)
+		assert.Equal(t, test.refused, (&Client{}).IsGrantRefused(err), name)
+	}
+}
+
 func TestClientDownloadReportsActivityRefusedOn404(t *testing.T) {
 	server := httptest.NewTLSServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
 		writer.WriteHeader(http.StatusNotFound)
