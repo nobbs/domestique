@@ -71,6 +71,16 @@ func TestAlertsAreSentUnderTheNamesTheAdminPageShows(t *testing.T) {
 			},
 			want: sentMessage{"Domestique: Read from VeloPlanner", "Library could not be read\nRun 4f2a9c1d08ab"},
 		},
+		"a library the names file does not know": {
+			sources: []runtimeconfig.Source{komoot},
+			announcement: task.Announcement{
+				Task: taskSyncSource, Argument: "local", Outcome: task.Failed, Alert: "source",
+			},
+			want: sentMessage{
+				"Domestique: Read from the source library",
+				"Library could not be read\nLibrary local\nRun 4f2a9c1d08ab",
+			},
+		},
 		"an undeclared failure": {
 			announcement: task.Announcement{Task: taskSyncPlan, Outcome: task.Failed, Alert: "new_reason"},
 			want:         sentMessage{"Domestique: Send plans to Wahoo", "Failed: new reason\nRun 4f2a9c1d08ab"},

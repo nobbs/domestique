@@ -84,7 +84,10 @@ func (w *wordedAlerts) message(announcement *task.Announcement) string {
 	lines := []string{w.alertName(announcement)}
 	if announcement.Argument != "" {
 		switch announcement.Task {
-		case taskSyncSource: // the title names the library
+		case taskSyncSource:
+			if _, titled := w.names.Reads[announcement.Argument]; !titled {
+				lines = append(lines, "Library "+announcement.Argument)
+			}
 		case taskSyncPlan:
 			lines = append(lines, "Plan "+announcement.Argument)
 		default:
