@@ -1367,6 +1367,23 @@ func TestAnIndoorRideStandsBackWhileOnlyItsCopyHasSamples(t *testing.T) {
 	assert.Equal(t, []int64{7, 1}, listed(), "a ride with samples is always listed")
 }
 
+// A later re-read a platform refuses keeps the samples the ride already has, so
+// its copy must not come back beside it.
+func TestIndoorRideStartsKeepsARideThatStillHasItsSamples(t *testing.T) {
+	t.Parallel()
+	store := openTestStore(t, testKey(1))
+	require.NoError(t, store.EnsureTargetOwner(t.Context(), "rider-a"), "EnsureTargetOwner()")
+	require.NoError(t, storeZwiftActivity(t, store, "rider-a", 7, activityNow()), "StoreActivity()")
+	require.NoError(t, store.StoreActivityRecords(t.Context(), "rider-a", 7, activity.FIT{
+		Records: []activity.Record{{Time: activityNow(), PowerWatts: 200, HasPower: true}},
+	}, activity.RecordsVersion), "StoreActivityRecords()")
+	require.NoError(t, store.MarkActivityUnreadable(t.Context(), "rider-a", 7), "MarkActivityUnreadable()")
+
+	starts, err := store.IndoorRideStarts(t.Context(), "rider-a")
+	require.NoError(t, err, "IndoorRideStarts()")
+	assert.Equal(t, []time.Time{activityNow()}, starts)
+}
+
 func TestHoldsRefusedRideFindsOnlyARecentRefusal(t *testing.T) {
 	t.Parallel()
 	store := openTestStore(t, testKey(1))

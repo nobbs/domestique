@@ -63,7 +63,8 @@ type storeOutcome struct {
 	skipped bool
 }
 
-// recordActivity stores the notified activity unless it is stored already,
+// recordActivity stores the notified activity unless it is stored already or is
+// the head unit's copy of an indoor ride that is,
 // asking for its summary only when its listing entry carried none.
 func (p *Poller) recordActivity(
 	ctx context.Context, targetID, accessToken string, listing Listing,
@@ -73,6 +74,13 @@ func (p *Poller) recordActivity(
 		return storeOutcome{}, FailureState
 	}
 	if stored {
+		return storeOutcome{}, FailureNone
+	}
+	starts, startsErr := p.store.IndoorRideStarts(ctx, targetID)
+	if startsErr != nil {
+		return storeOutcome{}, FailureState
+	}
+	if len(dropTrainerCopies([]Listing{listing}, starts, p.indoorTypes)) == 0 {
 		return storeOutcome{}, FailureNone
 	}
 

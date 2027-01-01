@@ -212,7 +212,8 @@ type Store interface {
 type listingStore interface {
 	KnownActivityIDs(ctx context.Context, targetID, provider string) ([]int64, error)
 	// IndoorRideStarts are the start times of the target's Zwift and MyWhoosh
-	// rides, but for those whose file could not be read, which is what tells a Wahoo listing that is the head unit's copy of one.
+	// rides, but for those left without samples by an unreadable file: what
+	// tells a Wahoo listing that is the head unit's copy of one.
 	IndoorRideStarts(ctx context.Context, targetID string) ([]time.Time, error)
 	// ActivityStored reports one activity's presence without listing the rest.
 	ActivityStored(ctx context.Context, targetID string, id int64, provider string) (bool, error)
