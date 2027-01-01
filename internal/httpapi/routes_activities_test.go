@@ -1262,6 +1262,56 @@ func TestGetActivitiesPrefersTheDevicesOwnSessionFigures(t *testing.T) {
 	assert.InDelta(t, 1800.0, *list.Activities[0].CaloriesKcal, 1e-9)
 }
 
+// Some platforms fill the session figures they never worked out with nought,
+// which must not hide the figure worked out from the samples.
+func TestGetActivitiesPassesOverSessionFiguresOfNought(t *testing.T) {
+	t.Parallel()
+
+	state := activityState("rider-a", time.Hour)
+	state.activityMetrics = map[string]map[int64]activities.RideMetrics{
+		"rider-a": {1: {Averages: activities.RideAverages{
+			HeartRateBPM: 130, MaxHeartRateBPM: 160, HasHeartRate: true,
+			CadenceRPM: 70, HasCadence: true,
+			PowerWatts: 150, HasPower: true,
+			MaxSpeedKmh: 45, HasSpeed: true,
+		}}},
+	}
+	nought := aKnownReading(0)
+	state.activitySessions = map[string]map[int64]activities.Session{
+		"rider-a": {1: {
+			MaxSpeedKmh: nought, AverageSpeedKmh: nought, AverageHeartRateBPM: nought,
+			MaxHeartRateBPM: nought, MinHeartRateBPM: nought, AverageCadenceRPM: nought,
+			MaxCadenceRPM: nought, AveragePowerWatts: nought, MaxPowerWatts: nought,
+			ThresholdPowerWatts: nought, CaloriesKcal: nought, DescentMetres: nought,
+		}},
+	}
+	handler := activityHandler(t, state, nonAdminSessions("rider-a"))
+
+	code, list := getActivities(t, handler, "/v1/activities")
+	require.Equal(t, http.StatusOK, code)
+	metrics := list.Activities[0].Metrics
+	require.NotNil(t, metrics)
+
+	require.NotNil(t, metrics.AveragePowerWatts)
+	assert.InDelta(t, 150.0, *metrics.AveragePowerWatts, 1e-9)
+	require.NotNil(t, metrics.AverageHeartRateBpm)
+	assert.InDelta(t, 130.0, *metrics.AverageHeartRateBpm, 1e-9)
+	require.NotNil(t, metrics.MaxHeartRateBpm)
+	assert.InDelta(t, 160.0, *metrics.MaxHeartRateBpm, 1e-9)
+	require.NotNil(t, metrics.AverageCadenceRpm)
+	assert.InDelta(t, 70.0, *metrics.AverageCadenceRpm, 1e-9)
+	require.NotNil(t, metrics.MaxSpeedKmh)
+	assert.InDelta(t, 45.0, *metrics.MaxSpeedKmh, 1e-9)
+
+	assert.Nil(t, metrics.AverageSpeedKmh)
+	assert.Nil(t, metrics.MinHeartRateBpm)
+	assert.Nil(t, metrics.MaxCadenceRpm)
+	assert.Nil(t, metrics.MaxPowerWatts)
+	assert.Nil(t, metrics.ThresholdPowerWatts)
+	assert.Nil(t, list.Activities[0].CaloriesKcal)
+	assert.NotNil(t, list.Activities[0].DescentMetres, "a ride can descend nothing")
+}
+
 // A ride with a derived row and no session serves exactly what it did before
 // this session data existed.
 func TestGetActivitiesLeavesARideWithNoSessionUnchanged(t *testing.T) {

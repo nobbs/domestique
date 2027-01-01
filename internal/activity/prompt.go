@@ -192,20 +192,25 @@ func (b *bundle) rideSectionLines() []string {
 			add(label + " " + fmt.Sprintf(format, r.Value))
 		}
 	}
-	addReading("calories", s.CaloriesKcal, "%.0f kcal")
+	addPositive := func(label string, r Reading, format string) {
+		if r.Positive() {
+			addReading(label, r, format)
+		}
+	}
+	addPositive("calories", s.CaloriesKcal, "%.0f kcal")
 	if s.Sport != "" {
 		add("device sport: " + s.Sport + "/" + s.SubSport)
 	}
-	addReading("average speed", s.AverageSpeedKmh, "%.1f km/h")
-	addReading("maximum speed", s.MaxSpeedKmh, "%.1f km/h")
-	addReading("average power", s.AveragePowerWatts, "%.0f W")
-	addReading("maximum power", s.MaxPowerWatts, "%.0f W")
-	addReading("normalized power (device)", s.NormalizedPowerWatts, "%.0f W")
-	addReading("minimum heart rate", s.MinHeartRateBPM, "%.0f bpm")
-	addReading("average heart rate", s.AverageHeartRateBPM, "%.0f bpm")
-	addReading("maximum heart rate", s.MaxHeartRateBPM, "%.0f bpm")
-	addReading("average cadence", s.AverageCadenceRPM, "%.0f rpm")
-	addReading("maximum cadence", s.MaxCadenceRPM, "%.0f rpm")
+	addPositive("average speed", s.AverageSpeedKmh, "%.1f km/h")
+	addPositive("maximum speed", s.MaxSpeedKmh, "%.1f km/h")
+	addPositive("average power", s.AveragePowerWatts, "%.0f W")
+	addPositive("maximum power", s.MaxPowerWatts, "%.0f W")
+	addPositive("normalized power (device)", s.NormalizedPowerWatts, "%.0f W")
+	addPositive("minimum heart rate", s.MinHeartRateBPM, "%.0f bpm")
+	addPositive("average heart rate", s.AverageHeartRateBPM, "%.0f bpm")
+	addPositive("maximum heart rate", s.MaxHeartRateBPM, "%.0f bpm")
+	addPositive("average cadence", s.AverageCadenceRPM, "%.0f rpm")
+	addPositive("maximum cadence", s.MaxCadenceRPM, "%.0f rpm")
 	addReading("average temperature", s.AverageTemperatureCelsius, "%.1f °C")
 	addReading("maximum temperature", s.MaxTemperatureCelsius, "%.1f °C")
 	addReading("average grade", s.AverageGradePercent, "%.1f%%")
