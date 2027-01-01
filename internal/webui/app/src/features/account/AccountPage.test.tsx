@@ -77,7 +77,7 @@ function renderPage(
   seedQuery(client, riderProfileQuery().queryKey, {
     profile: {},
     suggestions: {},
-    zwift: { emailSet: false, passwordSet: false },
+    zwift: { emailSet: false, passwordSet: false, signInRefused: false },
     mywhoosh: { emailSet: false, passwordSet: false },
     wahoo: { emailSet: false, passwordSet: false, signInRefused: false },
   });

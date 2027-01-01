@@ -11,6 +11,7 @@ import (
 	"github.com/muktihari/fit/profile/filedef"
 	"github.com/muktihari/fit/profile/mesgdef"
 	"github.com/muktihari/fit/profile/typedef"
+	"github.com/nobbs/domestique/internal/rider"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -19,6 +20,7 @@ import (
 // errors a test set exactly as the real client does.
 type fakeZwiftSource struct {
 	signInErr    error
+	duringSignIn func()
 	listErr      error
 	downloadErr  error
 	workoutErr   error
@@ -41,6 +43,9 @@ type fakeZwiftSource struct {
 }
 
 func (s *fakeZwiftSource) SignIn(_ context.Context, email, password []byte) (ZwiftReader, error) {
+	if s.duringSignIn != nil {
+		s.duringSignIn()
+	}
 	if s.signInErr != nil {
 		return nil, s.signInErr
 	}
@@ -105,6 +110,8 @@ type fakeZwiftStore struct {
 	storeErr       error
 	deleteErr      error
 	workoutSetErr  error
+	refusalErr     error
+	refused        rider.Credential
 	records        map[int64]FIT
 	password       string
 	owner          string
@@ -148,12 +155,38 @@ func (s *fakeZwiftStore) TargetOwner(_ context.Context, _ string) (string, error
 	return s.owner, s.ownerErr
 }
 
-func (s *fakeZwiftStore) RiderZwiftCredentials(_ context.Context, _ string) (email, password []byte, err error) {
+func (s *fakeZwiftStore) RiderCredentials(
+	_ context.Context, _ string,
+) (map[rider.CredentialName]rider.Credential, error) {
 	if s.credentialsErr != nil {
-		return nil, nil, s.credentialsErr
+		return nil, s.credentialsErr
 	}
 
-	return []byte(s.email), []byte(s.password), nil
+	return map[rider.CredentialName]rider.Credential{
+		rider.CredentialZwiftEmail:    rider.NewCredential([]byte(s.email)),
+		rider.CredentialZwiftPassword: rider.NewCredential([]byte(s.password)),
+		rider.CredentialZwiftRefused:  s.refused,
+	}, nil
+}
+
+func (s *fakeZwiftStore) SetRiderCredentials(
+	_ context.Context, _ string, credentials map[rider.CredentialName]rider.Credential,
+) error {
+	if s.refusalErr != nil {
+		return s.refusalErr
+	}
+	s.refused = credentials[rider.CredentialZwiftRefused]
+
+	return nil
+}
+
+// signInRefused is what the rider's page would be told.
+func (s *fakeZwiftStore) signInRefused(t *testing.T) bool {
+	t.Helper()
+	credentials, err := s.RiderCredentials(t.Context(), s.owner)
+	require.NoError(t, err)
+
+	return rider.ZwiftRefused(credentials)
 }
 
 func (s *fakeZwiftStore) SetRiderZwiftFTP(_ context.Context, subject string, watts float64, at time.Time) error {
@@ -460,6 +493,45 @@ func TestZwiftPollReportsARefusedGrant(t *testing.T) {
 	assert.Equal(t, Failed, result.Outcome)
 	assert.Equal(t, FailureAuthorization, result.Failure)
 	assert.Empty(t, store.stored, "a refused grant stored a ride")
+	assert.True(t, store.signInRefused(t), "the rider's page is not told")
+
+	source.signInErr = nil
+	newTestZwiftPoller(t, source, store).Poll(t.Context(), "rider-a")
+	assert.False(t, store.signInRefused(t), "a sign-in that works leaves the refusal behind")
+}
+
+// Zwift not answering says nothing about the password.
+func TestZwiftPollKeepsNoRefusalForAFailureThatIsNotOne(t *testing.T) {
+	store := newFakeZwiftStore()
+
+	newTestZwiftPoller(t, &fakeZwiftSource{signInErr: errUpstream}, store).Poll(t.Context(), "rider-a")
+
+	assert.False(t, store.signInRefused(t))
+}
+
+// A rider who removes or changes the pair mid-poll is left no refusal of the old one.
+func TestZwiftPollKeepsNoRefusalOfAPairChangedMeanwhile(t *testing.T) {
+	store := newFakeZwiftStore()
+	source := &fakeZwiftSource{signInErr: errUnauthorized, duringSignIn: func() { store.password = "" }}
+
+	result := newTestZwiftPoller(t, source, store).Poll(t.Context(), "rider-a")
+
+	assert.Equal(t, FailureAuthorization, result.Failure)
+	assert.False(t, store.refused.IsSet())
+}
+
+func TestZwiftPollReportsARefusalItCannotStore(t *testing.T) {
+	for name, broken := range map[string]func(*fakeZwiftStore){
+		"write":   func(s *fakeZwiftStore) { s.refusalErr = errUpstream },
+		"re-read": func(s *fakeZwiftStore) { s.credentialsErr = errUpstream },
+	} {
+		store := newFakeZwiftStore()
+		source := &fakeZwiftSource{signInErr: errUnauthorized, duringSignIn: func() { broken(store) }}
+
+		result := newTestZwiftPoller(t, source, store).Poll(t.Context(), "rider-a")
+
+		assert.Equal(t, FailureState, result.Failure, name)
+	}
 }
 
 func TestZwiftPollReportsAListingThatFailedUpstream(t *testing.T) {

@@ -19,7 +19,7 @@ function show(view: RiderProfileView) {
   );
 }
 
-const zwift = { emailSet: false, passwordSet: false };
+const zwift = { emailSet: false, passwordSet: false, signInRefused: false };
 
 afterEach(() => {
   vi.unstubAllGlobals();

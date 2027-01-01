@@ -15,7 +15,7 @@ const checkedAt = "2027-01-01T14:20:00Z";
 const view = (mywhoosh: Account): RiderProfile => ({
   profile: {},
   suggestions: {},
-  zwift: { emailSet: false, passwordSet: false },
+  zwift: { emailSet: false, passwordSet: false, signInRefused: false },
   mywhoosh,
   wahoo: { emailSet: false, passwordSet: false, signInRefused: false },
 });

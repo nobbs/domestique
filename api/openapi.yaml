@@ -4842,14 +4842,18 @@ components:
       required:
         - emailSet
         - passwordSet
+        - signInRefused
       description: >-
-        Whether the rider's own email and password are stored. Never the
-        values themselves: a credential entered on this page is written and
-        never read back, over the rider's own subject alone.
+        Whether the rider's own email and password are stored, and whether the
+        last sign-in refused them. Never the values themselves: a credential
+        entered on this page is written and never read back, over the rider's
+        own subject alone.
       properties:
         emailSet:
           type: boolean
         passwordSet:
+          type: boolean
+        signInRefused:
           type: boolean
     RiderMyWhooshCredentialState:
       type: object

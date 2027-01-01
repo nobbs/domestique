@@ -15,7 +15,7 @@ function Seeded({ wahoo }: { wahoo: RiderProfile["wahoo"] }): ReactNode {
     seedQuery(next, riderProfileQuery().queryKey, {
       profile: {},
       suggestions: {},
-      zwift: { emailSet: false, passwordSet: false },
+      zwift: { emailSet: false, passwordSet: false, signInRefused: false },
       mywhoosh: { emailSet: false, passwordSet: false },
       wahoo,
     } satisfies RiderProfile);

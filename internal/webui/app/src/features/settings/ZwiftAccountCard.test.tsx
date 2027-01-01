@@ -28,7 +28,7 @@ describe("ZwiftAccountCard", () => {
     show({
       profile: {},
       suggestions: {},
-      zwift: { emailSet: true, passwordSet: false },
+      zwift: { emailSet: true, passwordSet: false, signInRefused: false },
       mywhoosh: { emailSet: false, passwordSet: false },
       wahoo: { emailSet: false, passwordSet: false, signInRefused: false },
     });
@@ -41,7 +41,7 @@ describe("ZwiftAccountCard", () => {
     show({
       profile: {},
       suggestions: {},
-      zwift: { emailSet: true, passwordSet: true },
+      zwift: { emailSet: true, passwordSet: true, signInRefused: false },
       mywhoosh: { emailSet: false, passwordSet: false },
       wahoo: { emailSet: false, passwordSet: false, signInRefused: false },
     });
@@ -59,11 +59,26 @@ describe("ZwiftAccountCard", () => {
     expect(screen.getByLabelText("Password")).toHaveValue("");
   });
 
+  it("says so and opens the form when Zwift last refused the stored pair", () => {
+    show({
+      profile: {},
+      suggestions: {},
+      zwift: { emailSet: true, passwordSet: true, signInRefused: true },
+      mywhoosh: { emailSet: false, passwordSet: false },
+      wahoo: { emailSet: false, passwordSet: false, signInRefused: false },
+    });
+
+    const status = screen.getByRole("status", { name: "Zwift connection" });
+    expect(status).toHaveTextContent("Sign-in refused");
+    expect(status).not.toHaveTextContent("Sign-in saved");
+    expect(screen.getByLabelText("Password")).toBeInTheDocument();
+  });
+
   it("mentions that Zwift's API is unofficial and the rider's own account terms apply", () => {
     show({
       profile: {},
       suggestions: {},
-      zwift: { emailSet: false, passwordSet: false },
+      zwift: { emailSet: false, passwordSet: false, signInRefused: false },
       mywhoosh: { emailSet: false, passwordSet: false },
       wahoo: { emailSet: false, passwordSet: false, signInRefused: false },
     });
@@ -77,7 +92,7 @@ describe("ZwiftAccountCard", () => {
     const view = {
       profile: {},
       suggestions: {},
-      zwift: { emailSet: true, passwordSet: true },
+      zwift: { emailSet: true, passwordSet: true, signInRefused: false },
       mywhoosh: { emailSet: false, passwordSet: false },
       wahoo: { emailSet: false, passwordSet: false, signInRefused: false },
     };
@@ -107,7 +122,7 @@ describe("ZwiftAccountCard", () => {
     const view = {
       profile: {},
       suggestions: {},
-      zwift: { emailSet: true, passwordSet: true },
+      zwift: { emailSet: true, passwordSet: true, signInRefused: false },
       mywhoosh: { emailSet: false, passwordSet: false },
       wahoo: { emailSet: false, passwordSet: false, signInRefused: false },
     };
@@ -132,7 +147,7 @@ describe("ZwiftAccountCard", () => {
     const profile = {
       profile: {},
       suggestions: {},
-      zwift: { emailSet: true, passwordSet: true },
+      zwift: { emailSet: true, passwordSet: true, signInRefused: false },
       mywhoosh: { emailSet: false, passwordSet: false },
       wahoo: { emailSet: false, passwordSet: false, signInRefused: false },
     };
@@ -147,7 +162,7 @@ describe("ZwiftAccountCard", () => {
     show({
       profile: {},
       suggestions: {},
-      zwift: { emailSet: false, passwordSet: false },
+      zwift: { emailSet: false, passwordSet: false, signInRefused: false },
       mywhoosh: { emailSet: false, passwordSet: false },
       wahoo: { emailSet: false, passwordSet: false, signInRefused: false },
     });
@@ -173,7 +188,7 @@ describe("ZwiftAccountCard", () => {
     show({
       profile: {},
       suggestions: {},
-      zwift: { emailSet: true, passwordSet: true },
+      zwift: { emailSet: true, passwordSet: true, signInRefused: false },
       mywhoosh: { emailSet: false, passwordSet: false },
       wahoo: { emailSet: false, passwordSet: false, signInRefused: false },
     });

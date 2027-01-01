@@ -42,9 +42,13 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const NotConnected: Story = {
-  render: () => <Seeded zwift={{ emailSet: false, passwordSet: false }} />,
+  render: () => <Seeded zwift={{ emailSet: false, passwordSet: false, signInRefused: false }} />,
 };
 
 export const Connected: Story = {
-  render: () => <Seeded zwift={{ emailSet: true, passwordSet: true }} />,
+  render: () => <Seeded zwift={{ emailSet: true, passwordSet: true, signInRefused: false }} />,
+};
+
+export const Refused: Story = {
+  render: () => <Seeded zwift={{ emailSet: true, passwordSet: true, signInRefused: true }} />,
 };

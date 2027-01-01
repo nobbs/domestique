@@ -68,12 +68,20 @@ export function ZwiftAccountCard() {
         name="Zwift account"
         connection="Zwift connection"
         stored={data.zwift}
-        standing={{
-          tone: "good",
-          title: "Sign-in saved",
-          detail: "Your rides are read every six hours.",
-        }}
-        refused={false}
+        standing={
+          data.zwift.signInRefused
+            ? {
+                tone: "alert",
+                title: "Sign-in refused",
+                note: "Zwift refused this email and password at the last check. Enter them again to resume.",
+              }
+            : {
+                tone: "good",
+                title: "Sign-in saved",
+                detail: "It is used every six hours to check for new rides.",
+              }
+        }
+        refused={data.zwift.signInRefused}
         save={save}
         disconnect={disconnect}
       />
