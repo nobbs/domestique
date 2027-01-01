@@ -15,6 +15,7 @@ func TestUnreadableReasonNamesWhereTheFileFailed(t *testing.T) {
 		"no_file":      {download: fmt.Errorf("%w: none named", ErrNoActivityFile)},
 		"file_refused": {download: other},
 		"undecodable":  {decode: other},
+		"no_readings":  {decode: errNoReadings},
 		"no_samples":   {},
 	} {
 		decode := failed.decode

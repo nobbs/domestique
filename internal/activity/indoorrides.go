@@ -107,7 +107,7 @@ func (r *indoorRides) replaceCopy(ctx context.Context, targetID string, ride *Pe
 	return nil
 }
 
-// fill downloads and decodes the FIT file of each stored ride whose samples are
+// fill downloads and decodes the file of each stored ride whose samples are
 // absent or predate RecordsVersion, under the same budget the Wahoo poll's fill
 // phase spends. A download refusal unreadable accepts belongs to that one file;
 // any other stops the run and is returned as it came.
@@ -131,9 +131,9 @@ func (r *indoorRides) fill(
 		}
 		decoded, decodeErr := FIT{}, downloadErr
 		if decodeErr == nil {
-			decoded, decodeErr = DecodeFIT(raw)
+			decoded, decodeErr = DecodeRecording(raw)
 		}
-		// A file without one sample is no reason to give up the head unit's.
+		// A file without one sample or reading is no reason to give up the head unit's.
 		if decodeErr != nil || len(decoded.Records) == 0 {
 			if markErr := r.store.MarkActivityUnreadable(ctx, targetID, ride.ID); markErr != nil {
 				return stored, unreadable, errRideState
@@ -161,6 +161,8 @@ func unreadableReason(downloadErr, decodeErr error) string {
 		return "no_file"
 	case downloadErr != nil:
 		return "file_refused"
+	case errors.Is(decodeErr, errNoReadings):
+		return "no_readings"
 	case decodeErr != nil:
 		return "undecodable"
 	default:

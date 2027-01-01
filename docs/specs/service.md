@@ -1772,8 +1772,14 @@ What each check came to is kept for the account page as one of six words:
 `unreachable`, and `changed` for an answer this service does not understand. A
 ride MyWhoosh lists before it has made the file is left for a later poll, for a
 day at most. Its file is read from the signed S3 address MyWhoosh answers, and
-from no other host. MyWhoosh's ride id is text, so a ride is keyed by a number
-taken from that id's SHA-256 digest.
+from no other host. That file is a FIT file or a GPX file, told apart by its
+first bytes. A GPX file carries no odometer, so each sample's distance is the
+[spherical distance](measurement.md#spherical-distance) along the positions so
+far; its temperature is a constant of the platform's and is left out, and so is
+any figure no FIT file could hold. A GPX file without one power, heart-rate or
+cadence reading counts as unreadable, so the head unit's copy of the ride stays.
+MyWhoosh's ride id is text, so a ride is keyed by a number taken from that id's
+SHA-256 digest.
 
 A newly stored Zwift ride is also read for the name Zwift lists it under, the
 stable hash of what it was and how much of it was completed, from the account's
