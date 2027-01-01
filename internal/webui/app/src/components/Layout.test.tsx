@@ -96,12 +96,12 @@ describe("Layout", () => {
       expect(document.querySelector(".shell__overlay")?.children).toHaveLength(0);
 
       await user.click(screen.getByRole("button", { name: "Hide the panel" }));
-      expect(screen.queryByText("Dock")).toBeNull();
+      expect(screen.getByText("Dock")).not.toBeVisible();
       const show = screen.getByRole("button", { name: "Show the panel" });
       expect(show).toHaveAttribute("aria-expanded", "false");
       expect(show).toHaveFocus();
       await user.click(show);
-      expect(screen.getByText("Dock")).toBeInTheDocument();
+      expect(screen.getByText("Dock")).toBeVisible();
     },
   );
 

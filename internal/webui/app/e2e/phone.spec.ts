@@ -15,13 +15,26 @@ import {
 } from "./fixtures";
 
 const WIDTH = 393;
-/** iPhones held sideways, and what iOS keeps free on either side of each for its camera. */
+/**
+ * iPhones held sideways, and what iOS keeps free on either side of each for its
+ * camera. All but the last are as low as Safari's address bar leaves them.
+ */
 const SIDEWAYS = [
-  [667, 375, 0],
-  [812, 375, 50],
-  [852, 393, 59],
+  [667, 331, 0],
+  [812, 325, 50],
+  [852, 343, 59],
   [932, 430, 59],
 ] as const;
+/** What stands over the planner's map on a phone held sideways. */
+const PLANNER_TOOLS = [
+  "Undo",
+  "Avoid an area",
+  "Search places",
+  "Hide the panel",
+  "Find my location",
+  "Reset the view to north",
+  "Choose the basemap",
+];
 const CLIMB_ROUTE = { provider: "veloplanner", sourceRouteId: 4102, stageOrder: 1 };
 
 async function box(locator: Locator) {
@@ -54,15 +67,29 @@ async function withPlaceSearch(page: Page): Promise<void> {
   await page.route("**/v1/places/**", (route) => route.fulfill({ status: 404, json: {} }));
 }
 
-/** Three waypoints, so the plan turns once, at the second. */
-async function placeCorner(page: Page): Promise<void> {
+/** No button may lie under the message, nor be out of a finger's reach. */
+async function expectClearOf(page: Page, message: Locator, buttons: string[]): Promise<void> {
+  await expect(message).toBeVisible();
+  const over = await box(message);
+  for (const name of buttons) {
+    const button = page.getByRole("button", { name });
+    const { x, y, width, height } = await box(button);
+    const apart =
+      x + width <= over.x ||
+      x >= over.x + over.width ||
+      y + height <= over.y ||
+      y >= over.y + over.height;
+    expect(apart, `${name} is clear of the message`).toBe(true);
+    // A trial click fails where another element would take the press.
+    await button.click({ trial: true });
+  }
+}
+
+/** Three waypoints, so the plan turns once, at the second; any more turn it again. */
+async function placeCorner(page: Page, ...more: Array<[number, number]>): Promise<void> {
   await settleMap(page);
   const map = await box(mapRegion(page));
-  for (const [x, y] of [
-    [0.3, 0.6],
-    [0.6, 0.6],
-    [0.6, 0.4],
-  ] as const) {
+  for (const [x, y] of [[0.3, 0.6], [0.6, 0.6], [0.6, 0.4], ...more] as Array<[number, number]>) {
     await page.mouse.click(map.x + map.width * x, map.y + map.height * y);
   }
 }
@@ -195,6 +222,7 @@ test.describe("on a phone", () => {
     }) => {
       await page.setViewportSize({ width, height });
       await withCamera(page, camera);
+      await page.route("**/v1/weather-grid/**", (route) => route.fulfill({ status: 500 }));
       await page.goto("/routes/veloplanner/4102/1");
       await settleMap(page);
       const column = page.getByRole("complementary", { name: "Route library controls" });
@@ -209,8 +237,16 @@ test.describe("on a phone", () => {
         expect((await box(end)).x).toBeGreaterThanOrEqual(edge.x + edge.width);
         await expectWithin(end, width);
       }
-      // A trial click fails where another element would take the press.
-      await page.getByRole("button", { name: "Show weather over the map" }).click({ trial: true });
+      await page.getByRole("button", { name: "Show weather over the map" }).click();
+      await page.getByRole("checkbox", { name: "Temperature" }).check();
+      await page.keyboard.press("Escape");
+      await expectClearOf(page, page.getByText("Weather could not be loaded").locator(".."), [
+        "Hide the panel",
+        "Find my location",
+        "Reset the view to north",
+        "Choose the basemap",
+        "Show weather over the map",
+      ]);
       await column.getByRole("tab", { name: "Climbs" }).click();
       await expect(column.getByRole("tabpanel").getByRole("button").first()).toBeVisible();
 
@@ -220,7 +256,7 @@ test.describe("on a phone", () => {
       const show = page.getByRole("button", { name: "Show the panel" });
       expect((await box(show)).x).toBeGreaterThanOrEqual(camera);
       await show.click();
-      await expect(column).toBeVisible();
+      await expect(column.getByRole("tab", { name: "Climbs", selected: true })).toBeVisible();
     });
 
     test(`the planner's controls stay free beside its map at ${width} by ${height} px`, async ({
@@ -231,26 +267,37 @@ test.describe("on a phone", () => {
       await withPlaceSearch(page);
       await page.goto("/plan");
       await placeCorner(page);
-      const message = page.getByText(/route updated/).locator("../..");
-      await expect(message).toBeVisible();
-      const over = await box(message);
-      const tools = ["Undo", "Avoid an area", "Hide the panel", "Find my location"].map((name) =>
-        page.getByRole("button", { name }),
-      );
-      for (const tool of [...tools, page.getByRole("button", { name: "Search places" })]) {
-        const { x, y, width: wide, height: high } = await box(tool);
-        const apart =
-          x + wide <= over.x ||
-          x >= over.x + over.width ||
-          y + high <= over.y ||
-          y >= over.y + over.height;
-        expect(apart).toBe(true);
-        await tool.click({ trial: true });
-      }
+      // Held back, so the message that it is on its way stands until it is measured.
+      let answer = () => {};
+      const held = new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      await page.route("**/v1/plans/route", async (route) => {
+        await held;
+        await route.fulfill({
+          status: 502,
+          json: {
+            error: { code: "routing_failed", message: "No way was found between two points." },
+          },
+        });
+      });
+      const map = await box(mapRegion(page));
+      await page.mouse.click(map.x + map.width * 0.45, map.y + map.height * 0.75);
+      const message = page.getByText(/Calculating .* route/).locator("../..");
+      await expectClearOf(page, message, PLANNER_TOOLS);
+      answer();
+      const failure = page.getByRole("alert").filter({ hasText: "Preview unavailable" });
+      await expectClearOf(page, failure, PLANNER_TOOLS);
 
+      await page.getByRole("button", { name: "Published" }).click();
       await page.getByRole("button", { name: "Hide the panel" }).click();
       const undo = page.getByRole("button", { name: "Undo" });
       await expect.poll(async () => (await box(undo)).x).toBeGreaterThanOrEqual(camera);
+      await page.getByRole("button", { name: "Show the panel" }).click();
+      await expect(page.getByRole("button", { name: "Published" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
     });
 
     test(`a turn stands clear of its card on a phone held sideways at ${width} px`, async ({
@@ -258,11 +305,12 @@ test.describe("on a phone", () => {
     }) => {
       await page.setViewportSize({ width, height });
       await withCamera(page, camera);
+      await withPlaceSearch(page);
       await page.goto("/plan");
-      await placeCorner(page);
+      await placeCorner(page, [0.45, 0.75]);
       await page.getByRole("button", { name: "Turn cues" }).click();
-      await page.getByRole("button", { name: "Turns · 1" }).click();
-      const row = page.getByRole("list", { name: "Turns" }).getByRole("button");
+      await page.getByRole("button", { name: "Turns · 2" }).click();
+      const row = page.getByRole("list", { name: "Turns" }).getByRole("button").first();
       await row.click();
 
       const card = page.getByRole("region", { name: "Turn preview" });
@@ -273,14 +321,17 @@ test.describe("on a phone", () => {
       };
       await expect.poll(middle).toBeCloseTo(-40, -0.5);
       const spot = await box(turn);
-      const over = await box(card);
-      expect(spot.y + spot.height).toBeLessThanOrEqual(over.y);
-      const fold = await box(page.getByRole("button", { name: "Hide the panel" }));
-      expect(fold.y + fold.height).toBeLessThanOrEqual(over.y);
+      expect(spot.y + spot.height).toBeLessThanOrEqual((await box(card)).y);
+      await expectClearOf(page, card, PLANNER_TOOLS);
 
       await card.getByRole("button", { name: "Close the turn preview" }).click();
       await expect(page.getByRole("region", { name: "Planned route" })).toBeVisible();
       await expect(row).toBeFocused();
+
+      await row.click();
+      await page.getByRole("button", { name: "Hide the panel" }).click();
+      await card.getByRole("button", { name: "Close the turn preview" }).click();
+      await expect(page.getByRole("button", { name: "Show the panel" })).toBeFocused();
     });
   }
 });

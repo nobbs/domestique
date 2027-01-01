@@ -191,6 +191,10 @@ interface PreviewError {
   outside: boolean;
 }
 
+/** At the foot of a sideways phone's map, between the column's fold button and the map's controls. */
+const SIDEWAYS_FOOT =
+  "sideways:top-auto sideways:right-auto sideways:bottom-[calc(0.75rem+env(safe-area-inset-bottom))] sideways:left-[calc(2.25rem+var(--map-safe-left))] sideways:w-96 sideways:max-w-[calc(100%-5.5rem-var(--map-safe-left)-env(safe-area-inset-right))] sideways:translate-y-0";
+
 /** Where a shown turn stands from the map's centre, in pixels, clear of its card. */
 const TURN_OFFSET: Record<"cardBelow" | "cardAbove", [number, number]> = {
   cardBelow: [0, -40],
@@ -1364,8 +1368,11 @@ export function PlanPage() {
   const closeTurn = () => {
     if (shownTurn) {
       if (turnCard.current?.contains(document.activeElement)) {
-        // A phone's list went with its Drawer, which leaves the control that opens it.
-        (turnRow.current?.isConnected ? turnRow.current : drawerTrigger.current)?.focus();
+        // A phone's list went with its Drawer or folded column, which leaves the control that opens it.
+        turnRow.current?.focus();
+        if (document.activeElement !== turnRow.current) {
+          drawerTrigger.current?.focus();
+        }
       }
       setSelectedTurn(null);
       setActiveMetres(null);
@@ -1749,11 +1756,9 @@ export function PlanPage() {
                     ? "right-[calc(0.75rem+env(safe-area-inset-right))] bottom-[calc(4rem+env(safe-area-inset-bottom))]"
                     : "-translate-x-1/2 top-16 left-1/2 w-[26rem] max-w-[calc(100%-7.5rem)]",
                 // Beside the foot bar on a phone, and short of the map's controls in a slim window.
-                low &&
-                  (narrow
-                    ? "max-w-[calc(100%-10rem)] sideways:max-w-[calc(100%-1.5rem-var(--map-safe-left)-env(safe-area-inset-right))]"
-                    : "left-3 max-w-[calc(100%-1.5rem)]"),
+                low && (narrow ? "max-w-[calc(100%-10rem)]" : "left-3 max-w-[calc(100%-1.5rem)]"),
                 narrow && "left-[calc(0.75rem+var(--map-safe-left))]",
+                SIDEWAYS_FOOT,
               )}
             >
               <TurnCard
@@ -1794,7 +1799,12 @@ export function PlanPage() {
           {previewError && !previewError.outside && tracePause !== "busy" ? (
             <Alert
               variant="destructive"
-              className="absolute top-1/2 right-3 z-30 max-w-sm -translate-y-1/2"
+              className={cn(
+                "absolute top-1/2 right-3 z-30 max-w-sm -translate-y-1/2",
+                SIDEWAYS_FOOT,
+                // The card has that place until it closes.
+                turnCardOpen && "sideways:hidden",
+              )}
             >
               <AlertTitle>Preview unavailable</AlertTitle>
               <AlertDescription>{previewError.message}</AlertDescription>

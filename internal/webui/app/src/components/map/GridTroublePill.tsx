@@ -65,7 +65,7 @@ export function GridTroublePill({
   return (
     <div
       style={place}
-      className="-translate-x-1/2 pointer-events-auto absolute top-(--pill-top) left-[calc(50%+var(--pill-shift))] z-30 flex items-center gap-2 rounded-full bg-[var(--panel)] px-3 py-1.5 font-sans shadow-[var(--shadow)] has-[button]:pr-1.5 max-md:top-auto max-md:bottom-(--pill-foot)"
+      className="-translate-x-1/2 pointer-events-auto absolute top-(--pill-top) left-[calc(50%+var(--pill-shift))] z-30 flex items-center gap-2 rounded-full bg-[var(--panel)] px-3 py-1.5 font-sans shadow-[var(--shadow)] has-[button]:pr-1.5 max-md:top-auto max-md:bottom-(--pill-foot) sideways:top-auto sideways:bottom-[calc(0.75rem+env(safe-area-inset-bottom))]"
     >
       <p role="alert" className="whitespace-nowrap py-1.5 font-medium text-[var(--hold)] text-xs">
         {trouble === "offline"

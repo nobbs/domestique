@@ -92,9 +92,11 @@ export function Layout({
             {children}
           </aside>
         ) : null}
-        {sideways && columnOpen ? (
+        {sideways ? (
           // It reaches under the camera, so what it holds starts clear of that.
+          // Folded it is only hidden, and keeps what the reader had chosen in it.
           <aside
+            hidden={!columnOpen}
             className="w-[calc(min(21rem,46vw)+env(safe-area-inset-left))] shrink-0 overflow-y-auto overscroll-contain border-[var(--rule)] border-r bg-[var(--base)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]"
             aria-label={workspaceLabel}
           >
