@@ -54,11 +54,11 @@ async function readCentres() {
 }
 
 function nearestCells(lat, lon) {
-  const key = (latitude, longitude) =>
-    Math.floor(latitude / BUCKET) * 10_000 + Math.floor(longitude / BUCKET);
+  const bucket = (degrees) => Math.floor(degrees / BUCKET);
+  const key = (row, column) => row * 10_000 + column;
   const buckets = new Map();
   for (let cell = 0; cell < CELLS; cell++) {
-    const at = key(lat[cell], lon[cell]);
+    const at = key(bucket(lat[cell]), bucket(lon[cell]));
     const held = buckets.get(at);
     held ? held.push(cell) : buckets.set(at, [cell]);
   }
@@ -70,9 +70,12 @@ function nearestCells(lat, lon) {
     for (let ix = 0; ix < GRID.nx; ix++) {
       const longitude = GRID.lonMin + ix * GRID.dx;
       let best = (REACH_KM / KM_PER_DEGREE) ** 2;
-      for (const dy of [-BUCKET, 0, BUCKET]) {
-        for (const dx of [-BUCKET, 0, BUCKET]) {
-          for (const cell of buckets.get(key(latitude + dy, longitude + dx)) ?? []) {
+      // Stepped by index: grid points lie on bucket edges, where adding a
+      // bucket's width to the coordinate can round past the neighbour.
+      for (const down of [-1, 0, 1]) {
+        for (const across of [-1, 0, 1]) {
+          const near = key(bucket(latitude) + down, bucket(longitude) + across);
+          for (const cell of buckets.get(near) ?? []) {
             const distance =
               (lat[cell] - latitude) ** 2 + ((lon[cell] - longitude) * cosLat) ** 2;
             if (distance < best) {

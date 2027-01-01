@@ -40,6 +40,17 @@ describe("gridCells", () => {
     expect(cells[iy * GRID.nx + ix]).toBeGreaterThanOrEqual(0);
   });
 
+  it("has no hole inside the model: no empty point between four that have a cell", async () => {
+    fetchMock.mockImplementation(table);
+    const cells = await gridCells();
+    const around = [-1, 1, -GRID.nx, GRID.nx];
+    const holes = cells.filter(
+      (cell, at) => cell < 0 && around.every((step) => (cells[at + step] ?? -1) >= 0),
+    );
+
+    expect(holes).toHaveLength(0);
+  });
+
   it("downloads the table once, and again only after a failure", async () => {
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 503 }));
     await expect(gridCells()).rejects.toThrow(/503/);
