@@ -394,19 +394,21 @@ func (h *Handler) GetActivityTrack(writer http.ResponseWriter, request *http.Req
 		return
 	}
 	// An indoor ride was ridden over no ground, so it stays "indoor" whatever
-	// follows. One ridden in a virtual world this service knows the map of is
-	// still served its line, to be drawn over that world's own artwork; one in
-	// no known world gets the same no-geometry shape as a ride whose samples
-	// are not stored.
-	var world *activityWorldView
+	// follows. One a virtual platform recorded is still served its line, with
+	// the world to draw it over where this service knows its map; any other
+	// gets the same no-geometry shape as a ride whose samples are not stored.
+	var (
+		world  *activityWorldView
+		indoor bool
+	)
 	if slices.Contains(h.indoorTypes, typeID) {
-		ridden, known, worldErr := h.rideWorld(request.Context(), targetID, id)
+		ridden, virtual, worldErr := h.rideWorld(request.Context(), targetID, id)
 		if worldErr != nil {
 			h.unavailable(writer)
 
 			return
 		}
-		if !known {
+		if !virtual {
 			writer.Header().Set("Content-Type", "application/geo+json")
 			h.writeJSON(writer, http.StatusOK, activityTrackView{
 				Type:       "Feature",
@@ -415,7 +417,7 @@ func (h *Handler) GetActivityTrack(writer http.ResponseWriter, request *http.Req
 
 			return
 		}
-		world = &ridden
+		indoor, world = true, ridden
 	}
 	track, trackErr := h.state.ActivityTrack(request.Context(), targetID, id)
 	if trackErr != nil {
@@ -431,7 +433,7 @@ func (h *Handler) GetActivityTrack(writer http.ResponseWriter, request *http.Req
 	}
 
 	feature := activityTrackFeature(track, recordsState, steps)
-	if world != nil {
+	if indoor {
 		feature.Properties.State = trackStateIndoor
 		// A world is only worth naming beside a line to draw over it.
 		if feature.Geometry != nil {
@@ -442,28 +444,31 @@ func (h *Handler) GetActivityTrack(writer http.ResponseWriter, request *http.Req
 	h.writeJSON(writer, http.StatusOK, feature)
 }
 
-// rideWorld is the virtual world one ride was ridden in. known is false for a
-// ride no other provider than Zwift recorded, for a Zwift world this service's
-// table does not name, and for a build wired with no world table at all.
+// rideWorld reports whether a virtual platform recorded one indoor ride, and the
+// world it was ridden in. view is nil for a world this service knows no map of,
+// which is every MyWhoosh one.
 func (h *Handler) rideWorld(
 	ctx context.Context, targetID string, id int64,
-) (view activityWorldView, known bool, err error) {
-	if h.zwiftWorldOf == nil {
-		return activityWorldView{}, false, nil
-	}
+) (view *activityWorldView, virtual bool, err error) {
 	provider, summary, err := h.state.ActivityProviderSummary(ctx, targetID, id)
 	if err != nil {
-		return activityWorldView{}, false, fmt.Errorf("reading which provider recorded a ride: %w", err)
+		return nil, false, fmt.Errorf("reading which provider recorded a ride: %w", err)
+	}
+	if provider == activities.ProviderMyWhoosh {
+		return nil, true, nil
 	}
 	if provider != activities.ProviderZwift {
-		return activityWorldView{}, false, nil
+		return nil, false, nil
+	}
+	if h.zwiftWorldOf == nil {
+		return nil, true, nil
 	}
 	world, found := h.zwiftWorldOf(summary)
 	if !found {
-		return activityWorldView{}, false, nil
+		return nil, true, nil
 	}
 
-	return activityWorldView{
+	return &activityWorldView{
 		ID:   world.ID,
 		Name: world.Name,
 		Bounds: activityWorldBoundsView{

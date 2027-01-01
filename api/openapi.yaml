@@ -5505,8 +5505,9 @@ components:
             - unreadable
             - indoor
           description: >-
-            indoor names a ride recorded over no ground: never given a line,
-            regardless of whether it stored any coordinates.
+            indoor names a ride recorded over no ground. It carries a line only
+            where a virtual platform recorded one, whose coordinates are that
+            world's and must never be drawn over a basemap.
         altitudeMetres:
           description: >-
             The altitude at each coordinate, indexed 1:1 with them; null where

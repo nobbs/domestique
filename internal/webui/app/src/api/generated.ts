@@ -573,7 +573,7 @@ export interface ActivityTrackLineString {
 }
 
 /**
- * indoor names a ride recorded over no ground: never given a line, regardless of whether it stored any coordinates.
+ * indoor names a ride recorded over no ground. It carries a line only where a virtual platform recorded one, whose coordinates are that world's and must never be drawn over a basemap.
  */
 export type ActivityTrackPropertiesState =
   (typeof ActivityTrackPropertiesState)[keyof typeof ActivityTrackPropertiesState];
@@ -630,7 +630,7 @@ export interface ActivityTrackWorld {
 }
 
 export interface ActivityTrackProperties {
-  /** indoor names a ride recorded over no ground: never given a line, regardless of whether it stored any coordinates. */
+  /** indoor names a ride recorded over no ground. It carries a line only where a virtual platform recorded one, whose coordinates are that world's and must never be drawn over a basemap. */
   state: ActivityTrackPropertiesState;
   /** The altitude at each coordinate, indexed 1:1 with them; null where that sample recorded none. Omitted, never all null, when no positioned sample recorded an altitude. */
   altitudeMetres?: (number | null)[];

@@ -87,6 +87,11 @@ export interface ActivityMapProps {
    * ground's, so no basemap they were drawn over could be true.
    */
   world?: ActivityTrackWorld | null | undefined;
+  /**
+   * The ride's coordinates are a virtual world's that has no artwork: the line
+   * is drawn on a plain ground, never over a basemap.
+   */
+  virtual?: boolean;
 }
 
 export function ActivityMap({
@@ -102,16 +107,16 @@ export function ActivityMap({
   expanded,
   onExpandedChange,
   world = null,
+  virtual = false,
 }: ActivityMapProps) {
-  // A world ride draws over its own artwork and needs no basemap, so no
-  // config read.
-  const config = useQuery({ ...webUIConfigQuery(), enabled: !world });
+  const groundless = world !== null || virtual;
+  // A ride over no ground needs no basemap, so no config read.
+  const config = useQuery({ ...webUIConfigQuery(), enabled: !groundless });
   const [themeChoice] = useThemeChoice();
   const [basemapChoice] = useBasemapChoice();
   const prefersDark = usePrefersDarkScheme();
-  const basemap = config.data
-    ? basemapFor(config.data, resolvesDark(themeChoice, prefersDark), basemapChoice)
-    : null;
+  const dark = resolvesDark(themeChoice, prefersDark);
+  const basemap = config.data ? basemapFor(config.data, dark, basemapChoice) : null;
 
   // The route accent picks its light-basemap colours against a world's own
   // artwork unconditionally: that art is a bright illustration regardless of
@@ -119,9 +124,11 @@ export function ActivityMap({
   // style.
   const cartography = world
     ? { dark: false, styleUrl: BLANK_STYLE, ariaLabel: `Recorded track in ${world.name}` }
-    : basemap
-      ? { dark: basemap.dark, styleUrl: basemap.styleUrl, ariaLabel: "Recorded track" }
-      : null;
+    : virtual
+      ? { dark, styleUrl: BLANK_STYLE, ariaLabel: "Recorded track in a virtual world" }
+      : basemap
+        ? { dark: basemap.dark, styleUrl: basemap.styleUrl, ariaLabel: "Recorded track" }
+        : null;
   if (!cartography) {
     return null;
   }
@@ -132,7 +139,7 @@ export function ActivityMap({
         styleUrl={cartography.styleUrl}
         ariaLabel={cartography.ariaLabel}
         furniture={
-          <MapControls hideLocate={world !== null}>
+          <MapControls hideLocate={groundless}>
             <Button
               variant="panel"
               icon={
