@@ -1636,10 +1636,10 @@ kept: it carries the power channel the trainer measured. Once that file has been
 downloaded and decoded and holds samples, and not before, the Wahoo ride that
 started within a minute of it is removed with everything derived from it. Until
 then, and for good when the file cannot be read, the Wahoo ride stays and is the
-one the diary lists. A later Wahoo poll passes over a listing whose start
-coincides with a stored ride of either whose file is not unreadable, rather than
-storing it again — before the
-summary request, so the copy costs no Wahoo quota. This is the one place a poll
+one the diary lists. A later Wahoo poll or webhook passes over a ride whose start
+coincides with a stored ride of either that holds samples, before the summary
+request, so the copy costs no Wahoo quota. Until that ride holds samples, the copy
+is stored as any ride is: it may be the only recording with data. This is the one place a poll
 removes an activity, and it removes the copy rather than the ride. A rider who
 deletes that ride later is given the Wahoo copy back by the next poll,
 which is why nothing is tombstoned.

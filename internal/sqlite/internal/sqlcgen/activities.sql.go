@@ -946,14 +946,18 @@ func (q *Queries) ListActivityTrack(ctx context.Context, arg ListActivityTrackPa
 }
 
 const listIndoorRideStarts = `-- name: ListIndoorRideStarts :many
-SELECT started_at_unix FROM activities
-WHERE target_slot = ? AND provider IN ('zwift', 'mywhoosh') AND records_state <> 'unreadable'
-ORDER BY started_at_unix
+SELECT ride.started_at_unix FROM activities AS ride
+WHERE ride.target_slot = ? AND ride.provider IN ('zwift', 'mywhoosh')
+  AND EXISTS (
+    SELECT 1 FROM activity_records AS sample
+    WHERE sample.target_slot = ride.target_slot AND sample.workout_id = ride.workout_id
+  )
+ORDER BY ride.started_at_unix
 `
 
 // Zwift and MyWhoosh rides alone: a Wahoo listing starting within a minute of one
-// of these is the head unit's copy of that same indoor ride. One whose file could
-// not be read is left out, so the copy stays or comes back.
+// of these is the head unit's copy of that same indoor ride. One without samples,
+// still to be downloaded or unreadable, is left out, so the copy is kept until then.
 func (q *Queries) ListIndoorRideStarts(ctx context.Context, targetSlot string) ([]int64, error) {
 	rows, err := q.db.QueryContext(ctx, listIndoorRideStarts, targetSlot)
 	if err != nil {

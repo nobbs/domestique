@@ -2,6 +2,7 @@ package activity
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -66,6 +67,33 @@ func TestRecordChangesNothingForAnActivityAlreadyRecorded(t *testing.T) {
 	assert.Equal(t, Unchanged, result.Outcome)
 	assert.Empty(t, store.stored)
 	assert.Zero(t, source.summaryCalls, "a stored workout was read again")
+}
+
+// A head unit may upload its copy long after the platform's ride is complete, and
+// the delivery must not list and analyse that one ride a second time.
+func TestRecordPassesOverTheCopyOfAStoredIndoorRide(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct {
+		startsErr error
+		want      Result
+		typeID    int
+		summaries int
+	}{
+		"copy":             {typeID: 68, want: Result{Outcome: Unchanged}},
+		"outdoor ride":     {typeID: 15, want: Result{Outcome: Polled, Stored: 1, RecordsStored: 1}, summaries: 1},
+		"unreadable state": {typeID: 68, startsErr: errUpstream, want: Result{Outcome: Failed, Failure: FailureState}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			store := newFakeStore()
+			store.indoorStarts, store.indoorStartsErr = []time.Time{at(0)}, test.startsErr
+			source := newFakeSource(t)
+			source.listings = []Listing{{ID: 7, TypeID: test.typeID, Starts: at(0).Add(59 * time.Second)}}
+
+			assert.Equal(t, test.want, newTestPoller(t, source, store).Record(t.Context(), "rider-a", 7))
+			assert.Equal(t, test.summaries, source.summaryCalls, "summary requests")
+		})
+	}
 }
 
 // A summary only that workout refuses is skipped, so the poll's own retry
