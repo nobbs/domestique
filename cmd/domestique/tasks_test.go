@@ -703,7 +703,7 @@ func alwaysOn() bool { return true }
 
 type silentNotifier struct{}
 
-func (*silentNotifier) Send(context.Context, string, string) error { return nil }
+func (*silentNotifier) Notify(context.Context, *task.Announcement) error { return nil }
 
 // undecided stands in for an operator who has ruled on nothing.
 type undecided struct{}

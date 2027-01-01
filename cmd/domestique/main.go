@@ -26,7 +26,6 @@ import (
 	"github.com/nobbs/domestique/internal/openmeteo"
 	"github.com/nobbs/domestique/internal/openmeteogrid"
 	"github.com/nobbs/domestique/internal/osmindex"
-	"github.com/nobbs/domestique/internal/pushover"
 	"github.com/nobbs/domestique/internal/readiness"
 	"github.com/nobbs/domestique/internal/region"
 	"github.com/nobbs/domestique/internal/route"
@@ -93,17 +92,7 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("creating oauth service: %w", err)
 	}
-	notifier, err := pushover.New(&pushover.Options{
-		Configuration: func() pushover.Configuration {
-			snapshot := runtimeSettings.Snapshot()
-
-			return pushover.Configuration{
-				BaseURL:          snapshot.Values().Notifications.PushoverBaseURL,
-				ApplicationToken: snapshot.Secret(runtimeconfig.SecretPushoverApplicationToken).Bytes(),
-				UserKey:          snapshot.Secret(runtimeconfig.SecretPushoverUserKey).Bytes(),
-			}
-		},
-	})
+	notifier, err := newPhoneAlerts(runtimeSettings)
 	if err != nil {
 		return fmt.Errorf("creating Pushover client: %w", err)
 	}

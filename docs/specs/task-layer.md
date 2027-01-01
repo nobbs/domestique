@@ -614,11 +614,19 @@ already decided, which is also how they run something they keep switched off.
 
 ## Alerts
 
-A task declares what an alert about it is titled and how long one silences the
-next, or declares nothing and has nothing announced about it. Declaring one
-without the other is refused where the task is registered: a window left at zero
-would either silence the task or repeat itself every tick, and neither is what
-leaving it out meant.
+A task declares which alerts it can raise and how long one silences the next, or
+declares nothing and has nothing announced about it. A window left at zero is
+refused where the task is registered: it would either silence the task or repeat
+itself every tick, and neither is what leaving it out meant.
+
+The layer announces in its own stable words: the task, its argument, the
+outcome, the reason and the run reference. Suppression windows, decisions and the
+recorded history are keyed by those. What a reader sees is put into words where
+the message is sent, from the names the admin page shows for the same task and
+alert. Both read one file,
+[`alertNames.json`](../../internal/webui/app/src/lib/alertNames.json), and a
+declared alert without a name there fails the tests. A reason no task declared
+goes out as the service spells it.
 
 A fault is announced: a run that failed, or one a safety gate blocked. So is a
 success, as one of two alerts — the routine kind, and the kind that follows
