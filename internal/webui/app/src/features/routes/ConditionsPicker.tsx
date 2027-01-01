@@ -27,6 +27,7 @@ import {
   WIND_RELATION_KEY,
   windRelationVariable,
 } from "../../lib/measures";
+import { useNarrowViewport } from "../../lib/mediaQuery";
 
 export interface ConditionsChoicesProps {
   /** The measure the reader asked for, and null — the default — for none. */
@@ -41,6 +42,10 @@ export interface ConditionsChoicesProps {
   movingSeconds?: number | undefined;
 }
 
+/** A phone's segment: the mark over its name, so all five share one row. */
+const STACKED =
+  "relative z-10 flex h-12 min-w-0 flex-auto flex-col items-center justify-center gap-0.5 rounded-[9px] px-1 text-[11px] text-[var(--ink-2)] disabled:opacity-50 aria-pressed:font-semibold aria-pressed:text-[var(--ink)]";
+
 /** The Off + measures button group, each choice named and iconed. */
 export function ConditionsChoices({
   measure,
@@ -49,6 +54,7 @@ export function ConditionsChoices({
   movingSeconds,
 }: ConditionsChoicesProps) {
   const available = samples.length > 0;
+  const stacked = useNarrowViewport();
   // Two different absences, and only one of them is the reader's to fix.
   const absence =
     movingSeconds === undefined
@@ -57,7 +63,7 @@ export function ConditionsChoices({
 
   return (
     <div className="grid gap-1.5">
-      <SegmentedTrack active={measure ?? "off"}>
+      <SegmentedTrack active={measure ?? "off"} className={stacked ? "flex w-full" : undefined}>
         <div role="group" aria-label="Conditions washed along the route" className="contents">
           <button
             type="button"
@@ -65,9 +71,9 @@ export function ConditionsChoices({
             aria-pressed={measure === null}
             disabled={!available}
             onClick={() => onMeasureChange(null)}
-            className={segmentClass("sm")}
+            className={stacked ? STACKED : segmentClass("sm")}
           >
-            <IconCircleOff size={12} stroke={2} aria-hidden="true" />
+            <IconCircleOff size={stacked ? 17 : 12} stroke={2} aria-hidden="true" />
             <SegmentLabel>Off</SegmentLabel>
           </button>
           {MEASURES.map((entry) => {
@@ -82,9 +88,9 @@ export function ConditionsChoices({
                 // Pressing the pressed one is the way back out, the same gesture
                 // the ground key offers for a class already picked.
                 onClick={() => onMeasureChange(measure === entry.key ? null : entry.key)}
-                className={segmentClass("sm")}
+                className={stacked ? STACKED : segmentClass("sm")}
               >
-                <Icon size={12} stroke={2} aria-hidden="true" />
+                <Icon size={stacked ? 17 : 12} stroke={2} aria-hidden="true" />
                 <SegmentLabel>{entry.label}</SegmentLabel>
               </button>
             );

@@ -36,7 +36,7 @@ import { hasActiveFilters, matchesFilters } from "../../lib/filters";
 import { formatAscent, formatDistance, formatMovingTime } from "../../lib/format";
 import { useAdmin } from "../../lib/identity";
 import { matchesText, matchingRoutes, routePath } from "../../lib/library";
-import { useMediaQuery } from "../../lib/mediaQuery";
+import { useMediaQuery, useNarrowViewport } from "../../lib/mediaQuery";
 import { haversineMetres, rangeBounds } from "../../lib/profile";
 import { providerLabel } from "../../lib/provider";
 import { joinQuery, parseQuery, splitQuery, suggest, withoutToken } from "../../lib/query";
@@ -79,6 +79,7 @@ export function SearchPalette({ themeChoice }: { themeChoice: ThemeChoice }) {
   const [active, setActive] = useState(0);
   const field = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
+  const narrow = useNarrowViewport();
   const wide = useMediaQuery("(min-width: 64rem)");
 
   const routes = useQuery({ ...routesQuery(), enabled: open });
@@ -377,7 +378,7 @@ export function SearchPalette({ themeChoice }: { themeChoice: ThemeChoice }) {
           <div
             role="group"
             aria-label="Completions"
-            className="flex min-h-10 flex-wrap items-center gap-1.5 border-[var(--rule)] border-b px-5 py-2 text-xs"
+            className="flex min-h-10 shrink-0 flex-wrap items-center gap-1.5 border-[var(--rule)] border-b px-5 py-2 text-xs"
           >
             {suggestions.length === 0 ? (
               <span className="text-[var(--ink-2)]">Space for filters</span>
@@ -432,6 +433,47 @@ export function SearchPalette({ themeChoice }: { themeChoice: ThemeChoice }) {
                 ) : (
                   shown.map((entry, index) => {
                     const isActive = index === clampedActive;
+                    if (narrow) {
+                      const figures = [
+                        ...(entry.ascentMetres > 0
+                          ? [`${formatAscent(entry.ascentMetres)} up`]
+                          : []),
+                        ...(entry.movingSeconds === undefined
+                          ? []
+                          : [formatMovingTime(entry.movingSeconds)]),
+                        ...(nearest && entry.startMetres !== undefined
+                          ? [`starts ${formatStart(entry.startMetres)} away`]
+                          : []),
+                      ];
+
+                      return (
+                        <li
+                          key={entry.key}
+                          id={`search-option-${entry.key}`}
+                          role="option"
+                          aria-selected={isActive}
+                          data-index={index}
+                          onMouseMove={() => setActive(index)}
+                          onClick={() => pick(index)}
+                          className={`grid cursor-pointer gap-0.5 rounded-[9px] px-3 py-2.5 tabular-nums ${isActive ? "bg-[var(--muted)]" : ""}`}
+                        >
+                          <span className="font-medium text-[15px] leading-snug [overflow-wrap:anywhere]">
+                            {entry.title}
+                            {entry.draftId === null ? null : (
+                              <Badge variant="secondary" className="ml-2">
+                                Draft
+                              </Badge>
+                            )}
+                          </span>
+                          <span className="text-[13px] text-[var(--ink-2)]">
+                            <span className="font-semibold text-[var(--ink)]">
+                              {formatDistance(entry.distanceMetres)}
+                            </span>
+                            {figures.map((figure) => ` · ${figure}`).join("")}
+                          </span>
+                        </li>
+                      );
+                    }
 
                     return (
                       <li

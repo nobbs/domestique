@@ -7,7 +7,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { weatherQuery } from "../../api/queries";
 import { riddenOn } from "../../lib/rideHistory";
 import {
@@ -22,6 +22,12 @@ import {
 } from "../../storybook/fixtures";
 import { seedQuery } from "../../test/seedQuery";
 import { RouteDock, type RouteDockProps } from "./RouteDock";
+
+const narrowViewport = vi.hoisted(() => ({ value: false }));
+vi.mock("../../lib/mediaQuery", async (original) => ({
+  ...(await original<typeof import("../../lib/mediaQuery")>()),
+  useNarrowViewport: () => narrowViewport.value,
+}));
 
 /** Every prop the dock needs, so a test names only the one it is about. */
 function dockProps(overrides: Partial<RouteDockProps> = {}): RouteDockProps {
@@ -312,5 +318,54 @@ describe("RouteDock", () => {
 
     expect(screen.queryByRole("list", { name: "Ride history" })).toBeNull();
     expect(screen.getByRole("tab", { name: /Profile/ })).toHaveAttribute("aria-selected", "true");
+  });
+});
+
+describe("RouteDock on a phone", () => {
+  beforeEach(() => {
+    narrowViewport.value = true;
+  });
+  afterEach(() => {
+    narrowViewport.value = false;
+  });
+
+  it("gives the climbs a stop of their own instead of a column over the chart", () => {
+    renderDock({ rides: riddenOn(riddenRides, route) });
+
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "Profile",
+      "Climbs",
+      "Forecast",
+      "Rides",
+    ]);
+    expect(screen.getByRole("img", { name: /^Elevation profile of / })).toBeInTheDocument();
+    expect(screen.queryByText("Ascent")).toBeNull();
+    expect(screen.queryByRole("button", { name: /climbs?$/ })).toBeNull();
+  });
+
+  it("opens a climb on the profile", () => {
+    const onSelectClimb = vi.fn();
+    renderDock({ onSelectClimb });
+
+    fireEvent.click(screen.getByRole("tab", { name: "Climbs" }));
+    const list = within(screen.getByRole("tabpanel")).getAllByRole("button");
+    expect(list).toHaveLength(climbs.length);
+    fireEvent.click(list[0] as HTMLElement);
+
+    expect(onSelectClimb).toHaveBeenCalledExactlyOnceWith(climbs[0]);
+    expect(screen.getByRole("tab", { name: "Profile" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("has no climbs stop for a route without climbs", () => {
+    renderDock({ climbs: [] });
+
+    expect(screen.queryByRole("tab", { name: "Climbs" })).toBeNull();
+  });
+
+  it("stays open in the drawer however a wide screen left it", () => {
+    renderDock({ open: false });
+
+    expect(screen.getByRole("tab", { name: "Profile" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Hide the route detail" })).toBeNull();
   });
 });

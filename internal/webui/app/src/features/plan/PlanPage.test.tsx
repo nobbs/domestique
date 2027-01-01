@@ -1174,7 +1174,9 @@ describe("PlanPage", () => {
       renderPage();
 
       expect(screen.getByTestId("plan-viewport")).toHaveAttribute("data-fit-revision", "0");
-      fireEvent.click(screen.getByRole("button", { name: "Hide the route detail" }));
+      fireEvent.click(screen.getByRole("button", { name: "Plan route map" }));
+      fireEvent.click(screen.getByRole("button", { name: "Plan route map" }));
+      act(() => vi.advanceTimersByTime(300));
       expect(screen.getByTestId("plan-viewport")).toHaveAttribute("data-fit-revision", "0");
     } finally {
       narrowViewport.value = false;
@@ -1384,7 +1386,7 @@ describe("PlanPage", () => {
     unmount();
 
     answer({ ranges, matchedMetres: 10_000 });
-    renderPage();
+    const classified = renderPage();
     fireEvent.click(screen.getByRole("button", { name: "Plan route map" }));
     fireEvent.click(screen.getByRole("button", { name: "Plan route map" }));
     act(() => vi.advanceTimersByTime(300));
@@ -1393,6 +1395,22 @@ describe("PlanPage", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Ground" }));
     // The ribbon labels the stretch and the table measures it.
     expect(screen.getAllByText("Gravel").length).toBeGreaterThan(1);
+    classified.unmount();
+
+    narrowViewport.value = true;
+    try {
+      renderPage();
+      fireEvent.click(screen.getByRole("button", { name: "Plan route map" }));
+      fireEvent.click(screen.getByRole("button", { name: "Plan route map" }));
+      act(() => vi.advanceTimersByTime(300));
+
+      // A phone shows both at once, with nothing to switch or fold.
+      expect(screen.queryByRole("tab")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Hide the route detail" })).toBeNull();
+      expect(screen.getAllByText("Gravel").length).toBeGreaterThan(1);
+    } finally {
+      narrowViewport.value = false;
+    }
   });
 
   it("marks where the rider walks, on the strip and dashed over the route", () => {

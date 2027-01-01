@@ -31,6 +31,7 @@ import {
 } from "../../lib/format";
 import type { Highlight } from "../../lib/highlight";
 import type { MeasureKey } from "../../lib/measures";
+import { useNarrowViewport } from "../../lib/mediaQuery";
 import { groundSegments, steepnessEntries } from "../../lib/mix";
 import { PADDING } from "../../lib/plotAxis";
 import type { DistanceWindow, Profile } from "../../lib/profile";
@@ -38,7 +39,7 @@ import { gradientSharesBySign } from "../../lib/profile";
 import type { RiddenRide } from "../../lib/rideHistory";
 import type { SurfaceSummary } from "../../lib/surface";
 import { ClimbMarkers } from "./ClimbMarkers";
-import { ClimbsSidebar, ClimbsToggle } from "./ClimbsSidebar";
+import { ClimbsList, ClimbsSidebar, ClimbsToggle } from "./ClimbsSidebar";
 import { ConditionsChoices, ConditionsKey } from "./ConditionsPicker";
 import { ElevationProfile, profileReadout } from "./ElevationProfile";
 import { ForecastStrip } from "./ForecastStrip";
@@ -74,22 +75,24 @@ function Panel({
 }) {
   const [lead, ...tail] = line.split(" · ");
   const rest = tail.length === 0 ? undefined : tail.join(" · ");
+  // The wide dock has one height, so a second line of controls would lie under the chart.
+  const narrow = useNarrowViewport();
 
   return (
     <div className="@container flex h-full flex-col gap-1.5">
       <div
-        className="flex min-h-7 flex-wrap items-center justify-between gap-x-3 gap-y-1"
+        className={`flex min-h-7 items-center justify-between gap-x-3 gap-y-1 ${narrow ? "flex-wrap" : ""}`}
         style={gutter ? GUTTER : undefined}
       >
         <output
           aria-label={lineLabel}
           aria-live="polite"
-          className="text-xs text-[var(--ink-2)] tabular-nums"
+          className={`text-xs text-[var(--ink-2)] tabular-nums ${narrow ? "" : "min-w-0 truncate"}`}
         >
           <span className="font-semibold text-[var(--ink)] text-base">{lead}</span>
           {rest === undefined ? null : ` · ${rest}`}
         </output>
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-3">
           {control}
           {info === undefined ? null : (
             <Popover>
@@ -241,6 +244,7 @@ function ProfileStop({
   | "highlight"
   | "onHighlightChange"
 > & { climbsOpen: boolean; onClimbsOpenChange: (open: boolean) => void }) {
+  const narrow = useNarrowViewport();
   const shown = zoomWindow ?? { startMetres: 0, endMetres: distanceMetres };
   const line = (() => {
     if (activeMetres !== null && profile) {
@@ -257,7 +261,7 @@ function ProfileStop({
   })();
 
   return (
-    <div className="flex h-full items-stretch gap-3">
+    <div className={narrow ? "grid gap-3" : "flex h-full items-stretch gap-3"}>
       <div className="min-w-0 flex-1">
         <Panel
           line={line}
@@ -275,7 +279,9 @@ function ProfileStop({
                   Whole route
                 </button>
               ) : null}
-              <ClimbsToggle climbs={climbs} open={climbsOpen} onOpenChange={onClimbsOpenChange} />
+              {narrow ? null : (
+                <ClimbsToggle climbs={climbs} open={climbsOpen} onOpenChange={onClimbsOpenChange} />
+              )}
             </div>
           }
           info={<SteepnessTable coordinates={coordinates} distanceMetres={distanceMetres} />}
@@ -319,7 +325,9 @@ function ProfileStop({
           </div>
         </Panel>
       </div>
-      {climbsOpen ? <ClimbsSidebar climbs={climbs} onSelect={onSelectClimb} fixedHeight /> : null}
+      {climbsOpen && !narrow ? (
+        <ClimbsSidebar climbs={climbs} onSelect={onSelectClimb} fixedHeight />
+      ) : null}
     </div>
   );
 }
@@ -348,6 +356,7 @@ function ForecastStop({
 >) {
   const shown = zoomWindow ?? { startMetres: 0, endMetres: distanceMetres };
   const back = samples[samples.length - 1]?.arrivalAt;
+  const narrow = useNarrowViewport();
 
   return (
     <Panel
@@ -362,7 +371,7 @@ function ForecastStop({
         )
       }
     >
-      <div className="min-h-0 flex-1">
+      <div className={narrow ? "h-24" : "min-h-0 flex-1"}>
         <ForecastStrip
           samples={samples}
           coordinates={coordinates}
@@ -377,7 +386,9 @@ function ForecastStop({
       {/* Pinned to the panel's own foot rather than following the key up
           against the strip, so the departure and the wash choice stay put
           however tall the key beside them gets. */}
-      <div className="mt-auto flex flex-wrap items-end justify-between gap-3">
+      <div
+        className={narrow ? "grid gap-3" : "mt-auto flex flex-wrap items-end justify-between gap-3"}
+      >
         <StartTimePicker
           value={startAt}
           onChange={onStartAtChange}
@@ -404,7 +415,11 @@ const RAIL_HIDE =
   "flex w-14 flex-col items-center gap-0.5 rounded-md px-1 py-1.5 text-[10px] leading-none text-[var(--ink-2)] hover:bg-[var(--base)] hover:text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]";
 
 /** A stop on the rail, open or folded — matches the `Tabs.Tab` values below. */
-type Stop = "profile" | "forecast" | "rides";
+type Stop = "profile" | "climbs" | "forecast" | "rides";
+
+/* A stop on a phone, where the tabs run across the top at full width. */
+const PHONE_TAB =
+  "relative z-10 flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[9px] text-[var(--ink-2)] text-sm data-[active]:font-semibold data-[active]:text-[var(--ink)]";
 
 /** What this route has been ridden, newest first. Reached only for a route with
  * rides: the rail leaves the stop out entirely for one nobody has ridden. */
@@ -445,14 +460,20 @@ export function RouteDock({
   onOpenChange,
 }: RouteDockProps) {
   const back = samples[samples.length - 1]?.arrivalAt;
+  const narrow = useNarrowViewport();
   const [climbsOpen, setClimbsOpen] = useState(true);
   // The stop shown while open, and the one Show reopens on — kept across folds.
   const [stop, setStop] = useState<Stop>("profile");
   // A rail that lost the rides stop under it — the next route was ridden by
   // nobody — falls back rather than showing a panel with no tab.
-  const shownStop = rides.length === 0 && stop === "rides" ? "profile" : stop;
+  // Climbs are a stop only on a phone; on a wide screen they stand beside the chart.
+  const gone =
+    (stop === "rides" && rides.length === 0) ||
+    (stop === "climbs" && (!narrow || climbs.length === 0));
+  const shownStop = gone ? "profile" : stop;
 
-  if (!open) {
+  // In a phone's drawer there is no map to give the room back to, so it never folds.
+  if (!open && !narrow) {
     const stops: Array<{
       label: string;
       name: string;
@@ -517,6 +538,89 @@ export function RouteDock({
     );
   }
 
+  const profileStop = (
+    <ProfileStop
+      profile={profile}
+      title={title}
+      distanceMetres={distanceMetres}
+      ascentMetres={ascentMetres}
+      surface={surface}
+      climbs={climbs}
+      onSelectClimb={onSelectClimb}
+      coordinates={coordinates}
+      activeMetres={activeMetres}
+      onActiveChange={onActiveChange}
+      zoomWindow={zoomWindow}
+      onZoomChange={onZoomChange}
+      highlight={highlight}
+      onHighlightChange={onHighlightChange}
+      climbsOpen={climbsOpen}
+      onClimbsOpenChange={setClimbsOpen}
+    />
+  );
+  if (narrow) {
+    const tabs = [
+      { key: "profile", label: "Profile" },
+      ...(climbs.length === 0 ? [] : [{ key: "climbs", label: "Climbs" }]),
+      { key: "forecast", label: "Forecast" },
+      ...(rides.length === 0 ? [] : [{ key: "rides", label: "Rides" }]),
+    ];
+
+    return (
+      <section
+        aria-label="Route detail"
+        className="mt-3 rounded-xl bg-[var(--panel)] p-3 shadow-[var(--shadow)]"
+      >
+        <Tabs.Root value={shownStop} onValueChange={(value) => setStop(value as Stop)}>
+          <SegmentedTrack active={shownStop} className="mb-3 flex w-full">
+            <Tabs.List className="contents">
+              {tabs.map((tab) => (
+                <Tabs.Tab
+                  key={tab.key}
+                  value={tab.key}
+                  data-segment={tab.key}
+                  className={PHONE_TAB}
+                >
+                  {tab.label}
+                </Tabs.Tab>
+              ))}
+            </Tabs.List>
+          </SegmentedTrack>
+          <Tabs.Panel value="profile">{profileStop}</Tabs.Panel>
+          {climbs.length === 0 ? null : (
+            <Tabs.Panel value="climbs">
+              <ClimbsList
+                climbs={climbs}
+                onSelect={(climb) => {
+                  onSelectClimb(climb);
+                  setStop("profile");
+                }}
+              />
+            </Tabs.Panel>
+          )}
+          <Tabs.Panel value="forecast">
+            <ForecastStop
+              distanceMetres={distanceMetres}
+              coordinates={coordinates}
+              samples={samples}
+              startAt={startAt}
+              onStartAtChange={onStartAtChange}
+              movingSeconds={movingSeconds}
+              zoomWindow={zoomWindow}
+              measure={measure}
+              onMeasureChange={onMeasureChange}
+            />
+          </Tabs.Panel>
+          {rides.length === 0 ? null : (
+            <Tabs.Panel value="rides">
+              <RidesStop rides={rides} />
+            </Tabs.Panel>
+          )}
+        </Tabs.Root>
+      </section>
+    );
+  }
+
   return (
     <section
       aria-label="Route detail"
@@ -561,24 +665,7 @@ export function RouteDock({
         {/* One height for every stop, so switching never moves the map's foot. */}
         <div className="h-52 min-w-0 flex-1 [&>[role=tabpanel]]:h-full">
           <Tabs.Panel value="profile" className="min-w-0">
-            <ProfileStop
-              profile={profile}
-              title={title}
-              distanceMetres={distanceMetres}
-              ascentMetres={ascentMetres}
-              surface={surface}
-              climbs={climbs}
-              onSelectClimb={onSelectClimb}
-              coordinates={coordinates}
-              activeMetres={activeMetres}
-              onActiveChange={onActiveChange}
-              zoomWindow={zoomWindow}
-              onZoomChange={onZoomChange}
-              highlight={highlight}
-              onHighlightChange={onHighlightChange}
-              climbsOpen={climbsOpen}
-              onClimbsOpenChange={setClimbsOpen}
-            />
+            {profileStop}
           </Tabs.Panel>
           <Tabs.Panel value="forecast" className="min-w-0">
             <ForecastStop

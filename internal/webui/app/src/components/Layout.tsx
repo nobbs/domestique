@@ -31,7 +31,9 @@ export interface LayoutProps {
    */
   dock?: React.ReactNode;
   /** The compact control that opens the narrow-screen workspace. */
-  drawerLabel?: string;
+  drawerLabel?: React.ReactNode;
+  /** Stretches the control across the foot instead of leaving it a pill in the corner. */
+  drawerWide?: boolean;
   /** The narrow-screen workspace's accessible name. */
   drawerTitle?: string;
   /** The wide-screen workspace's accessible name. */
@@ -46,6 +48,7 @@ export function Layout({
   children,
   dock,
   drawerLabel = "Browse routes",
+  drawerWide = false,
   drawerTitle = "Route library",
   workspaceLabel = "Route library controls",
   workspace = "overlay",
@@ -73,55 +76,64 @@ export function Layout({
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="relative min-h-0 flex-1">
             <div className="absolute inset-0">{map}</div>
-            {narrow ? (
-              <div className="absolute right-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30">
-                <Drawer open={drawerOpen} onOpenChange={setDrawerOpen} showSwipeHandle>
-                  <DrawerTrigger className="rounded-lg bg-[var(--panel)] px-3 py-2 text-sm font-semibold shadow-[var(--shadow)]">
-                    {drawerLabel}
-                  </DrawerTrigger>
-                  <DrawerContent className="bg-[var(--panel)] text-[var(--ink)]">
-                    <DrawerHeader className="sr-only">
-                      <DrawerTitle>{drawerTitle}</DrawerTitle>
-                    </DrawerHeader>
-                    <div className="min-h-0 overflow-y-auto p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+            {/* One overlay for both layouts: `useOverlayInsets` watches what stands in it. */}
+            <div
+              className={`shell__overlay pointer-events-none absolute inset-0 ${narrow ? "z-30" : "z-20"}`}
+            >
+              {narrow ? (
+                <div
+                  className={`${drawerWide ? "left-[calc(0.75rem+env(safe-area-inset-left))]" : "max-w-[calc(100%-1.5rem)]"} pointer-events-auto absolute right-[calc(0.75rem+env(safe-area-inset-right))] bottom-[calc(0.75rem+env(safe-area-inset-bottom))]`}
+                >
+                  <Drawer open={drawerOpen} onOpenChange={setDrawerOpen} showSwipeHandle>
+                    <DrawerTrigger
+                      className={`${drawerWide ? "w-full text-left" : "max-w-full"} rounded-lg bg-[var(--panel)] px-3 py-2 text-sm font-semibold shadow-[var(--shadow)]`}
+                    >
+                      {drawerLabel}
+                    </DrawerTrigger>
+                    <DrawerContent className="bg-[var(--panel)] text-[var(--ink)]">
+                      <DrawerHeader className="sr-only">
+                        <DrawerTitle>{drawerTitle}</DrawerTitle>
+                      </DrawerHeader>
+                      <div className="min-h-0 overflow-y-auto p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+                        {children}
+                        {dock}
+                      </div>
+                    </DrawerContent>
+                  </Drawer>
+                </div>
+              ) : (
+                <>
+                  {workspace === "sidebar" ? null : (
+                    // No card of its own: every panel that stands here brings its
+                    // own. A rail with chrome paints an empty rounded square over
+                    // the map for as long as the library is still on its way, and
+                    // then sheds it as the search pill mounts.
+                    //
+                    // It scrolls only where something it cannot bound stands in
+                    // it: a panel holds its own height, an alert is as long as
+                    // the failure it is reporting. Scrolling always would clip
+                    // the pill's shadow, which a scroll box cannot show.
+                    <aside
+                      className="pointer-events-auto absolute top-3 left-3 flex max-h-[calc(100%-1.5rem)] w-fit max-w-[calc(100dvw-1.5rem)] flex-col gap-3 has-[>[data-slot=alert]]:overflow-y-auto"
+                      aria-label={workspaceLabel}
+                    >
                       {children}
+                    </aside>
+                  )}
+                  {dock === undefined || workspace === "sidebar" ? null : (
+                    // The whole width of the foot. The card above it is a fixed
+                    // height that clears this by a long way, so there is nothing to
+                    // start clear of — and the lanes drawn against distance want
+                    // every pixel of width there is, because width is what resolves
+                    // them. Centred within it, so a dock that folds to a pill leaves
+                    // it in the middle of the ground it had.
+                    <div className="pointer-events-auto absolute right-3 bottom-3 left-3 flex justify-center">
                       {dock}
                     </div>
-                  </DrawerContent>
-                </Drawer>
-              </div>
-            ) : (
-              <div className="shell__overlay pointer-events-none absolute inset-0 z-20">
-                {workspace === "sidebar" ? null : (
-                  // No card of its own: every panel that stands here brings its
-                  // own. A rail with chrome paints an empty rounded square over
-                  // the map for as long as the library is still on its way, and
-                  // then sheds it as the search pill mounts.
-                  //
-                  // It scrolls only where something it cannot bound stands in
-                  // it: a panel holds its own height, an alert is as long as
-                  // the failure it is reporting. Scrolling always would clip
-                  // the pill's shadow, which a scroll box cannot show.
-                  <aside
-                    className="pointer-events-auto absolute top-3 left-3 flex max-h-[calc(100%-1.5rem)] w-fit max-w-[calc(100dvw-1.5rem)] flex-col gap-3 has-[>[data-slot=alert]]:overflow-y-auto"
-                    aria-label={workspaceLabel}
-                  >
-                    {children}
-                  </aside>
-                )}
-                {dock === undefined || workspace === "sidebar" ? null : (
-                  // The whole width of the foot. The card above it is a fixed
-                  // height that clears this by a long way, so there is nothing to
-                  // start clear of — and the lanes drawn against distance want
-                  // every pixel of width there is, because width is what resolves
-                  // them. Centred within it, so a dock that folds to a pill leaves
-                  // it in the middle of the ground it had.
-                  <div className="pointer-events-auto absolute right-3 bottom-3 left-3 flex justify-center">
-                    {dock}
-                  </div>
-                )}
-              </div>
-            )}
+                  )}
+                </>
+              )}
+            </div>
           </div>
           {dock === undefined || workspace !== "sidebar" || narrow ? null : dock}
         </div>
