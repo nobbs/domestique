@@ -69,6 +69,33 @@ describe("MixRow", () => {
     expect(screen.getByText("13 km")).toBeInTheDocument();
   });
 
+  it("names six classes in a colour key, where tags along the bar would overlap", () => {
+    const labels = ["Asphalt", "Gravel", "Compacted", "Paving", "Ground", "Unsurveyed"];
+    const row = (count: number) => (
+      <MixRow
+        classesLabel="Surface classes"
+        entries={labels.slice(0, count).map((label) => entry(label, 1 / count, 2_000))}
+        absence="Surface not classified."
+        tagSide="below"
+        highlight={null}
+        onHighlightChange={() => {}}
+      />
+    );
+    const { rerender } = render(row(5));
+    // Five still fit, each placed under its own segment.
+    for (const item of screen.getAllByRole("listitem")) {
+      expect(item.style.left).not.toBe("");
+    }
+
+    rerender(row(6));
+
+    const items = screen.getAllByRole("listitem");
+    expect(items.map((item) => item.textContent)).toEqual(labels.map((label) => `${label}2.0 km`));
+    for (const item of items) {
+      expect(item.style.left).toBe("");
+    }
+  });
+
   it("renders a faded placeholder bar labelled with the row and the absence copy when there are no classes", () => {
     render(
       <MixRow
