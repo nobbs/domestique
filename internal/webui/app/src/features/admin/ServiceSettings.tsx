@@ -78,8 +78,10 @@ import {
 import { Button } from "../../components/Button";
 import { BasemapStrip } from "../../components/map/BasemapPreview";
 import { Panel } from "../../components/PanelHeading";
+import { alertTaskLabel, alertText } from "../../lib/alertText";
 import { formatCount } from "../../lib/format";
 import { providerLabel } from "../../lib/provider";
+import { phaseLabels } from "../../lib/syncLabels";
 import { RegionPicker } from "../settings/regions/RegionPicker";
 
 const SECONDS_PER_HOUR = 3600;
@@ -748,11 +750,6 @@ function alertKey(alert: Pick<AlertSetting, "task" | "alert">): string {
   return `${alert.task}/${alert.alert}`;
 }
 
-/** The reason an alert names, as prose rather than as the stored slug. */
-function alertLabel(alert: AlertSetting): string {
-  return alert.alert.replaceAll("_", " ");
-}
-
 /**
  * The matrix is what this build declares, not what has been decided: an alert
  * nobody has ruled on defaults to on. Only switches this card has moved are sent.
@@ -762,13 +759,15 @@ function Alerts({ settings }: { settings: Settings }) {
   const [draft, setDraft] = useState<Record<string, boolean>>({});
   const save = useSetAlerts(saving(() => setDraft({}), invalidate));
 
+  const config = useQuery(webUIConfigQuery());
+  const readLabel = phaseLabels(Object.keys(config.data?.sourceBaseUrls ?? {})).source;
   const tasks = [...new Set(settings.alerts.map((alert) => alert.task))];
 
   return (
     <Section
       title="Alerts"
       icon={<IconAlertTriangle size={18} stroke={1.8} />}
-      description="What the service announces when it goes wrong, one switch per reason. Turning the whole channel off above silences every one of these regardless."
+      description="What the service announces, one switch per reason. The same alert is repeated at most once every 6 hours, or once a week for the surface index. Turning the whole channel off above silences every one of these regardless."
       save={save}
       edited={Object.keys(draft).length > 0}
       onSave={() =>
@@ -788,30 +787,38 @@ function Alerts({ settings }: { settings: Settings }) {
       {tasks.length === 0 ? (
         <FieldDescription>This build announces nothing.</FieldDescription>
       ) : (
-        tasks.map((taskName) => (
-          <FormGroup key={taskName} title={taskName}>
-            {settings.alerts
-              .filter((alert) => alert.task === taskName)
-              .map((alert) => (
-                <FormRow key={alertKey(alert)} label={alertLabel(alert)}>
-                  <Switch
-                    checked={draft[alertKey(alert)] ?? alert.enabled}
-                    aria-label={`${taskName} ${alertLabel(alert)}`}
-                    onCheckedChange={(enabled) =>
-                      setDraft((pending) => {
-                        // A switch put back where it started isn't a decision worth sending.
-                        const { [alertKey(alert)]: _, ...rest } = pending;
+        tasks.map((taskName) => {
+          const taskLabel = alertTaskLabel(taskName, readLabel);
 
-                        return enabled === alert.enabled
-                          ? rest
-                          : { ...rest, [alertKey(alert)]: enabled };
-                      })
-                    }
-                  />
-                </FormRow>
-              ))}
-          </FormGroup>
-        ))
+          return (
+            <FormGroup key={taskName} title={taskLabel}>
+              {settings.alerts
+                .filter((alert) => alert.task === taskName)
+                .map((alert) => {
+                  const { label, description } = alertText(alert.task, alert.alert);
+
+                  return (
+                    <FormRow key={alertKey(alert)} label={label} description={description}>
+                      <Switch
+                        checked={draft[alertKey(alert)] ?? alert.enabled}
+                        aria-label={`${taskLabel}: ${label}`}
+                        onCheckedChange={(enabled) =>
+                          setDraft((pending) => {
+                            // A switch put back where it started isn't a decision worth sending.
+                            const { [alertKey(alert)]: _, ...rest } = pending;
+
+                            return enabled === alert.enabled
+                              ? rest
+                              : { ...rest, [alertKey(alert)]: enabled };
+                          })
+                        }
+                      />
+                    </FormRow>
+                  );
+                })}
+            </FormGroup>
+          );
+        })
       )}
     </Section>
   );

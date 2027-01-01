@@ -21,29 +21,25 @@ type demoAlert struct {
 	alert string
 }
 
-// syncFailureAlerts is what a synchronization can fail with, shared by every
-// sync task's slice of the catalogue below.
-var syncFailureAlerts = []string{ //nolint:gochecknoglobals // a fixture for development tooling
-	"state", "source", "authorization", "destination", "course", "empty_source", "deletion_limit",
-}
-
 // demoAlertCatalogue mirrors what the shipped binary's tasks declare, so the
 // settings section looks like the one an operator meets.
 var demoAlertCatalogue = buildDemoAlertCatalogue() //nolint:gochecknoglobals // a fixture for development tooling
 
 func buildDemoAlertCatalogue() []demoAlert {
-	catalogue := make([]demoAlert, 0, 3*(len(syncFailureAlerts)+2)+1+2)
-	for _, task := range []string{"sync:source", "sync:target", "sync:clear"} {
-		catalogue = append(catalogue, demoAlert{task: task, alert: "succeeded"}, demoAlert{task: task, alert: "recovered"})
-		if task == "sync:source" {
-			catalogue = append(catalogue, demoAlert{task: task, alert: "stale"})
-		}
-		for _, alert := range syncFailureAlerts {
+	var catalogue []demoAlert
+	declare := func(task string, alerts ...string) {
+		for _, alert := range alerts {
 			catalogue = append(catalogue, demoAlert{task: task, alert: alert})
 		}
 	}
-	catalogue = append(catalogue,
-		demoAlert{task: "surface:index", alert: "build"}, demoAlert{task: "surface:index", alert: "no_regions"})
+	declare("sync:source", "succeeded", "recovered", "state", "source", "empty_source", "stale")
+	declare("sync:target",
+		"succeeded", "recovered", "state", "authorization", "destination", "course", "deletion_limit")
+	declare("sync:clear", "succeeded", "recovered", "state", "authorization", "destination")
+	declare("sync:plan",
+		"succeeded", "recovered", "state", "source", "authorization", "destination", "course", "deletion_limit")
+	declare("activity:analyse", "recovered", "token", "allowance", "executable", "unusable", "state")
+	declare("surface:index", "build")
 
 	return catalogue
 }
